@@ -1,6 +1,6 @@
 /* Lucid dock layout (Settings > Appearance > Layout). The classic layout ignores this file. */
 .workspace[data-layout='dock'] {
-  --ld-glass: color-mix(in srgb, var(--tone, #141519) 78%, #23252c);
+  --ld-glass: color-mix(in srgb, var(--tone, #141519) 78%, var(--sf-4, #23252c));
   --ld-edge: #ffffff14;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -20,7 +20,7 @@
     ),
     radial-gradient(
       ellipse 60% 50% at 100% 100%,
-      color-mix(in srgb, var(--green) 6%, transparent),
+      color-mix(in srgb, var(--glow, var(--green)) var(--glow-share, 6%), transparent),
       transparent 70%
     ),
     var(--tone, #121317);
@@ -89,7 +89,7 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #2c2e35;
+  background: var(--sf-5, #2c2e35);
   font-size: 10.5px;
   font-style: normal;
   font-weight: 720;
@@ -171,7 +171,7 @@
   gap: 8px;
   min-height: 0;
 }
-[data-layout='dock'] .body > .strip {
+[data-layout='dock'] .body .strip {
   flex-shrink: 0;
   border-radius: 14px;
   border: 1px solid var(--ld-edge);
@@ -219,7 +219,77 @@
 .ld-center {
   display: flex;
   align-items: center;
-  gap: 6px;
+}
+.ld-center > .ld-key + .ld-key {
+  margin-left: 6px;
+}
+/* Slots open and close beside their neighbours. Spacing is a margin on the content, so a closed slot
+   takes no room at all. Padding would stay until the slot unmounts. */
+.ld-slot {
+  display: grid;
+  min-width: 0;
+  transition:
+    grid-template-columns var(--sl-time) var(--sl-ease),
+    grid-template-rows var(--sl-time) var(--sl-ease),
+    opacity var(--sl-time) var(--sl-ease);
+}
+.ld-slot[data-axis='x'] {
+  grid-template-columns: 1fr;
+}
+.ld-slot[data-axis='y'] {
+  grid-template-rows: 1fr;
+  flex-shrink: 0;
+}
+.ld-slot > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  clip-path: inset(-5px);
+}
+.ld-slot[data-axis='x'] > div > * {
+  flex-shrink: 0;
+}
+.ld-slot[data-axis='y'] > div {
+  align-items: flex-end;
+}
+.ld-slot[data-axis='y'] > div > * {
+  flex: 1;
+  min-width: 0;
+}
+.ld-slot[data-axis='x'][data-leaving] {
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+.ld-slot[data-axis='y'][data-leaving] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+@starting-style {
+  .ld-slot[data-axis='x'] {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+  .ld-slot[data-axis='y'] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+.ld-idle-slot .ld-idle {
+  margin-right: 6px;
+}
+.ld-room-slot .ld-room {
+  margin-right: 10px;
+}
+.ld-keys-slot .ld-key {
+  margin-left: 6px;
+}
+/* The gap below a message belongs to its slot. */
+.body > .ld-slot {
+  margin-bottom: -8px;
+}
+.body > .ld-slot > div > * {
+  margin-bottom: 8px;
 }
 .ld-room {
   display: flex;
@@ -228,7 +298,6 @@
   height: 42px;
   max-width: 260px;
   padding: 0 14px 0 10px;
-  margin-right: 4px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--green) 13%, transparent);
   border: 1px solid color-mix(in srgb, var(--green) 32%, transparent);
@@ -322,7 +391,7 @@
   margin-left: -8px;
 }
 @media (max-width: 860px) {
-  .ld-idle,
+  .ld-idle-slot,
   .ld-people > span:last-child {
     display: none;
   }
@@ -342,10 +411,27 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #16171b;
+  background: var(--sf-2, #16171b);
 }
 .ld-stage-pane {
   flex-grow: 1.35;
+}
+/* Beside a call the chat can get narrow. Stickers stay in the GIF library and attachments cover the rest. */
+html:not([data-web='true']) .ld-chat-pane {
+  container: chat / inline-size;
+}
+@container chat (max-width: 350px) {
+  .dc-input-row .dc-icon[title='Stickers'] {
+    display: none;
+  }
+}
+@container chat (max-width: 250px) {
+  .dc-composer {
+    margin: 0 10px;
+  }
+  .dc-input-row .dc-icon:is([title='GIFs'], [title='Emoji']) {
+    display: none;
+  }
 }
 .ld-pane > * {
   flex: 1;
@@ -518,13 +604,6 @@
     pointer-events: none;
     animation: ld-float-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
   }
-  .ld-room,
-  .ld-key {
-    animation: ld-pop 260ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
-  }
-  [data-layout='dock'] .body > .strip {
-    animation: ld-drop 260ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
-  }
   .space,
   .ld-people {
     transition:
@@ -587,17 +666,5 @@
   to {
     opacity: 0;
     transform: translateX(18px) scale(0.98);
-  }
-}
-@keyframes ld-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-}
-@keyframes ld-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
   }
 }

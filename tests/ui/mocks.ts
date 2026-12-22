@@ -228,6 +228,8 @@ if ((window as any).__fontLab) {
 }
 ;(window as any).__harness = { state, messages, notifications: [], dismissedNotifications: [] }
 const realFetch = window.fetch.bind(window)
+// The server signs a new voice token for every join, so a reconnect opens a new call view.
+let tokens = 0
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input)
   if (!url.startsWith(host)) return realFetch(input, init)
@@ -236,6 +238,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   ;(window as any).__harness.calls = [...((window as any).__harness.calls || []), { action, body }]
   let result: any = {}
   if (action === 'state') result = state
+  else if (action === '/portal/manifest') result = JSON.parse(localStorage.fixturePortal || '{}')
   else if (action === 'messages') {
     if (location.search === '?intro') {
       await new Promise((resolve) => ((window as any).__harness.showMessages = resolve))
@@ -261,7 +264,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   else if (action === 'profile') {
     const me = body.scope === 'server' ? (state.servers[0].members[0].look ??= {}) : state.users[0]
     for (const [k, v] of Object.entries(body)) if (!['scope', 'serverId', 'reset'].includes(k)) me[k] = v
-  } else if (action === 'voice') result = { token: 'fixture-' + body.channelId }
+  } else if (action === 'voice') result = { token: 'fixture-' + body.channelId + '-' + ++tokens }
   else if (action === 'diagReport') {
     const id = ((window as any).__harness.diagReports ??= []).length + 1
     ;(window as any).__harness.diagReports.push({ id, ...body })

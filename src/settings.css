@@ -81,7 +81,7 @@
   margin: auto 10px 0;
   padding-top: 18px;
   font-size: 11px;
-  color: #80838f;
+  color: #9699a6;
 }
 .st-main {
   flex: 1;
@@ -213,7 +213,7 @@
   padding: 8px;
   border: 1px solid var(--st-line);
   border-radius: 9px;
-  background: #17181d;
+  background: var(--sf-2, #17181d);
   color: #eef0f4;
   font-size: 13px;
 }
@@ -271,7 +271,7 @@
   height: 24px;
   padding: 0;
   border-radius: 12px;
-  background: #43454e;
+  background: var(--sf-6, #43454e);
   transition: background 0.15s;
 }
 .st-switch i {
@@ -556,7 +556,11 @@
   gap: 4px;
   padding: 0 18px 18px;
   border-radius: 0 0 17px 17px;
-  background: linear-gradient(148deg, color-mix(in srgb, var(--pc-base) 52%, #14151e), #14151e);
+  background: linear-gradient(
+    148deg,
+    color-mix(in srgb, var(--pc-base) 52%, var(--sf-2, #14151e)),
+    var(--sf-2, #14151e)
+  );
   min-width: 0;
 }
 .st-profile-avatar {
@@ -565,7 +569,7 @@
   margin-bottom: 6px;
   width: max-content;
   border-radius: 50%;
-  box-shadow: 0 0 0 5px #17181f;
+  box-shadow: 0 0 0 5px var(--sf-2, #17181f);
 }
 .st-profile-name {
   font-size: 19px;
@@ -651,7 +655,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #34363e;
+  background: var(--sf-5, #34363e);
   color: #a6a8b2;
   font-weight: 650;
 }
@@ -950,8 +954,8 @@
   width: 300px;
   padding: 16px;
   border-radius: 14px;
-  background: #1d1e24;
-  border: 1px solid #3a3b44;
+  background: var(--sf-3, #1d1e24);
+  border: 1px solid var(--sf-6, #3a3b44);
   box-shadow: 0 18px 50px #0008;
   color: #f1f2f5;
   -webkit-app-region: no-drag;
@@ -1028,8 +1032,8 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  background: rgba(181, 243, 105, 0.14);
-  color: #c7f789;
+  background: color-mix(in srgb, var(--green, #b5f369) 14%, transparent);
+  color: var(--accent-soft, #c7f789);
 }
 .st-diag-cat.network {
   background: rgba(96, 165, 250, 0.16);

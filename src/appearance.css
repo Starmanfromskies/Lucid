@@ -1,26 +1,22 @@
-[data-tinted] :is(.titlebar, .rail, .self) {
-  background: color-mix(in srgb, var(--tone) 76%, black);
-}
-[data-tinted] :is(.workspace, .vc-call, .body) {
-  background: var(--tone);
-}
-[data-tinted] .dc-chat {
-  --dc-bg: var(--tone);
-  --dc-accent: var(--green);
-  --dc-mid: color-mix(in srgb, var(--tone), white 7%);
-}
-[data-tinted] :is(.sidebar, .roster, .panel) {
-  background: color-mix(in srgb, var(--tone), white 3%);
-}
-[data-tinted] :is(.channel.current, .dock) {
-  background: color-mix(in srgb, var(--tone), var(--green) 8%);
-}
-[data-tinted] .primary:hover {
-  background: color-mix(in srgb, var(--green), white 18%);
+/* Theme surfaces. Only a tinted window sets these, so each rule in the other style sheets keeps its original
+   color as the fallback: `var(--sf-3, #202127)`. Levels run from recessed wells (0) and the window base (1)
+   to raised controls (6). Use a level or the accent for new styles instead of a fixed gray or lime. */
+[data-tinted] {
+  --sf-0: color-mix(in srgb, var(--tone), black 25%);
+  --sf-1: var(--tone);
+  --sf-2: color-mix(in srgb, var(--tone), white 3%);
+  --sf-3: color-mix(in srgb, var(--tone), white 6%);
+  --sf-4: color-mix(in srgb, var(--tone), white 9%);
+  --sf-5: color-mix(in srgb, var(--tone), white 14%);
+  --sf-6: color-mix(in srgb, var(--tone), white 21%);
+  --sf-on: color-mix(in srgb, var(--tone), var(--green) 16%);
+  --glow-share: 16%;
+  --accent-hi: color-mix(in srgb, var(--green), white 18%);
+  --accent-soft: color-mix(in srgb, var(--green), white 35%);
 }
 .rail button.boosted {
   box-shadow:
-    0 0 0 2px #15161a,
+    0 0 0 2px var(--sf-1, #15161a),
     0 0 0 4px #da99ff;
 }
 .pc-actions .pass-info {
@@ -45,7 +41,13 @@
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid #ffffff17;
-  background: var(--ap-tone);
+  background:
+    radial-gradient(
+      ellipse 60% 70% at 100% 100%,
+      color-mix(in srgb, var(--glow, var(--green)) var(--glow-share, 6%), transparent),
+      transparent 75%
+    ),
+    var(--ap-tone);
   box-shadow: 0 16px 44px #0005;
 }
 .ap-preview :is(div, i, b, span) {
@@ -273,7 +275,13 @@
   position: relative;
   display: block;
   height: 52px;
-  background: var(--ap-base);
+  background:
+    radial-gradient(
+      ellipse 70% 90% at 100% 100%,
+      color-mix(in srgb, var(--ap-glow) 42%, transparent),
+      transparent 75%
+    ),
+    var(--ap-base);
 }
 .ap-mini i {
   position: absolute;

@@ -303,8 +303,12 @@ export function customization({
       get('SELECT 1 FROM friends WHERE a=? AND b=? AND sender IS NULL', Math.min(me, uid), Math.max(me, uid)),
       'Choose a friend.',
     )
-    requireValue(!vip(uid), 'Your friend already has VIP.')
     run('DELETE FROM passes WHERE expires<=?', Date.now())
+    // A pass can exist without VIP access when an admin has turned that access off.
+    requireValue(
+      !vip(uid) && !get('SELECT 1 FROM passes WHERE userId=?', uid),
+      'Your friend already has VIP.',
+    )
     requireValue(
       get('SELECT count(*) n FROM passes WHERE sender=?', me).n < 3,
       'All three friend passes are in use.',

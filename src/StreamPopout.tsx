@@ -73,7 +73,7 @@ const popoutCss = `
     letter-spacing: -0.015em;
   }
   .sp-brand svg {
-    color: #b5f369;
+    color: var(--green, #b5f369);
   }
   .sp-divider {
     width: 1px;
@@ -124,8 +124,8 @@ const popoutCss = `
     transition: background 0.14s, border-color 0.14s, color 0.14s;
   }
   .sp-return-btn:hover {
-    background: rgba(181, 243, 105, 0.14);
-    border-color: rgba(181, 243, 105, 0.36);
+    background: color-mix(in srgb, var(--green, #b5f369) 14%, transparent);
+    border-color: color-mix(in srgb, var(--green, #b5f369) 36%, transparent);
     color: #fff;
   }
   .sp-win-btn {
@@ -398,6 +398,11 @@ export function StreamPopout({
     const style = child.document.createElement('style')
     style.textContent = popoutCss + '\n' + streamDockCss + '\n' + audienceToolsCss
     child.document.head.appendChild(style)
+    // The pop-out is its own document. Hand it the accent so its controls match the main window.
+    child.document.documentElement.style.setProperty(
+      '--green',
+      getComputedStyle(document.documentElement).getPropertyValue('--green'),
+    )
     const root = child.document.createElement('div')
     root.id = 'lucid-popout-root'
     child.document.body.innerHTML = ''

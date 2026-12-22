@@ -68,20 +68,6 @@ export function stopPreviewSound() {
   }
 }
 
-const recentEntrances = new Map<string, number>()
-
-export function shouldPlayEntrance(userKey: string | number, windowMs = 4500): boolean {
-  const key = String(userKey)
-  const now = performance.now()
-  const prev = recentEntrances.get(key)
-  if (prev !== undefined && now - prev < windowMs) return false
-  recentEntrances.set(key, now)
-  if (recentEntrances.size > 200) {
-    for (const [k, ts] of recentEntrances) if (now - ts >= windowMs) recentEntrances.delete(k)
-  }
-  return true
-}
-
 export async function playBuiltinSound(id: string, volumeMultiplier = 1): Promise<void> {
   if (!findBuiltinSound(id)) return
   const prefs = getPreferences()

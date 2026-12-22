@@ -753,9 +753,8 @@ export function createStore(config, events) {
       case 'join': {
         const server = get('SELECT id FROM servers WHERE invite=?', text(body.invite, 256))
         requireValue(server, 'Invalid invite code.')
-        const added = run("INSERT OR IGNORE INTO members VALUES(?,?,'member')", server.id, me)
+        run("INSERT OR IGNORE INTO members VALUES(?,?,'member')", server.id, me)
         result.serverId = server.id
-        if (added.changes) events.entrance?.(me, server.id)
         break
       }
       case 'createChannel': {
@@ -1026,19 +1025,6 @@ export function createStore(config, events) {
     channel(me, file.channelId)
     return { size: file.size, path: join(storage, file.storageKey) }
   }
-  function entranceTargets(uid, serverId) {
-    const ids = serverId
-      ? member(uid, serverId)
-        ? [serverId]
-        : []
-      : all('SELECT serverId FROM members WHERE userId=?', uid).map((r) => r.serverId)
-    const list = []
-    for (const sid of ids) {
-      const soundId = looks.entranceSound(uid, sid)
-      if (soundId) list.push({ serverId: sid, soundId })
-    }
-    return list
-  }
   return {
     fleet,
     entitlements,
@@ -1050,7 +1036,7 @@ export function createStore(config, events) {
     access,
     member,
     blocked,
-    entranceTargets,
+    entranceSound: looks.entranceSound,
     voiceAccess,
     lastSeen(uid) {
       run(
@@ -1067,6 +1053,7 @@ export function createStore(config, events) {
     close: () => {
       traffic.stop()
       fleet.close()
+      portal.close()
       db.close()
     },
   }

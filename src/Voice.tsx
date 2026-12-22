@@ -134,7 +134,7 @@ import {
 export { localStreamQuality } from './preferences'
 import './voice.css'
 
-// phase drives the Lucid Status Line around the dock. A failed join is disconnected with a problem.
+// phase drives the Lucid Status Line around the dock. A failed join and a dropped call are both failed.
 type VoicePhase = 'connecting' | 'connected' | 'reconnecting' | 'failed'
 type VoiceStatus = {
   muted: boolean
@@ -155,6 +155,7 @@ type Props = {
   onVolume: (identity: string, volume: number) => void
   url: string
   token: string
+  channelId: number
   channelName: string
   outgoing: boolean
   topic?: string
@@ -1163,6 +1164,7 @@ export default memo(function Voice({
   onVolume,
   url,
   token,
+  channelId,
   channelName,
   outgoing,
   topic,
@@ -1225,7 +1227,8 @@ export default memo(function Voice({
   const shareOptionsRef = useRef<StreamQuality | null>(null)
   const lastSmartTierRef = useRef<number>(audioBitrate)
   const lastSmartYieldRef = useRef<string>('none')
-  const watchKey = url + '|' + channelName
+  // A reconnect may use another call server, so the room identifies what was being watched.
+  const watchKey = String(channelId)
   const [watchedStreams, setWatchedStreams] = useState<string[]>(() => restoreWatchedStreams(watchKey))
   const [mutedStreams, setMutedStreams] = useState<string[]>([])
   const [pausedStreams, setPausedStreams] = useState<string[]>([])
@@ -1753,7 +1756,7 @@ export default memo(function Voice({
     userLeftRef.current = false
     pendingMic.current = null
     micJob.current = Promise.resolve()
-    const resumedWatch = restoreWatchedStreams(url + '|' + channelName)
+    const resumedWatch = restoreWatchedStreams(watchKey)
     watchedRef.current = resumedWatch
     setRejoining(false)
     setPanel(null)
@@ -1950,12 +1953,10 @@ export default memo(function Voice({
       : connection === ConnectionState.Connecting
         ? 'connecting'
         : connection === ConnectionState.Disconnected
-          ? problem
-            ? 'failed'
-            : 'connecting'
+          ? 'failed'
           : 'reconnecting'
     status.current({ muted: !micActive || !enabled, deafened, sharing, connected, phase })
-  }, [micActive, enabled, deafened, sharing, connected, connection, problem])
+  }, [micActive, enabled, deafened, sharing, connected, connection])
 
   useEffect(() => {
     onPing(null)
@@ -2393,11 +2394,27 @@ export default memo(function Voice({
 
   const userById = useMemo(() => new Map(users.map((u) => [String(u.id), u])), [users])
   const activeStreamList = useMemo(() => (streams ? streams.split(',') : []), [streams])
+  // Streams seen in this connection. A reconnect starts with none, and the people sharing may
+  // need a few seconds to publish again, so what was being watched is kept for that long.
+  const seenStreams = useRef(new Set<string>())
+  const [streamsSettled, settleStreams] = useState(false)
   useEffect(() => {
+    if (!connected) return
+    const timer = window.setTimeout(() => settleStreams(true), 20000)
+    return () => {
+      window.clearTimeout(timer)
+      settleStreams(false)
+      seenStreams.current.clear()
+    }
+  }, [connected, room])
+  useEffect(() => {
+    if (!connected) return
     const active = new Set(activeStreamList)
-    watchedRef.current = watchedRef.current.filter((id) => active.has(id))
+    for (const id of active) seenStreams.current.add(id)
+    const keepWatching = (id: string) => active.has(id) || (!streamsSettled && !seenStreams.current.has(id))
+    watchedRef.current = watchedRef.current.filter(keepWatching)
     setWatchedStreams((prev) => {
-      const next = prev.filter((id) => active.has(id))
+      const next = prev.filter(keepWatching)
       return next.length === prev.length ? prev : next
     })
     setMutedStreams((prev) => {
@@ -2413,7 +2430,7 @@ export default memo(function Voice({
       if (prev === local?.identity) return sharing ? prev : null
       return active.has(prev) ? prev : null
     })
-  }, [activeStreamList, local?.identity, sharing])
+  }, [activeStreamList, local?.identity, sharing, connected, streamsSettled])
 
   const setStreamSubscription = useCallback(
     (identity: string, subscribed: boolean) => {
@@ -2437,6 +2454,22 @@ export default memo(function Voice({
       setStreamSubscription(p.identity, watched.has(p.identity))
     }
   }, [room, connected, watchedStreams, streams, setStreamSubscription])
+  // Ask each watched host for the current audience permissions, also after a reconnect.
+  const watchedLive = watchedStreams.filter((id) => activeStreamList.includes(id)).join(',')
+  const askedHosts = useRef(new Set<string>())
+  useEffect(() => {
+    if (!room || !connected) {
+      askedHosts.current.clear()
+      return
+    }
+    const hosts = new Set(watchedLive ? watchedLive.split(',') : [])
+    for (const id of askedHosts.current) if (!hosts.has(id)) askedHosts.current.delete(id)
+    for (const id of hosts) {
+      if (askedHosts.current.has(id)) continue
+      askedHosts.current.add(id)
+      void publishAudiencePacket(room, { t: 'q', h: id })
+    }
+  }, [room, connected, watchedLive])
 
   const joinStream = useCallback(
     (person: Participant) => {
@@ -2446,11 +2479,8 @@ export default memo(function Voice({
       setWatchedStreams((prev) => (prev.includes(person.identity) ? prev : [...prev, person.identity]))
       setStreamSubscription(person.identity, true)
       setFocus(person.sid + '-screen')
-      if (room && connected) {
-        void publishAudiencePacket(room, { t: 'q', h: person.identity })
-      }
     },
-    [setStreamSubscription, room, connected],
+    [setStreamSubscription],
   )
   const leaveStream = useCallback(
     (person: Participant) => {
@@ -2596,7 +2626,7 @@ export default memo(function Voice({
       return
     }
     const store = audienceStoreRef.current!
-    const hostSelfName = (userById.get(hostId)?.displayName || local?.name) || hostId || 'You'
+    const hostSelfName = userById.get(hostId)?.displayName || local?.name || hostId || 'You'
     const canUndo = store.getActiveItems(hostId).some((item) => item.authorId === hostId)
     window.drift.streamOverlay?.setAnnotate?.({
       enabled: true,

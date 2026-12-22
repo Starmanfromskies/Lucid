@@ -181,7 +181,9 @@ export function formatMessagePreview(
   if (filename) {
     if (/^sticker-/i.test(filename)) return 'Sent a sticker'
     if (/^emoji-/i.test(filename)) return 'Sent an animated emoji'
-    if (/\.gif$/i.test(filename)) return 'Sent a GIF'
+    // GIFs are also stored as silent videos, with the same names gifMedia.ts recognizes.
+    if (/\.gif$|^gif-.*\.(?:mp4|webm)$|^doc_\d{4}(?:-\d\d){2}_\d\d(?:-\d\d){2}\.mp4$/i.test(filename))
+      return 'Sent a GIF'
     return 'Sent a file · ' + (filename.length > 48 ? filename.slice(0, 47) + '…' : filename)
   }
   return 'Sent a new message'

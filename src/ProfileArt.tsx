@@ -7,44 +7,7 @@ import type { Look } from './model'
 import { findPortalEffect, findPortalScene, usePortal } from './portal'
 import { PortalBannerEffect } from './cosmetics/portalRenderers'
 
-export const themes = [
-  ['Twilight', '#baafff', '#372a62'],
-  ['Lime', '#b5f369', '#294532'],
-  ['Tide', '#79ddff', '#144d69'],
-  ['Blossom', '#ffb2da', '#682953'],
-  ['Ember', '#ffbc87', '#733936'],
-  ['Onyx', '#dae7f8', '#323644'],
-  ['Afterglow', '#ff84c8', '#381953'],
-  ['Ultraviolet', '#a890ff', '#221942'],
-  ['Ice circuit', '#6bfff9', '#14324f'],
-  ['Acid arcade', '#d2ff54', '#26351b'],
-  ['Laser red', '#ff827a', '#500e31'],
-  ['Solar flare', '#ffcb47', '#582a16'],
-  ['Starlight', '#ffe8ac', '#222643'],
-  ['Quasar', '#7fe1ff', '#372a76'],
-  ['Cosmic dust', '#ffa9b1', '#502761'],
-  ['Nebula', '#f695ff', '#252f63'],
-  ['Black hole', '#b4c6ff', '#11111e'],
-  ['Satellite', '#c5f6ff', '#384f69'],
-  ['Lagoon', '#62f7d1', '#0d4143'],
-  ['Jade dragon', '#83ffa7', '#14412e'],
-  ['Firefly', '#f5ef72', '#293d30'],
-  ['Midnight moss', '#c9e7a6', '#1d2626'],
-  ['Dewdrop', '#9de3d5', '#284751'],
-  ['Frost veil', '#daf5ff', '#34618c'],
-  ['Rose quartz', '#ffcddc', '#633944'],
-  ['Copper', '#ffb784', '#4b2417'],
-  ['Crimson', '#ff929e', '#601122'],
-  ['Honeycomb', '#ffdc89', '#66431d'],
-  ['Phoenix ash', '#ffab72', '#392632'],
-  ['Royal silk', '#ffe29b', '#4d1846'],
-  ['Cotton candy', '#ffbadf', '#484487'],
-  ['Lilac mist', '#e3ceff', '#584270'],
-  ['Watermelon', '#ff9bb2', '#14413f'],
-  ['Seashell', '#ffeee2', '#704857'],
-  ['Moonstone', '#f0efff', '#45445a'],
-  ['Blueprint', '#88bdff', '#162957'],
-] as const
+export { profileThemes as themes } from './themes'
 
 // Every banner has its own paint IDs, even when several previews are visible.
 export function Horizon() {

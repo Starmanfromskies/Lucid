@@ -262,8 +262,54 @@ function parseTimestamp(value) {
   return 0
 }
 
-export function createPortal({ db, run, get, all, transaction, requireValue: check, text, onChange }) {
+const MAX_TIMER_MS = 2 ** 31 - 1
+
+export function createPortal({
+  db,
+  run,
+  get,
+  all,
+  transaction,
+  requireValue: check,
+  text,
+  onChange: announce,
+}) {
   db.exec(schema)
+  let scheduleTimer
+  let closed = false
+
+  function onChange(revision) {
+    scheduleAnnouncements()
+    announce?.(revision)
+  }
+
+  // The manifest leaves out announcements before their start and after their end, so clients
+  // that are already open need a push at those moments.
+  function scheduleAnnouncements() {
+    clearTimeout(scheduleTimer)
+    if (closed) return
+    const now = Date.now()
+    let next = Infinity
+    for (const row of all("SELECT config FROM portal_items WHERE enabled=1 AND section='announcement'")) {
+      const config = parseConfig(row.config)
+      for (const at of [parseTimestamp(config.startsAt), parseTimestamp(config.expiresAt)])
+        if (at > now && at < next) next = at
+    }
+    if (next === Infinity) return
+    scheduleTimer = setTimeout(
+      () => {
+        if (Date.now() < next) scheduleAnnouncements()
+        else bumpRevision()
+      },
+      Math.min(next - now, MAX_TIMER_MS),
+    )
+    scheduleTimer.unref?.()
+  }
+
+  function close() {
+    closed = true
+    clearTimeout(scheduleTimer)
+  }
 
   function meta(key, fallback = '') {
     return get('SELECT value FROM portal_meta WHERE key=?', key)?.value ?? fallback
@@ -305,7 +351,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
 
   function bumpRevision() {
     const nextRev = transaction(() => incrementRevision())
-    onChange?.(nextRev)
+    onChange(nextRev)
     return nextRev
   }
 
@@ -473,7 +519,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       setMeta('launch_interval_ms', intervalMs)
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
     return { mode, intervalMs }
   }
 
@@ -532,7 +578,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       )
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
     return formatPhrase(get('SELECT * FROM portal_phrases WHERE id=?', phraseId), true)
   }
 
@@ -544,7 +590,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       check(res.changes > 0, 'Phrase not found.', 404)
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
   }
 
   function reorderPhrases(order) {
@@ -566,7 +612,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       }
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
   }
 
   function resetDefaultPhrases(options = {}) {
@@ -594,7 +640,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       }
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
   }
 
   function generateItemId(label, section) {
@@ -723,7 +769,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       )
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
     return formatItem(get('SELECT * FROM portal_items WHERE id=?', itemId), now, true)
   }
 
@@ -735,7 +781,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       check(res.changes > 0, 'Portal item not found.', 404)
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
   }
 
   function toggleItemNew(id, isNew, newUntil = 0) {
@@ -754,7 +800,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       check(res.changes > 0, 'Portal item not found.', 404)
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
   }
 
   function uploadAsset(input = {}) {
@@ -830,7 +876,7 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       )
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
     return {
       id,
       mime: resolvedMime,
@@ -855,8 +901,10 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
       run('DELETE FROM portal_assets WHERE id=?', id)
       return incrementRevision(now)
     })
-    onChange?.(nextRev)
+    onChange(nextRev)
   }
+
+  scheduleAnnouncements()
 
   return {
     manifest,
@@ -874,5 +922,6 @@ export function createPortal({ db, run, get, all, transaction, requireValue: che
     toggleItemNew,
     uploadAsset,
     deleteAsset,
+    close,
   }
 }

@@ -279,7 +279,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     assert.equal((await ada('state')).users.find((u) => u.id === k).status, 'Ready')
   })
 
-  await t.test('open registration without invite and server entrance sounds', async () => {
+  await t.test('open registration without invite and entrance sounds only on voice entry', async () => {
     const { token: openToken } = await anon('register', { username: 'openbeta', password })
     const openUser = call(openToken)
     const openState = await openUser('state')
@@ -289,34 +289,77 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
       (await openUser('state')).users.find((u) => u.id === openState.me).entranceSound,
       'car-v12-scream',
     )
-    const entranceOnJoin = waitEvent(adaWs, 'entrance')
-    await openUser('join', { invite: home.invite })
-    const joinEvent = await entranceOnJoin
-    assert.equal(joinEvent.userId, openState.me)
-    assert.equal(joinEvent.serverId, home.id)
-    assert.equal(joinEvent.soundId, 'car-v12-scream')
-
-    // Per-server entrance sound override takes precedence on online connect and voice entry.
-    await openUser('profile', { scope: 'server', serverId: home.id, entranceSound: 'jet-fighter-passover' })
-    const entranceOnOnline = waitEvent(adaWs, 'entrance')
-    const openWs = await connect(openToken)
+    const heard = []
+    const listen = (raw) => {
+      const event = JSON.parse(raw)
+      if (event.type === 'entrance') heard.push(event)
+    }
+    adaWs.on('message', listen)
+    const notes = await ada('createChannel', { serverId: home.id, type: 'text', name: 'Entrance notes' })
+    // A text message after each step proves that every earlier event has reached Ada's socket.
+    const settle = async () => {
+      const mark = waitEvent(adaWs, 'messages')
+      await openUser('send', { channelId: notes.channelId, text: 'mark' })
+      await mark
+    }
+    const side = await ada('createChannel', { serverId: home.id, type: 'voice', name: 'Entrance room' })
+    const enter = (socket, channelId) => socket.send(JSON.stringify({ type: 'voice', channelId }))
+    const inVoice = async (channelId) =>
+      eventually(
+        async () =>
+          (await ada('state')).users.find((u) => u.id === openState.me)?.voiceId === channelId || undefined,
+        'voice ' + channelId,
+      )
+    let openWs
     try {
-      const onlineEvent = await entranceOnOnline
-      assert.equal(onlineEvent.userId, openState.me)
-      assert.equal(onlineEvent.serverId, home.id)
-      assert.equal(onlineEvent.soundId, 'jet-fighter-passover')
+      // Joining the server and coming online are silent.
+      await openUser('join', { invite: home.invite })
+      openWs = await connect(openToken)
+      await settle()
+      assert.deepEqual(heard, [])
 
-      const entranceOnVoice = waitEvent(adaWs, 'entrance')
-      openWs.send(JSON.stringify({ type: 'voice', channelId: voice.id }))
-      const voiceEvent = await entranceOnVoice
-      assert.equal(voiceEvent.userId, openState.me)
-      assert.equal(voiceEvent.serverId, home.id)
-      assert.equal(voiceEvent.channelId, voice.id)
-      assert.equal(voiceEvent.soundId, 'jet-fighter-passover')
-      openWs.send(JSON.stringify({ type: 'voice', channelId: null }))
-    } finally {
+      enter(openWs, voice.id)
+      await inVoice(voice.id)
+      await settle()
+      assert.deepEqual(heard.splice(0), [
+        {
+          type: 'entrance',
+          userId: openState.me,
+          serverId: home.id,
+          channelId: voice.id,
+          soundId: 'car-v12-scream',
+        },
+      ])
+
+      // Status updates in the room and a dropped socket do not repeat it.
+      openWs.send(JSON.stringify({ type: 'voice', channelId: voice.id, muted: true }))
+      const dropped = once(openWs, 'close')
       openWs.close()
-      await once(openWs, 'close')
+      await dropped
+      openWs = await connect(openToken)
+      enter(openWs, voice.id)
+      await inVoice(voice.id)
+      await settle()
+      assert.deepEqual(heard, [])
+
+      // Another room is a new entrance and uses the sound chosen for this server.
+      await openUser('profile', { scope: 'server', serverId: home.id, entranceSound: 'jet-fighter-passover' })
+      enter(openWs, side.channelId)
+      await inVoice(side.channelId)
+      await settle()
+      assert.deepEqual(
+        heard.map((e) => [e.channelId, e.soundId]),
+        [[side.channelId, 'jet-fighter-passover']],
+      )
+      enter(openWs, null)
+    } finally {
+      adaWs.off('message', listen)
+      if (openWs) {
+        openWs.close()
+        await once(openWs, 'close')
+      }
+      await ada('deleteChannel', { channelId: side.channelId })
+      await ada('deleteChannel', { channelId: notes.channelId })
     }
     await openUser('leave', { serverId: home.id })
   })
@@ -1236,6 +1279,15 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
       await admin('userFeatureOverride', { userId: k, feature: 'profile.scenes', state: 'enabled' })
       await kaiFresh('profile', { scene: 'aurora' })
       assert.equal((await kaiFresh('state')).users.find((u) => u.id === k).scene, 'aurora')
+
+      // A second pass for a friend whose VIP access an admin has turned off is a clear refusal
+      await admin('userFeatureOverride', { userId: k, feature: 'profile.vipCosmetics', state: 'disabled' })
+      await ada('block', { userId: k, block: false })
+      await ada('friend', { username: 'kai' })
+      await kaiFresh('friend', { username: 'ada' })
+      await ada('pass', { userId: k })
+      assert.equal((await ada('pass', { userId: k }, 400)).error, 'Your friend already has VIP.')
+      await ada('pass', { userId: k, revoke: true })
 
       // Reset overrides -> scenes becomes disabled again
       await admin('userFeatureReset', { userId: k })

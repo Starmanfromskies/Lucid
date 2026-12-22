@@ -1,5 +1,5 @@
 body:not(.intro-layer) {
-  background: #141519;
+  background: var(--sf-1, #141519);
 }
 * {
   box-sizing: border-box;
@@ -7,7 +7,7 @@ body:not(.intro-layer) {
 :root {
   color-scheme: dark;
   --green: #b5f369;
-  --line: #2a2b31;
+  --line: var(--sf-4, #2a2b31);
   --quiet: #a3a5af;
   font:
     15px 'Inter Variable',
@@ -71,7 +71,7 @@ button svg {
   gap: 7px;
   height: 36px;
   flex-shrink: 0;
-  background: #101114;
+  background: var(--sf-0, #101114);
   color: #eee;
   font-size: 13px;
   font-weight: 680;
@@ -86,9 +86,9 @@ button svg {
   max-width: min(42vw, 390px);
   white-space: nowrap;
   overflow: hidden;
-  border: 1px solid #b5f36926;
+  border: 1px solid color-mix(in srgb, var(--green, #b5f369) 14.9%, transparent);
   border-radius: 20px;
-  background: #b5f3690a;
+  background: color-mix(in srgb, var(--green, #b5f369) 3.9%, transparent);
   color: var(--green);
   font-size: 11px;
   font-weight: 550;
@@ -172,13 +172,13 @@ button svg {
   min-height: 0;
 }
 .auth {
-  background: #15161a;
+  background: var(--sf-1, #15161a);
 }
 .art {
   flex: 1.04;
   background:
-    radial-gradient(ellipse at 42% 72%, #2d4321, transparent 58%),
-    linear-gradient(140deg, #212820, #101311 60%);
+    radial-gradient(ellipse at 42% 72%, var(--sf-on, #2d4321), transparent 58%),
+    linear-gradient(140deg, var(--sf-3, #212820), var(--sf-0, #101311) 60%);
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -271,8 +271,8 @@ button svg {
 :is(.access, .panel) :is(input:not([type='checkbox']), select) {
   width: 100%;
   display: block;
-  background: #1e1f24;
-  border: 1px solid #37383f;
+  background: var(--sf-3, #1e1f24);
+  border: 1px solid var(--sf-5, #37383f);
   padding: 13px 14px;
   border-radius: 10px;
   outline: none;
@@ -307,10 +307,10 @@ button svg {
   margin-top: 8px;
 }
 .primary:hover {
-  background: #c9ff89;
+  background: var(--accent-hi, #c9ff89);
 }
 .secondary {
-  background: #303136;
+  background: var(--sf-5, #303136);
   color: #f5f5f5;
 }
 .swap {
@@ -347,7 +347,7 @@ button svg {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: #191a1f;
+  background: var(--sf-2, #191a1f);
   border-right: 1px solid var(--line);
   user-select: none;
 }
@@ -356,7 +356,7 @@ button svg {
   align-items: center;
   padding: 15px 0;
   gap: 10px;
-  background: #101114;
+  background: var(--sf-0, #101114);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -366,7 +366,7 @@ button svg {
   height: 44px;
   flex-shrink: 0;
   padding: 0;
-  background: #24252c;
+  background: var(--sf-4, #24252c);
   color: #c4c6ce;
   border-radius: 15px;
   font-size: 15px;
@@ -376,7 +376,7 @@ button svg {
   width: 21px;
 }
 .rail button:hover {
-  background: #383a42;
+  background: var(--sf-5, #383a42);
 }
 .rail button.chosen {
   background: var(--green);
@@ -394,7 +394,7 @@ button svg {
 .rail hr {
   margin: 2px 0;
   border: 0;
-  border-top: 1px solid #313236;
+  border-top: 1px solid var(--sf-5, #313236);
   width: 32px;
 }
 .rail button:last-child {
@@ -415,7 +415,7 @@ button svg {
   right: -5px;
   bottom: -4px;
   background: #ff8a8e;
-  border: 2px solid #101114;
+  border: 2px solid var(--sf-0, #101114);
 }
 .sidebar {
   width: clamp(210px, 19vw, 286px);
@@ -424,7 +424,7 @@ button svg {
   width: clamp(184px, 17vw, 265px);
   border-left: 1px solid var(--line);
   border-right: none;
-  background: #17181d;
+  background: var(--sf-2, #17181d);
   overflow-y: auto;
 }
 .sidehead {
@@ -437,7 +437,7 @@ button svg {
   font-size: 15px;
   font-weight: 630;
   letter-spacing: -0.025em;
-  border-bottom: 1px solid #303238;
+  border-bottom: 1px solid var(--sf-5, #303238);
 }
 .sidehead b,
 .channel span:not(.badge),
@@ -514,7 +514,7 @@ button svg {
 }
 .channel.current,
 .person.current {
-  background: #b5f36914;
+  background: color-mix(in srgb, var(--green, #b5f369) 7.8%, transparent);
   color: var(--green);
 }
 .channel.current svg {
@@ -533,12 +533,12 @@ button svg {
 }
 .avatar.speaking {
   box-shadow:
-    0 0 0 2px #191a1f,
+    0 0 0 2px var(--sf-2, #191a1f),
     0 0 0 4px var(--green),
-    0 0 12px 3px #b5f36933;
+    0 0 12px 3px color-mix(in srgb, var(--green, #b5f369) 20%, transparent);
 }
 .speaker:has(.avatar.speaking) {
-  color: #f1ffe2;
+  color: var(--accent-soft, #f1ffe2);
 }
 .speaker {
   padding: 5px 8px 5px 27px;
@@ -565,7 +565,7 @@ button svg {
   bottom: -1px;
   right: -1px;
   background: #767986;
-  border: 3px solid #191a1f;
+  border: 3px solid var(--sf-2, #191a1f);
   border-radius: 50%;
   height: 14px;
   width: 14px;
@@ -657,7 +657,7 @@ button svg {
   }
 }
 .self {
-  background: #131418;
+  background: var(--sf-1, #131418);
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -672,7 +672,7 @@ button svg {
 .strip,
 .loading {
   padding: 12px;
-  background: #24262d;
+  background: var(--sf-4, #24262d);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -687,7 +687,7 @@ button svg {
   width: 150px;
 }
 .dock {
-  background: #21251f;
+  background: var(--sf-on, #21251f);
   padding: 10px;
   display: grid;
   gap: 7px;
@@ -721,7 +721,7 @@ button svg {
   align-items: center;
   flex: none;
   gap: 5px;
-  color: #d7e8c6;
+  color: var(--accent-soft, #d7e8c6);
   font-variant-numeric: tabular-nums;
   font-size: 12px;
   font-weight: 550;
@@ -774,9 +774,9 @@ button svg {
   width: 410px;
   border-radius: 20px;
   padding: 24px;
-  background: #1b1c21;
+  background: var(--sf-2, #1b1c21);
   box-shadow: 0 20px 60px #0005;
-  border: 1px solid #34353d;
+  border: 1px solid var(--sf-5, #34353d);
   max-height: 92%;
   overflow: auto;
 }

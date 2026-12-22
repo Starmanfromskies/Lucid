@@ -59,7 +59,7 @@
   gap: 5px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(16, 17, 20, 0.9);
+  background: color-mix(in srgb, var(--sf-0, #101114) 90%, transparent);
   border: 1px solid color-mix(in srgb, var(--aud-accent, #b5f369) 52%, transparent);
   color: #f2f3f6;
   font-size: 10.5px;
@@ -104,7 +104,7 @@
 }
 
 .aud-text-input-wrap[data-style='pill'] .aud-text-input {
-  background: rgba(16, 17, 20, 0.92);
+  background: color-mix(in srgb, var(--sf-0, #101114) 92%, transparent);
   color: #f5f6f9;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-left: 3.5px solid var(--aud-accent, #b5f369);
@@ -114,7 +114,7 @@
 }
 
 .aud-text-input-wrap[data-style='neon'] .aud-text-input {
-  background: rgba(12, 13, 18, 0.72);
+  background: color-mix(in srgb, var(--sf-0, #0c0d12) 72%, transparent);
   color: var(--aud-accent, #b5f369);
   border: 1px solid color-mix(in srgb, var(--aud-accent, #b5f369) 55%, transparent);
   border-radius: 10px;
@@ -146,7 +146,7 @@
   gap: 9px;
   padding: 7px 10px 7px 13px;
   border-radius: 13px;
-  background: #121418e8;
+  background: color-mix(in srgb, var(--sf-1, #121418) 91%, transparent);
   border: 1px solid #ffffff14;
   backdrop-filter: blur(18px) saturate(1.2);
   color: #d6d8e0;
@@ -193,7 +193,7 @@
   justify-content: center;
   gap: 4px;
   max-width: 100%;
-  background: #121418e8;
+  background: color-mix(in srgb, var(--sf-1, #121418) 91%, transparent);
   border: 1px solid #ffffff14;
   backdrop-filter: blur(18px) saturate(1.25);
   box-shadow:
@@ -323,7 +323,7 @@
   background: var(--vc-lime, #b5f369);
   color: #161a10;
   font-weight: 660;
-  box-shadow: 0 2px 10px rgba(181, 243, 105, 0.28);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--green, #b5f369) 28%, transparent);
 }
 
 .aud-substrip button.aud-subpill.is-neon:not(.is-active):not(:disabled) > svg {
@@ -373,7 +373,7 @@
   background: var(--vc-lime, #b5f369);
   color: #161a10;
   font-weight: 660;
-  box-shadow: 0 2px 12px rgba(181, 243, 105, 0.28);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--green, #b5f369) 28%, transparent);
 }
 
 /* Color swatches */
@@ -408,7 +408,7 @@
 .aud-palette button.aud-swatch.is-active .aud-swatch-dot {
   transform: scale(1.1);
   box-shadow:
-    0 0 0 2px #121418,
+    0 0 0 2px var(--sf-1, #121418),
     0 0 0 3.5px var(--aud-swatch, #b5f369);
 }
 
@@ -560,7 +560,7 @@
   gap: 11px;
   padding: 13px;
   border-radius: 15px;
-  background: #14161cfa;
+  background: color-mix(in srgb, var(--sf-1, #14161c) 98%, transparent);
   border: 1px solid #ffffff1a;
   backdrop-filter: blur(20px) saturate(1.25);
   color: #f2f3f6;
@@ -622,9 +622,9 @@
 }
 
 .aud-pop-badge.is-on {
-  background: rgba(181, 243, 105, 0.15);
+  background: color-mix(in srgb, var(--green, #b5f369) 15%, transparent);
   color: var(--vc-lime, #b5f369);
-  border-color: rgba(181, 243, 105, 0.34);
+  border-color: color-mix(in srgb, var(--green, #b5f369) 34%, transparent);
 }
 
 .aud-pop-section {
@@ -653,7 +653,7 @@
   gap: 2px;
   padding: 4px;
   border-radius: 11px;
-  background: #17181d;
+  background: var(--sf-2, #17181d);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -675,13 +675,13 @@
 .aud-popover button.aud-pop-row.is-master {
   padding: 10px 11px;
   border-radius: 11px;
-  background: #1a1c22;
+  background: var(--sf-2, #1a1c22);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .aud-popover button.aud-pop-row.is-master.is-on {
-  background: rgba(181, 243, 105, 0.08);
-  border-color: rgba(181, 243, 105, 0.28);
+  background: color-mix(in srgb, var(--green, #b5f369) 8%, transparent);
+  border-color: color-mix(in srgb, var(--green, #b5f369) 28%, transparent);
 }
 
 .aud-pop-copy {
@@ -720,7 +720,7 @@
   width: 34px;
   height: 19px;
   border-radius: 999px;
-  background: #2b2d36;
+  background: var(--sf-5, #2b2d36);
   border: 1px solid rgba(255, 255, 255, 0.09);
   flex-shrink: 0;
   transition:
@@ -744,12 +744,12 @@
 
 .aud-switch.is-on {
   background: var(--vc-lime, #b5f369);
-  border-color: rgba(181, 243, 105, 0.5);
+  border-color: color-mix(in srgb, var(--green, #b5f369) 50%, transparent);
 }
 
 .aud-switch.is-on .aud-switch-thumb {
   transform: translateX(15px);
-  background: #161a10;
+  background: var(--sf-1, #161a10);
 }
 
 /* Auto-fade segmented timer pills */
@@ -759,7 +759,7 @@
   gap: 4px;
   padding: 3px;
   border-radius: 10px;
-  background: #17181d;
+  background: var(--sf-2, #17181d);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -781,7 +781,7 @@
   background: var(--vc-lime, #b5f369);
   color: #161a10;
   font-weight: 680;
-  box-shadow: 0 2px 8px rgba(181, 243, 105, 0.25);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--green, #b5f369) 25%, transparent);
 }
 
 /* Popover footer quick actions */
@@ -799,8 +799,8 @@
   border-radius: 10px;
   font-size: 12.5px;
   font-weight: 640;
-  background: rgba(181, 243, 105, 0.14);
-  border-color: rgba(181, 243, 105, 0.34);
+  background: color-mix(in srgb, var(--green, #b5f369) 14%, transparent);
+  border-color: color-mix(in srgb, var(--green, #b5f369) 34%, transparent);
   color: var(--vc-lime, #b5f369);
 }
 
@@ -811,8 +811,8 @@
 }
 
 .aud-popover button.aud-pop-cta:hover:not(:disabled) {
-  background: rgba(181, 243, 105, 0.24);
-  border-color: rgba(181, 243, 105, 0.52);
+  background: color-mix(in srgb, var(--green, #b5f369) 24%, transparent);
+  border-color: color-mix(in srgb, var(--green, #b5f369) 52%, transparent);
 }
 
 .aud-popover button.aud-pop-cta.is-active {

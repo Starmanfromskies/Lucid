@@ -1,4 +1,15 @@
 /* Lucid Status Line. See StatusLine.tsx for the states. */
+/* Registered, so one transition recolors the line, its gradient and its glow together. */
+@property --sl {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b5f369;
+}
+/* One duration and one curve for every change between states, shared with the slots around the line. */
+:root {
+  --sl-time: 700ms;
+  --sl-ease: cubic-bezier(0.45, 0, 0.2, 1);
+}
 .status-line {
   --sl: var(--green);
   position: absolute;
@@ -7,94 +18,67 @@
   z-index: 1;
   overflow: visible;
   pointer-events: none;
-  filter: drop-shadow(0 0 2px var(--sl)) drop-shadow(0 0 7px color-mix(in srgb, var(--sl) 55%, transparent));
-  transition: filter 0.9s ease;
-}
-.status-line path {
-  fill: none;
-  stroke: var(--sl);
-  stroke-width: 2;
-  stroke-linecap: round;
-  transition: stroke 0.6s ease;
-}
-
-/* The resting line on the bottom edge, shown when not in a call. */
-.status-line .sl-rest {
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-.status-line .sl-rest rect {
-  stroke: none;
-}
-.status-line .sl-glow {
-  opacity: 0.55;
-}
-/* No drop shadow on the resting line: its own blurred glow layer is smoother. */
-.status-line:is([data-state='idle'], [data-state='joining']) {
-  filter: none;
-}
-.status-line .sl-stop {
-  stop-color: var(--sl);
-  transition: stop-color 0.6s ease;
-}
-.status-line:is([data-state='idle'], [data-state='joining']) .sl-rest {
-  opacity: 1;
-  /* After a call the full line shrinks first, then the resting line fades back in. */
-  transition: opacity 1.2s ease 0.45s;
-}
-
-/* The full line grows both ways from the bottom centre and shrinks back the same way. */
-.status-line .sl-ring {
-  stroke-dasharray: 0 100;
-  stroke-dashoffset: 0;
-  /* Hidden once it has shrunk away, so its round cap leaves no dot behind. */
-  opacity: 0;
-  transition:
-    stroke-dasharray 1.7s cubic-bezier(0.45, 0, 0.25, 1),
-    stroke-dashoffset 1.7s cubic-bezier(0.45, 0, 0.25, 1),
-    stroke 0.6s ease,
-    opacity 0.3s ease 1.6s;
-}
-.status-line:is([data-state='connected'], [data-state='interrupted'], [data-state='error']) .sl-ring {
-  stroke-dasharray: 100 0;
-  stroke-dashoffset: 50;
-  opacity: 1;
-  transition:
-    stroke-dasharray 1.1s cubic-bezier(0.3, 0.7, 0.2, 1),
-    stroke-dashoffset 1.1s cubic-bezier(0.3, 0.7, 0.2, 1),
-    stroke 0.6s ease;
-}
-.status-line[data-state='error'] .sl-ring {
-  transition-duration: 0.5s;
-}
-
-/* Connected: settle to a faint green edge once the welcome pulse ends. */
-.status-line[data-state='connected'] {
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--sl) 40%, transparent));
-}
-.status-line[data-state='connected'] .sl-ring {
-  stroke-opacity: 0.5;
-  stroke-width: 1.4;
+  transition: --sl var(--sl-time) var(--sl-ease);
 }
 .status-line[data-state='error'] {
   --sl: #ff5b64;
 }
+.status-line .sl-stop {
+  stop-color: var(--sl);
+}
 
+/* The resting line on the bottom edge and the ring around the dock trade places. */
+.status-line :is(.sl-rest, .sl-ring, .sl-beat) {
+  opacity: 0;
+  transition: opacity var(--sl-time) var(--sl-ease);
+}
+.status-line:is([data-state='idle'], [data-state='joining']) .sl-rest,
+.status-line:is([data-state='connected'], [data-state='interrupted'], [data-state='error']) .sl-ring {
+  opacity: 1;
+}
+.status-line .sl-dim {
+  opacity: 0.25;
+}
+
+/* The ring starts at the length of the resting line, grows both ways and shrinks back the same way. */
+.status-line .sl-edge {
+  fill: none;
+  stroke: var(--sl);
+  stroke-width: 1.4;
+  stroke-opacity: 0.5;
+  stroke-linecap: round;
+  stroke-dasharray: var(--sl-rest) calc(100px - var(--sl-rest));
+  stroke-dashoffset: calc(var(--sl-rest) / 2);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--sl) 40%, transparent));
+  transition:
+    stroke-dasharray var(--sl-time) var(--sl-ease),
+    stroke-dashoffset var(--sl-time) var(--sl-ease);
+}
+.status-line:is([data-state='connected'], [data-state='interrupted'], [data-state='error']) .sl-edge {
+  stroke-dasharray: 100px 0px;
+  stroke-dashoffset: 50px;
+}
+.status-line .sl-bright {
+  stroke-width: 2;
+  stroke-opacity: 1;
+  filter: drop-shadow(0 0 2px var(--sl)) drop-shadow(0 0 7px color-mix(in srgb, var(--sl) 55%, transparent));
+}
+/* The bright copy shows while the ring has something to say. A settled call keeps the faint edge. */
+.status-line:is([data-pulse], [data-state='interrupted'], [data-state='error']) .sl-beat {
+  opacity: 1;
+}
+
+/* Paused by default, so a pulse that fades out holds its brightness and nothing runs in a settled call. */
+.status-line .sl-pulse {
+  opacity: 0.4;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .status-line[data-state='idle'] .sl-glow {
-    animation: sl-neon 3.2s ease-in-out infinite;
+  .status-line .sl-pulse {
+    animation: sl-pulse 1.6s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate paused;
   }
-  .status-line[data-state='joining'] .sl-glow {
-    animation: sl-neon 1s ease-in-out infinite;
-  }
-  .status-line[data-state='connected'][data-pulse] .sl-ring {
-    animation: sl-breathe 1.25s ease-in-out infinite;
-  }
-  .status-line[data-state='interrupted'] .sl-ring {
-    animation: sl-breathe 0.6s ease-in-out infinite;
-  }
-  .status-line[data-state='error'] .sl-ring {
-    animation: sl-breathe 0.9s ease-in-out infinite;
+  .status-line:is([data-state='idle'], [data-state='joining']) .sl-rest .sl-pulse,
+  .status-line:is([data-pulse], [data-state='interrupted'], [data-state='error']) .sl-ring .sl-pulse {
+    animation-play-state: running;
   }
 }
 /* Pause dock glow animations when the window is unfocused, occluded or in the tray. */
@@ -102,23 +86,12 @@
 :root:is([data-inactive], [data-art-paused]) .status-line * {
   animation-play-state: paused !important;
 }
-/* Composited opacity breathing avoids main-thread filter & stroke-width repaints. */
-@keyframes sl-breathe {
-  0%,
-  100% {
-    opacity: 0.52;
+/* Composited opacity avoids main-thread filter and stroke repaints on every frame. */
+@keyframes sl-pulse {
+  from {
+    opacity: 0;
   }
-  50% {
-    opacity: 1;
-  }
-}
-/* The resting line's pulse: only the neon glow brightens and dims; the line keeps its size. */
-@keyframes sl-neon {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
+  to {
     opacity: 1;
   }
 }

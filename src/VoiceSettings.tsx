@@ -552,7 +552,7 @@ export function VoiceSettingsForm({
     {
       id: 'entrance',
       title: 'Entrance sounds',
-      detail: 'Sounds played when members join your server or voice room.',
+      detail: 'Sounds played when members enter a voice room.',
       value: mix.entrance,
       set: (n) => {
         if (n > 0) lastNonZero.current.entrance = n

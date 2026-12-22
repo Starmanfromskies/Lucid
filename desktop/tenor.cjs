@@ -7,6 +7,7 @@ const {
   selectedGif,
   fetchPreviewMedia,
   sanitizeTenorItems,
+  mergeTenorItems,
   sanitizeTenorTags,
   parseTenorHtml,
 } = require('./tenor-media.cjs')
@@ -62,6 +63,8 @@ module.exports = function tenor(win) {
   let workerQuery = ''
   let workerIdleTimer = null
   let searchSeq = 0
+  // What the picker shows now, so loading more always adds to it.
+  let shown = { url: '', items: [] }
 
   const trusted = (event) => !win.isDestroyed() && event.senderFrame === win.webContents.mainFrame
 
@@ -163,13 +166,16 @@ module.exports = function tenor(win) {
     }
   }
 
-  async function waitForResults(w, seq, minCount, timeoutMs) {
+  async function waitForResults(w, seq, minCount, timeoutMs, known = []) {
     const deadline = Date.now() + timeoutMs
-    let best = { items: [], tags: [] }
+    let best = { items: known, tags: [] }
     while (Date.now() < deadline) {
       if (seq !== searchSeq || !w || w.isDestroyed()) return best
       const current = await extractFromWorker(w)
-      if (current.items.length > best.items.length) best = current
+      best = {
+        items: mergeTenorItems(best.items, current.items),
+        tags: current.tags.length ? current.tags : best.tags,
+      }
       if (best.items.length >= minCount) return best
       await new Promise((r) => setTimeout(r, 240))
     }
@@ -208,42 +214,57 @@ module.exports = function tenor(win) {
       const fast = await fastFetchSearch(targetUrl)
       if (seq !== searchSeq) return { items: [], tags: [], stale: true }
       if (fast.items.length >= 6) {
+        shown = { url: targetUrl, items: fast.items }
         return { items: fast.items, tags: fast.tags, hasMore: true }
       }
     }
 
     const w = ensureWorker()
     if (!isMore || workerQuery !== targetUrl) {
-      workerQuery = targetUrl
-      const loadAbort = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Tenor search timed out.')), 18_000),
-      )
+      workerQuery = ''
+      let loadTimer
+      const loadAbort = new Promise((_, reject) => {
+        loadTimer = setTimeout(() => reject(new Error('Tenor search timed out.')), 18_000)
+      })
       await Promise.race([
         w.webContents.loadURL(targetUrl).catch((e) => {
           if (e && e.code !== 'ERR_ABORTED') throw e
         }),
         loadAbort,
-      ])
+      ]).finally(() => clearTimeout(loadTimer))
       if (seq !== searchSeq) return { items: [], tags: [], stale: true }
+      workerQuery = targetUrl
       const result = await waitForResults(w, seq, 12, 8000)
       bumpWorkerIdle()
+      if (seq !== searchSeq) return { items: [], tags: [], stale: true }
       if (!result.items.length) {
         throw new Error('Tenor could not load. Check your connection, retry or use My GIFs.')
       }
-      return { items: result.items, tags: result.tags, hasMore: result.items.length < 60 }
+      if (!isMore) {
+        shown = { url: targetUrl, items: result.items }
+        return { items: result.items, tags: result.tags, hasMore: result.items.length < 60 }
+      }
     }
 
-    // Load more: scroll the hidden worker down and collect newly hydrated items.
-    const before = await extractFromWorker(w)
-    await w.webContents
-      .executeJavaScript('window.scrollBy(0, Math.max(1200, document.body.scrollHeight * 0.45))', true)
-      .catch(() => {})
-    const after = await waitForResults(w, seq, before.items.length + 8, 4500)
+    // Load more: scroll the hidden worker down and collect newly hydrated items. After a fast
+    // search the worker has only just opened the page and starts with the GIFs already shown.
+    const known = shown.url === targetUrl ? shown.items : []
+    const wanted = Math.min(60, known.length + 8)
+    let result = { items: known, tags: [] }
+    for (let step = 0; step < 3 && result.items.length < wanted; step++) {
+      await w.webContents
+        .executeJavaScript('window.scrollBy(0, Math.max(1200, document.body.scrollHeight * 0.45))', true)
+        .catch(() => {})
+      const next = await waitForResults(w, seq, wanted, step ? 1500 : 3000, result.items)
+      if (seq !== searchSeq) return { items: [], tags: [], stale: true }
+      result = { items: next.items, tags: next.tags.length ? next.tags : result.tags }
+    }
     bumpWorkerIdle()
+    shown = { url: targetUrl, items: result.items }
     return {
-      items: after.items.length >= before.items.length ? after.items : before.items,
-      tags: after.tags.length ? after.tags : before.tags,
-      hasMore: after.items.length > before.items.length && after.items.length < 60,
+      items: result.items,
+      tags: result.tags,
+      hasMore: result.items.length > known.length && result.items.length < 60,
     }
   }
 

@@ -13,6 +13,8 @@ import { coreBundleHash, coreVersion } from './version.mjs'
 import { createUpdateSync, resolveReleasePublicKey } from './updateSync.mjs'
 
 const MAX_BODY = 12 * 1024 * 1024
+// Coming back to the same voice room this soon counts as a reconnect, not a new entrance.
+const voiceReturnMs = 20000
 async function readJson(req, limit, onBytes) {
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''))
     throw new RequestError('Expected JSON.', 415)
@@ -126,44 +128,44 @@ export function start(config) {
     if (stateTimer) stateDirty = true
     else sendState()
   }
-  const lastEntrance = new Map()
-  function announceEntrance(userId, serverId, channelId, respectCooldown = false) {
+  // Entrance sounds belong to entering a voice room. Coming online or joining a server stays silent.
+  // A dropped socket or a short media reconnect returns to the same room without a second entrance.
+  const lastVoice = new Map()
+  function leftVoice(ws) {
+    if (ws.voice && ws.session)
+      lastVoice.set(ws.session.userId, { voiceId: ws.voice.voiceId, at: Date.now() })
+  }
+  function returning(ws, channelId) {
+    const { userId } = ws.session
+    for (const other of wss.clients)
+      if (other !== ws && other.session?.userId === userId && other.voice?.voiceId === channelId) return true
+    const last = lastVoice.get(userId)
+    return last?.voiceId === channelId && Date.now() - last.at < voiceReturnMs
+  }
+  function announceEntrance(userId, serverId, channelId) {
+    const soundId = store.entranceSound(userId, serverId)
+    if (!soundId) return
     const now = Date.now()
-    if (respectCooldown && now - (lastEntrance.get(userId) ?? 0) < 45000) return
-    const targets = store.entranceTargets(userId, serverId)
-    if (!targets.length) return
-    if (respectCooldown) lastEntrance.set(userId, now)
-    for (const target of targets) {
-      const payload = JSON.stringify({
-        type: 'entrance',
-        userId,
-        serverId: target.serverId,
-        ...(channelId ? { channelId } : {}),
-        soundId: target.soundId,
-      })
-      const len = Buffer.byteLength(payload)
-      for (const client of wss.clients) {
-        if (
-          !client.session ||
-          client.session.userId === userId ||
-          client.session.expires <= now ||
-          client.readyState !== WebSocket.OPEN
-        )
-          continue
-        if (!store.member(client.session.userId, target.serverId)) continue
-        if (store.blocked(client.session.userId, userId)) continue
-        client.send(payload)
-        store.traffic.record('chat', 0, len, client.session.userId)
-      }
+    const payload = JSON.stringify({ type: 'entrance', userId, serverId, channelId, soundId })
+    const len = Buffer.byteLength(payload)
+    for (const client of wss.clients) {
+      if (
+        !client.session ||
+        client.session.userId === userId ||
+        client.session.expires <= now ||
+        client.readyState !== WebSocket.OPEN
+      )
+        continue
+      if (!store.member(client.session.userId, serverId)) continue
+      if (store.blocked(client.session.userId, userId)) continue
+      client.send(payload)
+      store.traffic.record('chat', 0, len, client.session.userId)
     }
   }
   const store = createStore(config, {
     changed,
     portalChanged(revision) {
       broadcast({ type: 'portal', revision })
-    },
-    entrance(uid, sid) {
-      announceEntrance(uid, sid, undefined, false)
     },
     message(channelId, userId, messageId, action, meta) {
       broadcast({ type: 'messages', channelId, userId, messageId, action, ...(meta || {}) }, channelId)
@@ -254,10 +256,8 @@ export function start(config) {
   })
   updateSync.start()
   const access = (uid, cid, nid) => store.voiceAccess(uid, cid) && store.fleet.allowed(uid, cid, nid)
-  const rtc = livekit(
-    config,
-    { voiceAccess: (uid, cid) => access(uid, cid, 0) },
-    (rx, tx, uid) => store.traffic.record('media', rx, tx, uid),
+  const rtc = livekit(config, { voiceAccess: (uid, cid) => access(uid, cid, 0) }, (rx, tx, uid) =>
+    store.traffic.record('media', rx, tx, uid),
   )
   const attempts = new Map()
   const heartbeat = setInterval(() => {
@@ -271,6 +271,7 @@ export function start(config) {
       }
     }
     for (const [ip, record] of attempts) if (record.until <= now) attempts.delete(ip)
+    for (const [uid, last] of lastVoice) if (now - last.at >= voiceReturnMs) lastVoice.delete(uid)
   }, 20000)
   heartbeat.unref()
 
@@ -283,6 +284,7 @@ export function start(config) {
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
       clearTimeout(timeout)
+      leftVoice(ws)
       if (ws.session && server.listening) {
         store.lastSeen(ws.session.userId)
         changed()
@@ -307,24 +309,12 @@ export function start(config) {
           return ws.close(4001)
         }
         store.traffic.record('chat', rxBytes, 0, candidate.userId)
-        let alreadyOnline = false
-        for (const other of wss.clients) {
-          if (
-            other !== ws &&
-            other.session?.userId === candidate.userId &&
-            other.readyState === WebSocket.OPEN
-          ) {
-            alreadyOnline = true
-            break
-          }
-        }
         ws.session = candidate
         ws.voiceActions = event.voiceActions === true
         store.lastSeen(ws.session.userId)
         clearTimeout(timeout)
         sendWs(ws, { type: 'ready' })
         changed()
-        if (!alreadyOnline) announceEntrance(ws.session.userId, undefined, undefined, true)
         return
       }
       const userId = ws.session.userId
@@ -362,6 +352,7 @@ export function start(config) {
       if (event?.type === 'voice' && ws.voice && ws.voice.voiceId !== channelId)
         store.fleet.release(userId, ws.voice.voiceId, ws.voice.nodeId)
       if (event?.type === 'voice' && channelId === null) {
+        leftVoice(ws)
         ws.voice = null
         changed()
         return
@@ -373,7 +364,7 @@ export function start(config) {
         ws.lastTyping = Date.now()
         broadcast({ type: 'typing', userId, channelId }, channelId)
       } else if (event.type === 'voice' && channel.type !== 'text') {
-        const entered = ws.voice?.voiceId !== channelId
+        const entered = ws.voice?.voiceId !== channelId && !returning(ws, channelId)
         ws.voice = {
           voiceId: channelId,
           nodeId: store.fleet.assigned(channelId),
@@ -382,7 +373,7 @@ export function start(config) {
           deafened: !!event.deafened,
         }
         changed()
-        if (entered && channel.serverId) announceEntrance(userId, channel.serverId, channelId, false)
+        if (entered && channel.serverId) announceEntrance(userId, channel.serverId, channelId)
       }
     })
   })
@@ -406,7 +397,9 @@ export function start(config) {
           cores,
           updateOrigin,
           trafficPriority,
-          signatureV2: sign('sha256', Buffer.from('lucid-routes-v2\n' + rawV2), signingKey).toString('base64'),
+          signatureV2: sign('sha256', Buffer.from('lucid-routes-v2\n' + rawV2), signingKey).toString(
+            'base64',
+          ),
         },
       }
     return cached.value

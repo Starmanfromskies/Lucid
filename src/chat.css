@@ -1,9 +1,9 @@
 .dc-chat {
-  --dc-bg: #141519;
+  --dc-bg: var(--sf-1, #141519);
   --dc-fg: #f2f3f5;
   --dc-dim: #a4a6b0;
-  --dc-mid: #202127;
-  --dc-line: #303238;
+  --dc-mid: var(--sf-3, #202127);
+  --dc-line: var(--sf-5, #303238);
   --dc-accent: var(--green, #b5f369);
   --dc-red: #ff9398;
   position: relative;
@@ -94,7 +94,7 @@
   height: 18px;
 }
 .dc-chat .dc-icon.dc-active {
-  background: #b5f36914;
+  background: color-mix(in srgb, var(--green, #b5f369) 7.8%, transparent);
   color: var(--dc-accent);
 }
 .dc-chat .dc-danger {
@@ -154,7 +154,7 @@
   height: 46px;
   padding: 0 19px 0 25px;
   color: #cdd0d9;
-  background: #1b1c21;
+  background: var(--sf-2, #1b1c21);
   border-bottom: 1px solid var(--dc-line);
   font-size: 13px;
 }
@@ -178,7 +178,7 @@
   overflow-x: hidden;
   overscroll-behavior: contain;
   overflow-anchor: none;
-  scrollbar-color: #373941 transparent;
+  scrollbar-color: var(--sf-5, #373941) transparent;
   scrollbar-width: thin;
   min-height: 0;
 }
@@ -211,7 +211,7 @@
 }
 .dc-chat .dc-bottom:hover:not(:disabled),
 .dc-chat .dc-send:hover:not(:disabled) {
-  background: #c7ff84;
+  background: var(--accent-hi, #c7ff84);
   color: #171d10;
 }
 .dc-chat .dc-older {
@@ -263,10 +263,10 @@
   margin-bottom: 18px;
   display: grid;
   place-items: center;
-  background: #b5f36912;
+  background: color-mix(in srgb, var(--green, #b5f369) 7.1%, transparent);
   color: var(--dc-accent);
   border-radius: 20px;
-  border: 1px solid #b5f36929;
+  border: 1px solid color-mix(in srgb, var(--green, #b5f369) 16.1%, transparent);
 }
 .dc-emblem svg {
   width: 33px;
@@ -274,14 +274,14 @@
   stroke-width: 2.25;
 }
 .dc-chat .dc-intro button {
-  background: #2a2c31;
+  background: var(--sf-4, #2a2c31);
   padding: 9px 13px;
   font-size: 13px;
   margin-top: 17px;
   gap: 8px;
 }
 .dc-chat .dc-intro button:hover:not(:disabled) {
-  background: #35373d;
+  background: var(--sf-5, #35373d);
 }
 .dc-day {
   display: flex;
@@ -297,7 +297,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: #2c2d33;
+  background: var(--sf-5, #2c2d33);
 }
 .dc-row {
   display: flex;
@@ -394,13 +394,13 @@
 }
 .dc-text code {
   font-size: 0.94em;
-  background: #282930;
+  background: var(--sf-4, #282930);
   padding: 1px 4px;
   border-radius: 4px;
 }
 .dc-text .dc-mention {
-  color: #cbeca2;
-  background: #b5f36912;
+  color: var(--accent-soft, #cbeca2);
+  background: color-mix(in srgb, var(--green, #b5f369) 7.1%, transparent);
   border-radius: 4px;
   padding: 0 2px;
 }
@@ -438,8 +438,8 @@
   right: 20px;
   padding: 2px;
   border-radius: 9px;
-  background: #26272e;
-  border: 1px solid #383941;
+  background: var(--sf-4, #26272e);
+  border: 1px solid var(--sf-5, #383941);
   box-shadow: 0 2px 6px #0003;
 }
 .dc-row:is(:hover, :focus-within, .dc-selected) .dc-tools {
@@ -463,7 +463,7 @@
 }
 .dc-chat .dc-reactions button {
   border-radius: 9px;
-  background: #25272d;
+  background: var(--sf-4, #25272d);
   border: 1px solid transparent;
   padding: 3px 8px;
   max-width: 100%;
@@ -473,8 +473,8 @@
   font-size: 12px;
 }
 .dc-chat .dc-reactions button[aria-pressed='true'] {
-  border-color: #b5f36966;
-  background: #b5f36914;
+  border-color: color-mix(in srgb, var(--green, #b5f369) 40%, transparent);
+  background: color-mix(in srgb, var(--green, #b5f369) 7.8%, transparent);
   color: var(--dc-accent);
 }
 .dc-options {
@@ -496,8 +496,8 @@
   font-size: var(--chat-text, 15px);
   border-radius: 7px;
   color: var(--dc-fg);
-  background: #24252b;
-  border: 1px solid #41424c;
+  background: var(--sf-4, #24252b);
+  border: 1px solid var(--sf-6, #41424c);
 }
 .dc-file {
   width: fit-content;
@@ -505,8 +505,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #202127;
-  border: 1px solid #2e3037;
+  background: var(--sf-3, #202127);
+  border: 1px solid var(--sf-5, #2e3037);
   padding: 7px 8px 7px 12px;
   margin-top: 5px;
   border-radius: 10px;
@@ -538,8 +538,8 @@
   position: absolute;
   inset: 12px;
   border-radius: 15px;
-  border: 2px dashed #b5f36988;
-  background: #21251cef;
+  border: 2px dashed color-mix(in srgb, var(--green, #b5f369) 53.3%, transparent);
+  background: color-mix(in srgb, var(--sf-on, #21251c) 93.7%, transparent);
   color: var(--dc-accent);
   z-index: 6;
   pointer-events: none;
@@ -556,13 +556,13 @@
   flex: none;
   background: var(--dc-mid);
   margin: 0 19px;
-  border: 1px solid #31333b;
+  border: 1px solid var(--sf-5, #31333b);
   border-radius: 15px;
   transition: border-color 0.14s;
   box-shadow: 0 3px 7px #0000000b;
 }
 .dc-composer:focus-within {
-  border-color: #545660;
+  border-color: var(--sf-6, #545660);
 }
 .dc-input-row {
   padding: 8px 9px;
@@ -583,6 +583,12 @@
   line-height: max(22px, 1.45em);
   scrollbar-width: thin;
 }
+/* A wrapped placeholder would grow the empty composer in a narrow chat. */
+.dc-input-row textarea::placeholder {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .dc-input-row small {
   font-size: 11px;
   color: var(--dc-dim);
@@ -599,7 +605,7 @@
   color: #141d0e;
 }
 .dc-chat .dc-send:disabled {
-  background: #383a43;
+  background: var(--sf-5, #383a43);
   color: #abadb6;
   opacity: 1;
 }
@@ -675,10 +681,12 @@
   grid-template-columns: repeat(8, 34px);
   gap: 2px;
   padding: 8px;
-  background: #24252c;
+  background: var(--sf-4, #24252c);
   box-shadow: 0 8px 32px #0006;
-  border: 1px solid #393b44;
+  border: 1px solid var(--sf-6, #393b44);
   border-radius: 13px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 .dc-chat .dc-picker button {
   height: 34px;
@@ -742,7 +750,7 @@
   position: absolute;
   right: 3px;
   top: 3px;
-  background: #111219ea;
+  background: color-mix(in srgb, var(--sf-1, #111219) 91.8%, transparent);
   padding: 1px;
   gap: 1px;
   margin: 0;
@@ -825,7 +833,7 @@
   gap: 10px;
   width: min(440px, calc(100% + 2px));
   height: 464px;
-  border: 1px solid #3c3d47;
+  border: 1px solid var(--sf-6, #3c3d47);
   box-shadow: 0 12px 48px #0007;
   border-radius: 16px;
   padding: 12px;
@@ -845,7 +853,7 @@
   border-radius: 10px;
   padding: 5px 6px 5px 12px;
   border: 1px solid #ffffff0f;
-  background: #111217;
+  background: var(--sf-0, #111217);
 }
 .dc-expression-search:focus-within {
   border-color: #ffffff30;
@@ -952,7 +960,7 @@
   position: absolute;
   right: 5px;
   top: 5px;
-  background: #141519d9;
+  background: color-mix(in srgb, var(--sf-1, #141519) 85.1%, transparent);
   color: white;
   width: 24px;
   height: 24px;
@@ -971,7 +979,7 @@
   color: #ffe182;
 }
 .dc-chat .dc-card :is(.dc-star, .dc-remove):hover:not(:disabled) {
-  background: #101115;
+  background: var(--sf-0, #101115);
   color: var(--dc-accent);
 }
 .dc-spin {

@@ -14,6 +14,45 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.47',
+    date: '2026-12-23',
+    title: 'Twenty New Themes Across the Whole App',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Replaced the old color themes with 20 new ones, from Neon Alley and Deep Reef to Copper Sky and Lotus Pond. Each has its own accent, background and second light, with a matching palette for profile cards. A saved theme moves to its closest new one, and profile colors you already chose stay as they are.',
+      },
+      {
+        kind: 'fixed',
+        text: 'Themes now color the whole app. Calls, stream controls, chat, menus, dialogs, settings, the profile editor and the sign-in screen no longer keep gray panels or lime highlights under another theme.',
+      },
+      {
+        kind: 'fixed',
+        text: 'The GIF, sticker and emoji panels stay inside the chat at every window size, so their tabs and close button are always within reach.',
+      },
+      {
+        kind: 'improved',
+        text: 'Narrow chats beside a call keep a one-line message box, and the screen share and profile windows fit at the largest interface size. Very bright custom backgrounds are darkened until text is readable.',
+      },
+      {
+        kind: 'improved',
+        text: 'Entrance sounds play only when someone enters a voice room. Coming online, joining a server and returning to a call after a short connection drop stay silent.',
+      },
+      {
+        kind: 'improved',
+        text: 'The Status Line, the bottom dock and the messages above the conversation now move between every call state with the same soft, steady transition.',
+      },
+      {
+        kind: 'fixed',
+        text: 'A stream you were watching comes back by itself after a call reconnects, soundboard clips played in quick succession are no longer dropped, and muting entrance sounds also mutes the ones heard through the call.',
+      },
+      {
+        kind: 'fixed',
+        text: 'Scheduled announcements appear and end on time while Lucid is open, loading more Tenor GIFs adds to the list, and video GIFs are named as GIFs in notifications.',
+      },
+    ],
+  },
+  {
     version: '1.0.46',
     date: '2026-12-19',
     title: 'Native Tenor GIFs, Borderless Top-Screen Annotate Dock, Borderless Pop-Out & Context Menu Polish',

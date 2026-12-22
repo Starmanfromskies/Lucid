@@ -22,16 +22,20 @@
   overflow: hidden;
   border-radius: 17px;
   border: 1px solid #ffffff12;
-  background: #212328;
+  background: var(--sf-3, #212328);
   box-shadow: 0 6px 16px #0002;
 }
 .call-card .dock {
-  background: linear-gradient(120deg, color-mix(in srgb, var(--green) 8%, #191b1d), #202327);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--green) 8%, var(--sf-2, #191b1d)),
+    var(--sf-3, #202327)
+  );
   padding: 9px;
   gap: 8px;
 }
 .call-card .self {
-  background: #1e2025;
+  background: var(--sf-3, #1e2025);
   padding: 6px;
   border-top: 0;
 }
@@ -62,7 +66,7 @@
   overflow: auto;
   padding: 7px;
   border-radius: 17px;
-  background: #1f2026;
+  background: var(--sf-3, #1f2026);
   border: 1px solid #ffffff1a;
   box-shadow: 0 16px 54px #0008;
   color: #e5e6ed;
@@ -112,7 +116,7 @@
 .ch-menu label {
   display: block;
   padding: 12px 10px 6px;
-  background: #15161a;
+  background: var(--sf-1, #15161a);
   border-radius: 11px;
   margin: 6px 0;
 }
@@ -139,12 +143,16 @@
   width: min(450px, 94vw);
   padding: 22px;
   border-radius: 22px;
-  background: #191a1f;
+  background: var(--sf-2, #191a1f);
 }
 .ch-preview {
   padding: 14px 15px;
   border-radius: 14px;
-  background: linear-gradient(115deg, color-mix(in srgb, var(--green) 10%, #1a1b20), #202126);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--green) 10%, var(--sf-2, #1a1b20)),
+    var(--sf-3, #202126)
+  );
   border: 1px solid #ffffff0f;
   margin-bottom: 16px;
   gap: 14px;
@@ -176,7 +184,7 @@
   font-weight: 550;
 }
 .ch-editor .ch-fields :is(input:not([type='checkbox']), select) {
-  background: #111216;
+  background: var(--sf-0, #111216);
   border: 1px solid #ffffff14;
   border-radius: 11px;
   margin-top: 7px;
@@ -193,7 +201,7 @@
 }
 .vc-tests button[aria-pressed='true'] {
   color: var(--green);
-  background: #b5f36916;
+  background: color-mix(in srgb, var(--green, #b5f369) 8.6%, transparent);
 }
 
 .game-detail {
@@ -231,7 +239,7 @@
 }
 
 .workspace .vc-tests button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--green) 14%, #181a1d);
+  background: color-mix(in srgb, var(--green) 14%, var(--sf-2, #181a1d));
   color: var(--green);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 34%, transparent);
 }

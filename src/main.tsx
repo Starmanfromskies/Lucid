@@ -108,7 +108,7 @@ function Art() {
             <path
               key={n}
               fill="none"
-              stroke={n < 78 ? '#b5f369' : '#ddffb4'}
+              stroke={n < 78 ? 'var(--green)' : 'color-mix(in srgb, var(--green), white 50%)'}
               opacity={0.32 + t * 0.61}
               strokeWidth={1.2}
               d={`M-12 ${240 + t * 170} C 112 ${260 - t * 298}, 149 ${65 + t * 446}, 318 ${155 + t * 151} S 496 ${92 - t * 215}, 670 ${220 + t * 138}`}

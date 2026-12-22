@@ -8,7 +8,7 @@
   text-align: left;
   border-radius: 13px;
   border: 1px solid #ffffff1a;
-  background: #171920f7;
+  background: color-mix(in srgb, var(--sf-2, #171920) 96.9%, transparent);
   backdrop-filter: blur(18px) saturate(1.2);
   box-shadow:
     0 20px 46px #0000008c,

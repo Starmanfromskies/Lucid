@@ -13,3 +13,14 @@ export function usePresence(open: boolean, ms = 280) {
   }, [open, ms])
   return { mounted: open || mounted, leaving: !open && mounted }
 }
+
+// True once `on` has lasted `ms`. Short waits finish without flashing a message.
+export function useLasting(on: boolean, ms: number) {
+  const [lasting, setLasting] = useState(false)
+  useEffect(() => {
+    if (!on) return setLasting(false)
+    const timer = window.setTimeout(() => setLasting(true), ms)
+    return () => window.clearTimeout(timer)
+  }, [on, ms])
+  return on && lasting
+}

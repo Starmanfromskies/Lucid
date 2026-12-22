@@ -271,7 +271,9 @@ export function Expressions({
     const panel = root.current!,
       row = panel.parentElement!
     const resize = () => {
-      panel.style.maxHeight = row.getBoundingClientRect().top - 54 + 'px'
+      // The chat clips the panel, so keep its tabs and close button below the top of the chat.
+      const top = row.closest('.dc-chat')?.getBoundingClientRect().top ?? 36
+      panel.style.maxHeight = row.getBoundingClientRect().top - top - 18 + 'px'
     }
     const observer = new ResizeObserver(resize)
     observer.observe(row)

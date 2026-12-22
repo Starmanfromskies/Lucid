@@ -43,7 +43,7 @@ export function EntranceOptions({ look, change }: { look: Look; change: (updates
             <small>
               {selected
                 ? selected.genre + ' · ' + selected.description
-                : 'Choose a sound to play for other members when you enter a server.'}
+                : 'Choose a sound to play for other members when you enter a voice room.'}
             </small>
           </div>
         </div>
@@ -78,8 +78,8 @@ export function EntranceOptions({ look, change }: { look: Look; change: (updates
       </div>
 
       <p className="pc-help">
-        Played for other members in the server when you enter. Works globally or with a different sound per
-        server.
+        Played for other members in the server when you enter one of its voice rooms, not when you come
+        online. Works globally or with a different sound per server.
       </p>
 
       <div className="pc-sound-search">

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { PATCH_NOTES } from '../../src/patchNotes.ts'
 
 const { version: pkgVersion } = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
@@ -353,8 +354,8 @@ try {
       const initialPatchText = await patchCard.innerText()
       assert.match(initialPatchText, new RegExp('v' + pkgVersion.replace(/\./g, '\\.')))
       assert.equal(await patchCard.locator('.st-patch-item').count(), 4)
-      assert.match(initialPatchText, /v1\.0\.43/)
-      assert.doesNotMatch(initialPatchText, /v1\.0\.38/)
+      assert.ok(initialPatchText.includes('v' + PATCH_NOTES[3].version))
+      assert.ok(!initialPatchText.includes('v' + PATCH_NOTES[4].version))
       await patchCard.getByRole('button', { name: /earlier updates/i }).click()
       const expandedPatchText = await patchCard.innerText()
       assert.match(expandedPatchText, /v1\.0\.34/)
@@ -456,7 +457,7 @@ try {
     console.log(label, labels.size)
   }
   await choose('Artwork')
-  assert.equal(await $('.pc-palettes button').count(), 36)
+  assert.equal(await $('.pc-palettes button').count(), 21)
   await page.waitForFunction(() => document.querySelector('.pc-scenes [data-art-paused]'))
   assert.ok(
     await $('.pc-scenes [data-art-paused]')
@@ -923,6 +924,30 @@ try {
   await page.locator('[aria-label="Leave stream"]').click()
   await button('Watch stream').waitFor()
   assert.deepEqual(await page.evaluate(() => window.__harness.subCalls), [false, true, false])
+  // A watched stream returns by itself after a reconnect, also when its owner publishes again a
+  // little later. A stream that was left stays left.
+  await button('Watch stream').click()
+  await page.getByText('Waiting for stream…').waitFor()
+  await page.evaluate(() => window.__harness.drop())
+  await button('Reconnect').click()
+  await button('Reconnect').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => window.__harness.subCalls.length === 0)
+  await page.evaluate(() => window.__harness.answer())
+  await page.waitForTimeout(300)
+  await page.evaluate(() => window.__harness.stream(true))
+  await page.getByText('Waiting for stream…').waitFor()
+  assert.equal(await button('Watch stream').count(), 0)
+  // LiveKit subscribes to a new publication by default, so a watched one needs no call at all.
+  assert.deepEqual(await page.evaluate(() => window.__harness.subCalls), [])
+  await page.locator('[aria-label="Leave stream"]').click()
+  await button('Watch stream').waitFor()
+  await page.evaluate(() => window.__harness.drop())
+  await button('Reconnect').click()
+  await button('Reconnect').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => window.__harness.subCalls.length === 0)
+  await page.evaluate(() => window.__harness.answer())
+  await page.evaluate(() => window.__harness.stream(true))
+  await button('Watch stream').waitFor()
   await page.evaluate(() => window.__harness.stream(false))
   await button('Watch stream').waitFor({ state: 'hidden' })
   await $('.vc-actions [title="Mute"]').click()

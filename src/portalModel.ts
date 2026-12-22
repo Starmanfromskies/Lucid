@@ -289,7 +289,7 @@ export function checkAnnouncementDismissed(id: string, storage?: StorageLike | n
   return readDismissedAnnouncements(storage).has(id)
 }
 
-function parsePortalTimestamp(value: unknown): number {
+export function parsePortalTimestamp(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value
   if (typeof value === 'string' && value.trim()) {
     const asNum = Number(value)

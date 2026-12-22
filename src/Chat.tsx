@@ -125,7 +125,14 @@ function EmojiPicker({
   useLayoutEffect(() => {
     const node = panel.current!
     const tools = node.closest('.dc-tools')
-    if (!tools) return
+    if (!tools) {
+      // The composer picker opens upward inside the chat, which clips anything above its top edge.
+      const row = node.parentElement
+      const chat = node.closest('.dc-chat')
+      if (row && chat)
+        node.style.maxHeight = row.getBoundingClientRect().top - chat.getBoundingClientRect().top - 17 + 'px'
+      return
+    }
     const place = () => {
       const box = tools.getBoundingClientRect()
       const below = box.bottom + 5

@@ -7,7 +7,7 @@
   max-height: calc(100vh - 52px);
   border: 1px solid #ffffff24;
   border-radius: 17px;
-  background: #191a20;
+  background: var(--sf-2, #191a20);
   box-shadow:
     0 12px 48px #0008,
     0 3px 9px #0005;
@@ -51,7 +51,11 @@
   isolation: isolate;
   position: relative;
   padding: 0 16px 13px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--pc-base) 58%, #141518), #191a20);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pc-base) 58%, var(--sf-1, #141518)),
+    var(--sf-2, #191a20)
+  );
 }
 .member-info .member-wall {
   opacity: 0.45;
@@ -62,7 +66,11 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(80deg, #12131acc 15%, #13141916 92%);
+  background: linear-gradient(
+    80deg,
+    color-mix(in srgb, var(--sf-1, #12131a) 80%, transparent) 15%,
+    color-mix(in srgb, var(--sf-1, #131419) 8.6%, transparent) 92%
+  );
 }
 .member-summary {
   display: flex;
@@ -74,7 +82,7 @@
   position: relative;
   top: -30px;
   border-radius: 50%;
-  box-shadow: 0 0 0 4px #1d1c26;
+  box-shadow: 0 0 0 4px var(--sf-3, #1d1c26);
   display: flex;
 }
 .member-avatar i {
@@ -85,7 +93,7 @@
   height: 17px;
   border-radius: 50%;
   background: #858794;
-  border: 3px solid #1b1b22;
+  border: 3px solid var(--sf-2, #1b1b22);
 }
 .member-avatar i[data-online='true'] {
   background: #aff260;

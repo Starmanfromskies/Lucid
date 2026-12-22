@@ -154,6 +154,19 @@ function sanitizeTenorItems(rawItems) {
   return items
 }
 
+// Keep the GIFs already on screen in their order and add the new ones after them.
+function mergeTenorItems(shown, found, limit = 60) {
+  const items = shown.slice(0, limit)
+  const seen = new Set(items.map((item) => item.id))
+  for (const item of found) {
+    if (items.length >= limit) break
+    if (seen.has(item.id)) continue
+    seen.add(item.id)
+    items.push(item)
+  }
+  return items
+}
+
 function sanitizeTenorTags(rawTags) {
   if (!Array.isArray(rawTags)) return []
   const seen = new Set()
@@ -221,6 +234,7 @@ module.exports = {
   selectedGif,
   fetchPreviewMedia,
   sanitizeTenorItems,
+  mergeTenorItems,
   sanitizeTenorTags,
   parseTenorHtml,
 }

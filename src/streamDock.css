@@ -58,8 +58,8 @@
   width: 48px;
   height: 4px;
   border-radius: 99px;
-  background: rgba(181, 243, 105, 0.28);
-  box-shadow: 0 0 12px rgba(181, 243, 105, 0.22);
+  background: color-mix(in srgb, var(--green, #b5f369) 28%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--green, #b5f369) 22%, transparent);
   opacity: 0.7;
   transition:
     opacity 0.2s ease,
@@ -74,7 +74,7 @@
 
 .sd-hotzone:hover .sd-peek-handle {
   width: 72px;
-  background: rgba(181, 243, 105, 0.7);
+  background: color-mix(in srgb, var(--green, #b5f369) 70%, transparent);
   opacity: 1;
 }
 
@@ -89,8 +89,12 @@
   gap: 10px;
   padding: 9px 16px 9px 11px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(22, 24, 29, 0.94), rgba(14, 15, 19, 0.95));
-  border: 1px solid rgba(181, 243, 105, 0.34);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sf-2, #16181d) 94%, transparent),
+    color-mix(in srgb, var(--sf-0, #0e0f13) 95%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--green, #b5f369) 34%, transparent);
   box-shadow:
     0 14px 36px rgba(0, 0, 0, 0.58),
     0 0 0 1px rgba(255, 255, 255, 0.05) inset;
@@ -106,9 +110,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(181, 243, 105, 0.16);
-  color: #b5f369;
-  border: 1px solid rgba(181, 243, 105, 0.36);
+  background: color-mix(in srgb, var(--green, #b5f369) 16%, transparent);
+  color: var(--green, #b5f369);
+  border: 1px solid color-mix(in srgb, var(--green, #b5f369) 36%, transparent);
   animation: sd-hint-bounce 1.5s ease-in-out infinite;
 }
 
@@ -139,8 +143,12 @@
   gap: 5px;
   padding: 5px 7px;
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(24, 26, 32, 0.92), rgba(14, 15, 19, 0.94));
-  border: 1px solid rgba(181, 243, 105, 0.16);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sf-2, #181a20) 92%, transparent),
+    color-mix(in srgb, var(--sf-0, #0e0f13) 94%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--green, #b5f369) 16%, transparent);
   box-shadow:
     0 14px 38px rgba(0, 0, 0, 0.55),
     0 1px 0 rgba(255, 255, 255, 0.08) inset;
@@ -261,17 +269,17 @@
 
 .vc-call .sd-btn:hover:not(:disabled),
 .sd-btn:hover:not(:disabled) {
-  background: rgba(181, 243, 105, 0.13);
-  border-color: rgba(181, 243, 105, 0.34);
+  background: color-mix(in srgb, var(--green, #b5f369) 13%, transparent);
+  border-color: color-mix(in srgb, var(--green, #b5f369) 34%, transparent);
   color: #ffffff;
 }
 
 .vc-call .sd-btn.sd-active,
 .sd-btn.sd-active {
-  background: rgba(181, 243, 105, 0.18);
-  border-color: rgba(181, 243, 105, 0.5);
-  color: #b5f369;
-  box-shadow: 0 0 16px rgba(181, 243, 105, 0.18);
+  background: color-mix(in srgb, var(--green, #b5f369) 18%, transparent);
+  border-color: color-mix(in srgb, var(--green, #b5f369) 50%, transparent);
+  color: var(--green, #b5f369);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--green, #b5f369) 18%, transparent);
 }
 
 .vc-call .sd-btn.sd-muted,
@@ -325,11 +333,15 @@
 
 .vc-call .sd-btn.sd-audience-btn.sd-active,
 .sd-btn.sd-audience-btn.sd-active {
-  background: linear-gradient(135deg, rgba(181, 243, 105, 0.22), rgba(255, 59, 92, 0.22));
-  border-color: #b5f369;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--green, #b5f369) 22%, transparent),
+    rgba(255, 59, 92, 0.22)
+  );
+  border-color: var(--green, #b5f369);
   color: #ffffff;
   box-shadow:
-    0 0 0 1px rgba(181, 243, 105, 0.35),
+    0 0 0 1px color-mix(in srgb, var(--green, #b5f369) 35%, transparent),
     0 0 22px rgba(255, 59, 92, 0.35);
 }
 
@@ -401,8 +413,8 @@
 }
 
 .sd-status-dot.on {
-  background: #b5f369;
-  box-shadow: 0 0 8px rgba(181, 243, 105, 0.85);
+  background: var(--green, #b5f369);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--green, #b5f369) 85%, transparent);
 }
 
 .sd-status-dot.off {
@@ -416,7 +428,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 99px;
-  background: #b5f369;
+  background: var(--green, #b5f369);
   color: #12160c;
   font-size: 10.5px;
   font-weight: 760;
@@ -434,8 +446,12 @@
   gap: 9px;
   padding: 8px 12px;
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(24, 26, 32, 0.96), rgba(14, 15, 19, 0.97));
-  border: 1px solid rgba(181, 243, 105, 0.2);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sf-2, #181a20) 96%, transparent),
+    color-mix(in srgb, var(--sf-0, #0e0f13) 97%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--green, #b5f369) 20%, transparent);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56);
   backdrop-filter: blur(20px);
 }
@@ -468,7 +484,11 @@
   gap: 10px;
   padding: 11px 12px;
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(23, 25, 32, 0.97), rgba(14, 15, 20, 0.98));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sf-2, #171920) 97%, transparent),
+    color-mix(in srgb, var(--sf-0, #0e0f14) 98%, transparent)
+  );
   border: 1px solid rgba(255, 77, 109, 0.32);
   box-shadow:
     0 16px 40px rgba(0, 0, 0, 0.6),
@@ -589,16 +609,16 @@
 
 .vc-call .sd-expand-cta.sd-expand-primary,
 .sd-expand-cta.sd-expand-primary {
-  background: #b5f369;
-  border-color: #b5f369;
+  background: var(--green, #b5f369);
+  border-color: var(--green, #b5f369);
   color: #161a10;
   font-weight: 660;
 }
 
 .vc-call .sd-expand-cta.sd-expand-primary:hover,
 .sd-expand-cta.sd-expand-primary:hover {
-  background: #c8ff85;
-  border-color: #c8ff85;
+  background: var(--accent-hi, #c8ff85);
+  border-color: var(--accent-hi, #c8ff85);
   color: #161a10;
 }
 
@@ -610,7 +630,7 @@
 
 .sd-volume-pop input[type='range'] {
   width: 112px;
-  accent-color: #b5f369;
+  accent-color: var(--green, #b5f369);
   cursor: pointer;
 }
 
@@ -618,7 +638,7 @@
   font-size: 11.5px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  color: #b5f369;
+  color: var(--green, #b5f369);
   min-width: 34px;
   text-align: right;
 }

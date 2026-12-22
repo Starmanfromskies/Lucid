@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -50,8 +51,9 @@ import { ChannelSettings } from './ChannelSettings'
 import ServerSettings from './ServerSettings'
 import SettingsPage, { type SettingsSection } from './Settings'
 import { useAppearance } from './Appearance'
-import { usePresence } from './presence'
+import { useLasting, usePresence } from './presence'
 import { StatusLine, type StatusLineState } from './StatusLine'
+import { Slot } from './Slot'
 import { checkMobileWebNow, useLongPress, useMobileWeb } from './useMobileWeb'
 import { currentWebEnv, forgetWatchedStreams, supportsScreenShare } from './webMedia'
 import './dock.css'
@@ -60,7 +62,8 @@ import { api, ws } from './api'
 import { setInCall } from './callState'
 import { entranceSoundGain, playCue, stopSounds } from './sounds'
 import { findBuiltinSound } from './soundLibrary'
-import { playBuiltinSound, shouldPlayEntrance } from './soundPlayer'
+import { playBuiltinSound } from './soundPlayer'
+import { claimServerEntrance } from './entrances'
 import type { Channel, Panel, Server, State, Status, User } from './model'
 import { FeatureProvider } from './FeatureGate'
 import { RoleBadge } from './RoleBadge'
@@ -80,6 +83,7 @@ import {
   extractPortalGames,
   isAnnouncementActive,
   isPortalItemNew,
+  parsePortalTimestamp,
   refreshPortal,
   usePortal,
   usePortalDismissalVersion,
@@ -250,6 +254,9 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     const timer = window.setTimeout(() => setEntranceToast(''), 3200)
     return () => window.clearTimeout(timer)
   }, [entranceToast])
+  // Most joins and socket reconnects finish at once. The dock already shows them.
+  const slowJoin = useLasting(pending, 600)
+  const offline = useLasting(!online && started, 600)
   const [speakers, setSpeakers] = useState<string[]>([])
   const updateSpeakers = useCallback((ids: string[]) => {
     setSpeakers((prev) => (prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids))
@@ -438,10 +445,19 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   const portal = usePortal()
   const portalDismissals = usePortalDismissalVersion()
   const portalGames = useMemo(() => extractPortalGames(portal), [portal?.games])
+  const [expiredAnnouncements, expireAnnouncement] = useReducer((n: number) => n + 1, 0)
   const activeAnnouncement = useMemo(() => {
     void portalDismissals
     return portal?.announcements.find((item) => isAnnouncementActive(item))
-  }, [portal?.announcements, portalDismissals])
+  }, [portal?.announcements, portalDismissals, expiredAnnouncements])
+  // Take an announcement down when it ends, also while the server is out of reach.
+  const announcementEnds = parsePortalTimestamp(activeAnnouncement?.config?.expiresAt)
+  useEffect(() => {
+    const wait = announcementEnds - Date.now()
+    if (!announcementEnds || wait > 2 ** 31 - 1) return
+    const timer = window.setTimeout(expireAnnouncement, Math.max(0, wait) + 20)
+    return () => clearTimeout(timer)
+  }, [activeAnnouncement?.id, announcementEnds])
   useEffect(() => {
     void refreshPortal(true)
   }, [])
@@ -505,6 +521,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     let stopped = false,
       timer = 0,
       attempt = 0,
+      connectedBefore = false,
       current: WebSocket | null = null
     function start() {
       clearTimeout(timer)
@@ -525,6 +542,9 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
         if (event.type === 'ready') {
           if (attempt) void refresh()
           attempt = 0
+          // A change made while this socket was down was not announced here.
+          if (connectedBefore) void refreshPortal(true)
+          connectedBefore = true
           wire(true)
           setStarted(true)
           presence()
@@ -583,17 +603,16 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
         if (event.type === 'state') void refresh()
         if (event.type === 'portal') void refreshPortal(true)
         const { state, active, watch, status, volumes: mixVolumes } = latest.current
+        // Older servers also announce members who come online or join. Only a voice room has a channel.
         if (
           event.type === 'entrance' &&
+          Number.isSafeInteger(event.channelId) &&
           typeof event.soundId === 'string' &&
           event.userId !== state?.me &&
-          !status.deafened &&
-          !state?.blocked?.includes(event.userId) &&
-          entranceSoundGain(100) > 0 &&
-          shouldPlayEntrance(event.userId)
+          !state?.blocked?.includes(event.userId)
         ) {
           const sound = findBuiltinSound(event.soundId)
-          if (sound) {
+          if (sound && claimServerEntrance(String(event.userId), sound.id) && !status.deafened) {
             const vol = entranceSoundGain(mixVolumes[String(event.userId)] ?? 100)
             if (vol > 0) {
               void playBuiltinSound(sound.id, vol).catch(() => {})
@@ -603,7 +622,8 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                 memberLook?.displayName ||
                 state?.users.find((u) => u.id === event.userId)?.displayName ||
                 'A member'
-              setEntranceToast(who + (srv ? ' entered ' + srv.name : ' entered') + ' · ' + sound.name)
+              const place = srv?.channels.find((c) => c.id === event.channelId)?.name ?? srv?.name
+              setEntranceToast(who + (place ? ' entered ' + place : ' entered') + ' · ' + sound.name)
             }
           }
         }
@@ -777,6 +797,13 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   }, [status, call])
   // The title bar and settings page read this, for example before an update restart.
   const connected = !!call && status.connected
+  // The room whose call has been live. A reconnect keeps it; leaving or changing rooms clears it.
+  const liveCall = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!call) liveCall.current = undefined
+    else if (connected) liveCall.current = call.channel.id
+    else if (liveCall.current !== call.channel.id) liveCall.current = undefined
+  }, [call, connected])
   useEffect(() => setInCall(connected), [connected])
   useEffect(() => () => setInCall(false), [])
   useEffect(() => stopSounds, [])
@@ -1259,16 +1286,17 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   const onlineMembers = server ? server.members.map((m) => user(m.userId)).filter((u) => u?.online) : []
   const micOff = manualMute || deafened || (status.connected && status.muted)
   const deafOn = deafened || (status.connected && status.deafened)
+  // A call that was live keeps its full edge while it reconnects, moves servers or fetches a new token.
   const lineState: StatusLineState = !call
     ? pending
       ? 'joining'
       : 'idle'
     : voiceStatus.phase === 'connected'
       ? 'connected'
-      : voiceStatus.phase === 'reconnecting'
-        ? 'interrupted'
-        : voiceStatus.phase === 'failed'
-          ? 'error'
+      : voiceStatus.phase === 'failed' && !pending
+        ? 'error'
+        : voiceStatus.phase === 'reconnecting' || liveCall.current === call.channel.id
+          ? 'interrupted'
           : 'joining'
   const role = (id: number) => server?.members.find((m) => m.userId === id)?.role
   const owner = role(self.id) === 'owner',
@@ -1445,6 +1473,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       turn={call.turn}
       onRouteFailure={call.retried ? undefined : handleRouteFailure}
       token={call.token}
+      channelId={call.channel.id}
       channelName={liveChannel?.name ?? call.channel.name}
       outgoing={call.outgoing}
       topic={liveChannel?.topic}
@@ -1789,14 +1818,16 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
               </div>
             </div>
           )}
-          {entranceToast && (
+          <Slot open={!!entranceToast} axis="y">
             <div className="strip entrance-strip" role="status">
               <AudioLines size={16} />
               {entranceToast}
             </div>
-          )}
-          {!online && started && <div className="strip">Reconnecting…</div>}
-          {error && (
+          </Slot>
+          <Slot open={offline} axis="y">
+            <div className="strip">Reconnecting…</div>
+          </Slot>
+          <Slot open={!!error} axis="y">
             <div className="strip">
               {error}
               <button
@@ -1808,8 +1839,10 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                 Retry
               </button>
             </div>
-          )}
-          {pending && <div className="strip">Joining voice…</div>}
+          </Slot>
+          <Slot open={slowJoin} axis="y">
+            <div className="strip">Joining voice…</div>
+          </Slot>
           <div className="ld-panes">
             {stagePane.mounted && (
               <section
@@ -1942,7 +1975,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
         )}
         <footer className="ld-dock" aria-label="Your status and call" data-line={lineState}>
           <StatusLine state={lineState} radius={isMobileWeb ? 20 : 22} />
-          {isMobileWeb && call && (
+          <Slot open={isMobileWeb && !!call} axis="y" className="ld-call-slot">
             <div className="ld-call-bar">
               <button
                 type="button"
@@ -1973,13 +2006,16 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                 )}
               </button>
             </div>
-          )}
+          </Slot>
           <div className="ld-self">
             <Person user={self} speaking={isSpeaking(self)} click={openSelfProfile} />
           </div>
           <div className="ld-center">
-            {call ? (
-              !isMobileWeb && (
+            <Slot open={!call} className="ld-idle-slot">
+              <span className="ld-idle">Not in a voice room</span>
+            </Slot>
+            <Slot open={!!call && !isMobileWeb} className="ld-room-slot">
+              {call && (
                 <button
                   type="button"
                   className="ld-room"
@@ -1999,10 +2035,8 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                     {status.connected && ping !== null ? ping + ' ms' : '—'}
                   </small>
                 </button>
-              )
-            ) : (
-              <span className="ld-idle">Not in a voice room</span>
-            )}
+              )}
+            </Slot>
             <button
               type="button"
               className={'ld-key' + (micOff ? ' off' : '')}
@@ -2031,7 +2065,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             >
               {deafOn ? <HeadphoneOff /> : <Headphones />}
             </button>
-            {call && (
+            <Slot open={!!call} className="ld-keys-slot">
               <>
                 {canShareScreen && screenShareState !== 'hidden' && (
                   <button
@@ -2068,7 +2102,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                   <PhoneOff />
                 </button>
               </>
-            )}
+            </Slot>
           </div>
           <div className="ld-right">
             {server && (

@@ -293,7 +293,7 @@ export const FEATURES = [
     key: 'app.themes',
     group: 'app',
     label: 'App Color Themes',
-    description: 'Switch between all 24 curated Lucid color themes.',
+    description: 'Switch between the curated Lucid color themes.',
     defaultUserState: 'enabled',
   },
   {

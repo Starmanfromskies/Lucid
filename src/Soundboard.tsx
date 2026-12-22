@@ -3,8 +3,9 @@ import { AudioLines, Headphones, Music2, Search, Trash2, Upload, X } from 'lucid
 import type { Room } from 'livekit-client'
 import { FeatureGuard, useFeature } from './FeatureGate'
 import { builtinSounds, findBuiltinSound, soundGenres, type SoundGenre } from './soundLibrary'
-import { getBuiltinAudioBuffer, shouldPlayEntrance } from './soundPlayer'
-import { soundboardSoundScale, subscribeSoundSettings } from './sounds'
+import { getBuiltinAudioBuffer } from './soundPlayer'
+import { claimCallClip, entersRoom, leaveRoom } from './entrances'
+import { entranceSoundGain, soundboardSoundScale, subscribeSoundSettings } from './sounds'
 
 // Each built-in sound sends a single byte index (0..255). User clips are mono PCM samples
 // so the receiving client never needs to open a shared file or URL.
@@ -113,7 +114,7 @@ export default function Soundboard({
     ctx?: AudioContext
     ready?: Promise<void>
     idleTimer: number
-    active: Map<string, { source: AudioBufferSourceNode; gain: GainNode }>
+    active: Map<string, { source: AudioBufferSourceNode; gain: GainNode; entrance: boolean }>
     seq: Map<string, number>
   }>({ idleTimer: 0, active: new Map(), seq: new Map() })
   const mix = useRef(output)
@@ -121,13 +122,12 @@ export default function Soundboard({
   const profileEntranceRef = useRef(profileEntrance)
   profileEntranceRef.current = profileEntrance
 
-  const volume = (id: string) =>
-    mix.current.deafened
-      ? 0
-      : Math.min(
-          2,
-          ((mix.current.outputVolume * (mix.current.volumes[id] ?? 100)) / 10000) * soundboardSoundScale(),
-        )
+  const volume = (id: string, entrance = false) => {
+    if (mix.current.deafened) return 0
+    const member = mix.current.volumes[id] ?? 100
+    const scale = entrance ? entranceSoundGain(member) : (member / 100) * soundboardSoundScale()
+    return Math.min(2, (mix.current.outputVolume / 100) * scale)
+  }
 
   function closeAudio() {
     const engine = audioRef.current
@@ -146,8 +146,8 @@ export default function Soundboard({
 
   useEffect(() => {
     const sync = () => {
-      audioRef.current.active.forEach(({ gain }, id) => {
-        gain.gain.value = volume(id)
+      audioRef.current.active.forEach(({ gain, entrance }, id) => {
+        gain.gain.value = volume(id, entrance)
       })
     }
     sync()
@@ -162,8 +162,8 @@ export default function Soundboard({
     return () => clearTimeout(timer)
   }, [notice])
 
-  async function play(id: string, bytes: Uint8Array) {
-    if (!volume(id)) return
+  async function play(id: string, bytes: Uint8Array, entrance = false) {
+    if (!volume(id, entrance)) return
     const engine = audioRef.current
     window.clearTimeout(engine.idleTimer)
     try {
@@ -195,9 +195,9 @@ export default function Soundboard({
       const source = ctx.createBufferSource()
       source.buffer = buffer
       const gain = ctx.createGain()
-      gain.gain.value = volume(id)
+      gain.gain.value = volume(id, entrance)
       source.connect(gain).connect(ctx.destination)
-      engine.active.set(id, { source, gain })
+      engine.active.set(id, { source, gain, entrance })
       source.onended = () => {
         if (engine.active.get(id)?.source === source) engine.active.delete(id)
         if (engine.active.size === 0) {
@@ -211,15 +211,21 @@ export default function Soundboard({
     }
   }
 
-  async function share(clip: Clip) {
-    const send = room.localParticipant.sendBytes(clip.bytes, { topic, name: clip.name })
-    void play(me, clip.bytes)
+  async function share(clip: Clip, entrance = false) {
+    const send = room.localParticipant.sendBytes(clip.bytes, {
+      topic,
+      name: clip.name,
+      ...(entrance ? { attributes: { entrance: 'true' } } : {}),
+    })
+    void play(me, clip.bytes, entrance)
     await send
     announce({ label: 'You played ' + clip.name })
   }
 
   useEffect(() => {
     let active = true
+    let entered = false
+    const fresh = entersRoom(room.name)
     room.registerByteStreamHandler(topic, async (reader, { identity }) => {
       try {
         const chunks: Uint8Array[] = []
@@ -231,17 +237,19 @@ export default function Soundboard({
         }
         if (!active || !length || (length !== 1 && length % 2 !== 0)) return
         const sender = room.remoteParticipants.get(identity)
-        if (!sender || !volume(identity)) return
+        const entrance = reader.info.attributes?.entrance === 'true'
         const bytes = new Uint8Array(length)
         let offset = 0
         for (const part of chunks) {
           bytes.set(part, offset)
           offset += part.length
         }
-        // Avoid double-playing if the server already delivered this user's profile entrance sound.
-        if (bytes.length === 1 && !shouldPlayEntrance(identity, 2500)) return
+        // The chat server may already have played this member's entrance.
+        const sound = bytes.length === 1 ? findBuiltinSound(bytes[0])?.id : undefined
+        if (sound && !claimCallClip(identity, sound, entrance)) return
+        if (!sender || !volume(identity, entrance)) return
         announce({ label: (sender.name || identity) + ' played ' + reader.info.name })
-        await play(identity, bytes)
+        await play(identity, bytes, entrance)
       } catch {
         if (active) onError('Sound interrupted during transfer.')
       }
@@ -249,14 +257,16 @@ export default function Soundboard({
     library(me)
       .then((items) => {
         if (!active) return
+        entered = true
         setSounds(items)
         // Prefer profile entrance sound (server/global), falling back to local custom entrance clip.
-        const chosenId = allowEntrance ? profileEntranceRef.current || localStorage.getItem(key) || '' : ''
+        const chosenId =
+          allowEntrance && fresh ? profileEntranceRef.current || localStorage.getItem(key) || '' : ''
         const sound = chosenId ? items.find((c) => c.id === chosenId) : undefined
         if (sound) {
           // If it's a profile built-in sound, the server broadcasts it to the server;
           // still send over LiveKit for direct calls or older servers (deduped on receiver).
-          void share(sound).catch(() => onError('Could not send your entrance sound.'))
+          void share(sound, true).catch(() => onError('Could not send your entrance sound.'))
         }
       })
       .catch(() => {
@@ -264,6 +274,7 @@ export default function Soundboard({
       })
     return () => {
       active = false
+      if (entered) leaveRoom(room.name)
       room.unregisterByteStreamHandler(topic)
     }
   }, [room, me, key])

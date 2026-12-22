@@ -92,6 +92,7 @@ async function connect(this: Room) {
       room.emit(RoomEvent.ActiveSpeakersChanged, [peer as any])
     }
   }
+  harness.drop = () => room.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Disconnected)
   harness.quality = (level: 'excellent' | 'good' | 'poor' | 'lost') => {
     const map = {
       excellent: ConnectionQuality.Excellent,

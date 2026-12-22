@@ -517,8 +517,29 @@ test('Lucid Portal full HTTPS, WebSocket live push, customization VIP, assets, a
   assert.equal(frameItem.assetId, svgAsset.id)
   assert.equal(frameItem.assetUrl, '/portal/asset/' + svgAsset.id)
 
+  // A scheduled announcement is pushed to open clients when it starts and again when it ends
+  const live = async () =>
+    JSON.parse((await httpsFetch(port, tls.cert, '/portal/manifest')).text).announcements.some(
+      (a) => a.id === 'ann_soon',
+    )
+  const soon = Date.now() + 900
+  const { revision: planned } = await adminOp('portalItemSave', {
+    id: 'ann_soon',
+    section: 'announcement',
+    label: 'Starting soon',
+    config: { body: 'now', startsAt: soon, expiresAt: soon + 900 },
+    enabled: true,
+  })
+  assert.equal(await live(), false)
+  await waitWsEvent(ws, 'portal', (e) => e.revision === planned + 1)
+  assert.ok(Date.now() >= soon)
+  assert.equal(await live(), true)
+  await waitWsEvent(ws, 'portal', (e) => e.revision === planned + 2)
+  assert.ok(Date.now() >= soon + 900)
+  assert.equal(await live(), false)
+
   // toggleItemNew turns NEW badge off and back on
-  const revToggle = pubManifest.revision + 1
+  const revToggle = planned + 3
   pushP = waitWsEvent(ws, 'portal', (e) => e.revision === revToggle)
   await adminOp('portalItemToggleNew', { id: frameItem.id, isNew: false, newUntil: 0 })
   await pushP

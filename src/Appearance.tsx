@@ -7,6 +7,16 @@ import { isPortalItemNew, safePortalColor, usePortal, type PortalItem } from './
 import './appearance.css'
 import { iconImage, trayIcons } from './wave'
 import {
+  appThemes,
+  defaultTheme,
+  fullHex,
+  mix,
+  paintTheme,
+  readableBase,
+  savedTheme,
+  type AppTheme,
+} from './themes'
+import {
   applyInterfaceScale,
   applyTextScale,
   defaultLevel,
@@ -16,90 +26,63 @@ import {
   zoomFactor,
   zoomLevel,
 } from './scale'
-const themes = [
-  ['Lucid', '#b5f369', '#141519'],
-  ['Lagoon', '#7af2e1', '#0e252a'],
-  ['Violet', '#c7a6ff', '#211931'],
-  ['Glacier', '#93daff', '#101e30'],
-  ['Ember', '#ff966f', '#2a1c1c'],
-  ['Rose', '#ffafd3', '#2d1927'],
-  ['Aurora', '#99fec3', '#10251f'],
-  ['Sky', '#97baff', '#121d3b'],
-  ['Saffron', '#ffd878', '#292118'],
-  ['Cherry', '#ff9297', '#301722'],
-  ['Lilac', '#ddb4ff', '#25182c'],
-  ['Seafoam', '#6edbd7', '#0e2224'],
-  ['Midnight', '#aeabff', '#101025'],
-  ['Lemon', '#f5f67f', '#222417'],
-  ['Orchid', '#ff99ee', '#2a132d'],
-  ['Plum', '#d790fe', '#271936'],
-  ['Apricot', '#ffbd98', '#2e201b'],
-  ['Meadow', '#9ee983', '#152619'],
-  ['Slate', '#cad7e2', '#20242c'],
-  ['Ink', '#ffffff', '#060609'],
-  ['Honey', '#efbd69', '#241f16'],
-  ['Ocean', '#65c5ff', '#081c2e'],
-  ['Peach', '#ffa4a0', '#291e24'],
-  ['Quartz', '#e1e2ff', '#242334'],
-]
-const icons = ['Clearwave', 'Lagoon', 'Violet', 'Glacier', 'Ember', 'Rose']
-const endColor = (i: number) => themes[i ? 1 + (i % 5) : 0][1]
+// The icon colors are their own set, so changing the themes never recolors a saved window icon.
+const icons = [
+  ['Clearwave', '#b5f369', '#b5f369'],
+  ['Lagoon', '#7af2e1', '#c7a6ff'],
+  ['Violet', '#c7a6ff', '#93daff'],
+  ['Glacier', '#93daff', '#ff966f'],
+  ['Ember', '#ff966f', '#ffafd3'],
+  ['Rose', '#ffafd3', '#7af2e1'],
+] as const
 const iconCache = new Map<number, string>()
 function iconPreview(i: number) {
   if (!i) return ''
   let data = iconCache.get(i)
   if (data === undefined) {
-    data = iconImage(themes[i][1], 128, undefined, endColor(i))
+    data = iconImage(icons[i][1], 128, undefined, icons[i][2])
     iconCache.set(i, data)
   }
   return data
 }
-export type ThemeId = number | `portal:${string}`
 
-type ResolvedTheme = {
-  id: ThemeId
-  name: string
-  accent: string
-  base: string
-  tinted: boolean
-  isNew?: boolean
-}
+const tintBase = '#070811'
+const tintShare = 0.4
 
-function resolvePortalThemeItem(item: PortalItem): ResolvedTheme {
+type ResolvedTheme = AppTheme & { isNew?: boolean }
+
+function resolvePortalTheme(item: PortalItem): ResolvedTheme {
   const cfg = item.config || {}
+  const color = (value: unknown, fallback: string) => fullHex(safePortalColor(value, fallback))
+  const accent = lightColor(color(cfg.accent ?? cfg.green ?? cfg.colorA ?? cfg.primary, defaultTheme.accent))
   return {
     id: `portal:${item.id}`,
     name: item.label,
-    accent: safePortalColor(cfg.accent ?? cfg.green ?? cfg.colorA ?? cfg.primary, themes[0][1]),
-    base: safePortalColor(cfg.base ?? cfg.tone ?? cfg.colorB ?? cfg.color ?? cfg.background, themes[0][2]),
-    tinted: true,
+    accent,
+    base: readableBase(
+      color(cfg.base ?? cfg.tone ?? cfg.colorB ?? cfg.color ?? cfg.background, defaultTheme.base),
+    ),
+    glow: color(cfg.glow, accent),
     isNew: isPortalItemNew(item),
   }
 }
 
-function resolveActiveTheme(theme: ThemeId, portalThemes: readonly PortalItem[]): ResolvedTheme {
-  if (typeof theme === 'string' && theme.startsWith('portal:')) {
-    const id = theme.slice('portal:'.length)
-    const found = portalThemes.find((item) => item.id === id)
-    if (found) return resolvePortalThemeItem(found)
-    return { id: 0, name: themes[0][0], accent: themes[0][1], base: themes[0][2], tinted: false }
-  }
-  const idx = typeof theme === 'number' && themes[theme] ? theme : 0
-  return { id: idx, name: themes[idx][0], accent: themes[idx][1], base: themes[idx][2], tinted: idx !== 0 }
+// A Portal theme the owner removed falls back to the default until the user picks another one.
+const resolveTheme = (id: string, all: readonly ResolvedTheme[]) =>
+  all.find((theme) => theme.id === id) ?? defaultTheme
+
+function useThemes(): readonly ResolvedTheme[] {
+  const items = usePortal()?.appThemes
+  return useMemo(() => [...appThemes, ...(items ?? []).map(resolvePortalTheme)], [items])
 }
 
 const defaultIcon = new URL('../desktop/icon.png', import.meta.url).href
 export function useAppearance(features?: Partial<FeatureMap>) {
-  const portal = usePortal()
+  const themes = useThemes()
   const [custom, setCustom] = useState<string>(() =>
     /^#[\da-f]{6},#[\da-f]{6}$/i.test(localStorage.tint || '') ? localStorage.tint : '',
   )
-  const [theme, selectTheme] = useState<ThemeId>(() => {
-    const saved = localStorage.theme || ''
-    if (saved.startsWith('portal:') && saved.length > 'portal:'.length) return saved as `portal:${string}`
-    const num = Number(saved)
-    return Number.isInteger(num) && themes[num] ? num : 0
-  })
+  const [theme, selectTheme] = useState(() => savedTheme(localStorage.theme))
   const [icon, selectIcon] = useState(() =>
     icons[Number(localStorage.icon)] ? Number(localStorage.icon) : 0,
   )
@@ -107,24 +90,24 @@ export function useAppearance(features?: Partial<FeatureMap>) {
   const allowCustom = isFeatureEnabled(features, 'app.customColors')
   const allowIcon = isFeatureEnabled(features, 'app.customIcon')
   useEffect(() => {
-    localStorage.theme = String(theme)
-    const root = document.documentElement
+    localStorage.theme = theme
     localStorage.tint = custom
-    const activeTheme: ThemeId = allowThemes ? theme : 0
-    const activeCustom = allowCustom ? custom : ''
-    const resolved = resolveActiveTheme(activeTheme, portal?.appThemes ?? [])
-    const [accent, tone] = activeCustom.split(',')
-    root.style.setProperty('--green', activeCustom ? lightColor(accent) : resolved.accent)
-    root.style.setProperty(
-      '--tone',
-      activeCustom ? 'color-mix(in srgb,' + tone + ' 40%,#070811)' : resolved.base,
-    )
-    root.toggleAttribute('data-tinted', resolved.tinted || !!activeCustom)
-  }, [theme, custom, allowThemes, allowCustom, portal?.appThemes])
+    if (custom && allowCustom) {
+      const [tint, tone] = custom.split(',')
+      const accent = lightColor(tint)
+      paintTheme({
+        id: 'custom',
+        name: 'Custom colors',
+        accent,
+        base: readableBase(mix(tone, tintBase, tintShare)),
+        glow: accent,
+      })
+    } else paintTheme(resolveTheme(allowThemes ? theme : defaultTheme.id, themes))
+  }, [theme, custom, allowThemes, allowCustom, themes])
   useEffect(() => {
     localStorage.icon = String(icon)
     const activeIcon = allowIcon ? icon : 0
-    void window.drift.icon(iconPreview(activeIcon), trayIcons(themes[activeIcon][1], endColor(activeIcon)))
+    void window.drift.icon(iconPreview(activeIcon), trayIcons(icons[activeIcon][1], icons[activeIcon][2]))
   }, [icon, allowIcon])
   const [textScale, setTextScale] = useState(textLevel)
   const [interfaceScale, setInterfaceScale] = useState(zoomLevel)
@@ -254,13 +237,12 @@ function SizeSettings({
 // current colors and a small window preview for every theme.
 export function AppearancePage(props: ReturnType<typeof useAppearance>) {
   const { theme, selectTheme, icon, selectIcon, custom, setCustom } = props
-  const portal = usePortal()
-  const portalThemeEntries = useMemo(
-    () => (portal?.appThemes ?? []).map(resolvePortalThemeItem),
-    [portal?.appThemes],
-  )
-  const activeEntry = resolveActiveTheme(theme, portal?.appThemes ?? [])
-  const colors = custom ? custom.split(',') : [activeEntry.accent, activeEntry.base]
+  const themes = useThemes()
+  const activeEntry = resolveTheme(theme, themes)
+  // The tint is mixed into the dark base. Start from the value that reproduces the current theme.
+  const colors = custom
+    ? custom.split(',')
+    : [activeEntry.accent, mix(activeEntry.base, tintBase, tintShare ** -1)]
   return (
     <div className="ap-page">
       <div className="ap-preview" aria-hidden>
@@ -308,34 +290,8 @@ export function AppearancePage(props: ReturnType<typeof useAppearance>) {
             <span>{custom ? 'Custom colors' : activeEntry.name}</span>
           </header>
           <div className="ap-themes" role="group" aria-label="Color themes">
-            {themes.map(([name, accent, base], n) => {
-              const chosen = !custom && theme === n
-              return (
-                <button
-                  type="button"
-                  className="ap-theme"
-                  aria-pressed={chosen}
-                  key={name}
-                  onClick={() => {
-                    setCustom('')
-                    selectTheme(n)
-                  }}
-                  style={{ '--ap-accent': accent, '--ap-base': base } as CSSProperties}
-                >
-                  <span className="ap-mini" aria-hidden>
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="ap-name">
-                    {name}
-                    {chosen && <Check size={13} strokeWidth={3} />}
-                  </span>
-                </button>
-              )
-            })}
-            {portalThemeEntries.map((entry) => {
-              const chosen = !custom && theme === entry.id
+            {themes.map((entry) => {
+              const chosen = !custom && activeEntry.id === entry.id
               return (
                 <button
                   type="button"
@@ -346,7 +302,13 @@ export function AppearancePage(props: ReturnType<typeof useAppearance>) {
                     setCustom('')
                     selectTheme(entry.id)
                   }}
-                  style={{ '--ap-accent': entry.accent, '--ap-base': entry.base } as CSSProperties}
+                  style={
+                    {
+                      '--ap-accent': entry.accent,
+                      '--ap-base': entry.base,
+                      '--ap-glow': entry.glow,
+                    } as CSSProperties
+                  }
                 >
                   {entry.isNew && <span className="portal-new-badge">NEW</span>}
                   <span className="ap-mini" aria-hidden>
@@ -399,10 +361,10 @@ export function AppearancePage(props: ReturnType<typeof useAppearance>) {
         <section className="ap-block" aria-labelledby="ap-icon-title">
           <header>
             <h3 id="ap-icon-title">Window and tray icon</h3>
-            <span>{icons[icon]}</span>
+            <span>{icons[icon][0]}</span>
           </header>
           <div className="ap-icons" role="group" aria-label="Window and tray icons">
-            {icons.map((name, n) => (
+            {icons.map(([name], n) => (
               <button
                 key={name}
                 type="button"
