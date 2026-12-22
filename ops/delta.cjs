@@ -62,11 +62,13 @@ function buildUpdate(dir, version, destination, server = require('../desktop/hos
     .filter((name) => fs.existsSync(path.join(dir, name + '.blockmap')))
     .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
     .slice(0, 3)
+  // The updater downloads its full fallback from this authority.
+  const origin = { host: server.host + (server.port && server.port !== 443 ? ':' + server.port : ''), pin: server.pin }
   const bases = []
   let patch
   for (const name of earlier) {
     const base = installer(path.join(dir, name))
-    const next = makeDelta(target, [...bases, base], version, server)
+    const next = makeDelta(target, [...bases, base], version, origin)
     // An older Electron runtime can share very little with the current one.
     if (next.length >= target.bytes.length * 0.75 || (patch && next.length > patch.length * 1.6)) break
     bases.push({ hash: base.hash, blocks: base.blocks, name })

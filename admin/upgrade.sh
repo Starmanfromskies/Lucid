@@ -49,12 +49,12 @@ systemctl set-property drift-media.service IPAccounting=yes 2>/dev/null || true
 systemctl start driftcall
 stage=health
 echo "LUCID_STEP health" >&2
+port=$(sed -n 's/^PORT=//p' /etc/driftcall/service.env | tr -d '\r')
+port=${port:-443}
 if [ "${SKIP_PRIMARY_PIN:-0}" = 1 ] || [ -n "${TARGET_CORE_CERT_SHA256:-}" ]; then
-  port=$(sed -n 's/^PORT=//p' /etc/driftcall/service.env | tr -d '\r')
-  port=${port:-443}
   curl --noproxy '*' --retry 8 --retry-connrefused --retry-delay 1 --max-time 8 -fsS --cacert /etc/driftcall/tls.crt --resolve "$endpoint:$port:127.0.0.1" "https://$endpoint:$port/health" | grep -q '"ok"'
 else
-  curl --noproxy '*' --retry 8 --retry-connrefused --retry-delay 1 --max-time 8 -fsS --cacert core.crt --resolve "$core:443:127.0.0.1" "https://$core/routes" | grep -q '"signature"'
+  curl --noproxy '*' --retry 8 --retry-connrefused --retry-delay 1 --max-time 8 -fsS --cacert core.crt --resolve "$core:$port:127.0.0.1" "https://$core:$port/routes" | grep -q '"signature"'
 fi
 trap - ERR HUP INT TERM
 echo "Backup $save"

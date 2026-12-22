@@ -42,7 +42,8 @@ async function check() {
   const run = (script) => win.webContents.executeJavaScript(script)
   assert.equal(await run('window.drift.platform'), 'linux')
   if (process.env.LUCID_TEST_HEALTH) {
-    const url = 'https://' + require('../desktop/host.json').host + '/health'
+    const { host, port = 443 } = require('../desktop/host.json')
+    const url = 'https://' + host + ':' + port + '/health'
     assert.equal(await run('fetch(' + JSON.stringify(url) + ').then(r=>r.status)'), 200)
     console.log('Renderer reached Lucid health endpoint')
   }

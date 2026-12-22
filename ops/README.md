@@ -33,6 +33,15 @@ For a local media test, run `tests/relay-smoke.cjs` with Linux Electron under Xv
 
 Switch updates back to Core before disabling a selected server. Let active rooms drain. Disable or remove a node to stop assigning it. Removing it from the directory preserves the remote installation. On nodes provisioned by Admin 1.0.1 both services start on boot and restart five seconds after an exit. The lucid-recover.timer unit requests startup every minute, including after an explicit stop. For intentional maintenance run `sudo systemctl disable --now lucid-recover.timer lucid-gateway.service lucid-livekit.service` on that node. Restore with `sudo systemctl enable --now lucid-livekit.service lucid-gateway.service lucid-recover.timer`. Inspect the journal for both services and verify the ports before enabling the location again. For legacy media nodes check their original driftcall and drift-media unit files before stopping them. To recover chat, stop driftcall, restore the previous server directory from the matching private snapshot and start driftcall. Restore the entire paired data directory only after reviewing intervening writes. An old binary cannot enforce new suspensions, and rollback may require restricting access until corrected. Treat database backups as secrets because they contain node credentials. For a release rollback restore the previous matching manifest and payloads, then use a higher version for the next update.
 
+## Current core address
+
+Since December 23, 2026 the core runs on 91.240.95.70 with HTTPS and WebSockets on TCP 18443. Media uses TCP 7881 and UDP 7882. Ports 80 and 443 on that host belong to other services. Leave them alone.
+
+- desktop/host.json carries the address, port and certificate pin. The certificate has a matching HTTPS URI. Clients, the web gateway, Admin and the compact updater all read the port from there.
+- LiveKit is limited to the public card with `rtc.interfaces.includes` in /etc/driftcall/livekit.yaml. With the tunnel card included, it received UDP checks and never answered, so calls fell back to TCP.
+- The previous host, 77.237.73.179, no longer runs the core. `lucid-forward.service` ends TLS there with the old pinned certificate and continues to the new core, which keeps versions up to 1.0.46 working. `driftcall.service` is masked on it because a second running core would split the chat database. Keep that host until every client has updated, then erase the old TLS key from it.
+- Relays accept calls for one core address. After a core move, set `CORE` in service.env and turn.env and replace core.crt on every gateway.
+
 ## First installation
 
 The reference server is Ubuntu 24.04 x64 with systemd. The client talks to the IP in desktop/host.json. It checks the public TLS certificate bundled in desktop/server.crt. A browser without that certificate will not automatically trust the service.
