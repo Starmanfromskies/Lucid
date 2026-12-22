@@ -1,0 +1,20 @@
+# UDP flows opened from this host towards Frankfurt are cut on the way after about 15 packets.
+# LiveKit therefore answers a relay port only after that port has sent something first.
+table inet lucid_media
+delete table inet lucid_media
+table inet lucid_media {
+	set seen {
+		type ipv4_addr . inet_service
+		flags dynamic,timeout
+		timeout 2m
+		size 65536
+	}
+	chain incoming {
+		type filter hook input priority -5; policy accept;
+		ip saddr 91.107.249.92 udp dport 7882 update @seen { ip saddr . udp sport }
+	}
+	chain outgoing {
+		type filter hook output priority -5; policy accept;
+		ip daddr 91.107.249.92 udp sport 7882 ip daddr . udp dport != @seen counter drop
+	}
+}
