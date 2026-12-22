@@ -62,6 +62,13 @@ test('host validation and generated Bash syntax for every mode', () => {
   execFileSync(existsSync(git) ? git : 'bash', ['-n'], { input: secondaryUpgrade })
   assert.match(secondaryUpgrade, /export SKIP_PRIMARY_PIN=1/)
   assert.match(secondaryUpgrade, new RegExp("export TARGET_CORE_CERT_SHA256='" + fp + "'"))
+  // A core off port 443: gateways dial host:port, their relay keeps the bare address.
+  const custom = remote.script(root, 'voice.example.org', '127.0.0.1', 'install', 22, { corePort: 18443 })
+  assert.match(custom, /^core=127\.0\.0\.1$/m)
+  assert.match(custom, /^coreaddr=127\.0\.0\.1:18443$/m)
+  assert.match(custom, /^CORE=\$coreaddr$/m)
+  assert.match(primaryUpgrade, /^coreaddr=127\.0\.0\.1$/m)
+  assert.throws(() => remote.script(root, 'voice.example.org', '127.0.0.1', 'install', 22, { corePort: '1;id' }))
 })
 test('stage logs keep credentials private, decode chunk boundaries and explain failures', () => {
   const rows = [],

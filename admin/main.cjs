@@ -561,6 +561,7 @@ async function action(name, b = {}) {
         sudo: effectiveSudo,
         privateKey,
         targetCertSha256,
+        corePort: net.core.port ?? 443,
       },
       root,
       net.core.host,

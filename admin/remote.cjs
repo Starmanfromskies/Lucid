@@ -125,6 +125,8 @@ function script(root, host, core, mode, sshPort = 22, extra = {}) {
   validate(host)
   validate(core)
   if (!Number.isInteger(sshPort) || sshPort < 1 || sshPort > 65535) throw Error('Invalid SSH port.')
+  const corePort = extra?.corePort ?? 443
+  if (!Number.isInteger(corePort) || corePort < 1 || corePort > 65535) throw Error('Invalid core port.')
   const files = [
     'server/index.mjs',
     'server/fleet.mjs',
@@ -161,6 +163,8 @@ function script(root, host, core, mode, sshPort = 22, extra = {}) {
     'mkdir server',
     'endpoint=' + host,
     'core=' + core,
+    // Gateways dial this address. The bare host still limits what their TURN service may reach.
+    'coreaddr=' + core + (corePort === 443 ? '' : ':' + corePort),
     'sshport=' + sshPort,
   ]
   if (mode === 'upgrade' && host !== core) {
@@ -204,7 +208,7 @@ function script(root, host, core, mode, sshPort = 22, extra = {}) {
       'echo LUCID_STEP registration >&2',
       'base=/opt/lucid-media',
       'if [ ! -f "$base/media-endpoint" ]; then base=/etc/driftcall; fi',
-      'if [ ! -f "$base/media-endpoint" ] || [ "$(cat "$base/media-endpoint")" != "$endpoint" ] || ! grep -Fxq "CORE=$core" "$base/service.env"; then echo LUCID_ERROR endpoint >&2; exit 1; fi',
+      'if [ ! -f "$base/media-endpoint" ] || [ "$(cat "$base/media-endpoint")" != "$endpoint" ] || ! grep -Fxq "CORE=$coreaddr" "$base/service.env"; then echo LUCID_ERROR endpoint >&2; exit 1; fi',
       'if [ -f "$base/ports" ]; then echo "LUCID_PORTS $(cat "$base/ports")" >&2; fi',
       'echo LUCID_RESULT',
       'grep -E "^LK_(KEY|SECRET)=" "$base/service.env"',

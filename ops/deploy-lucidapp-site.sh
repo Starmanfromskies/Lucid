@@ -7,7 +7,7 @@ RAW_BASE="https://raw.githubusercontent.com/${REPO}/${BRANCH}/ops/lucidapp-site"
 SITE_DIR="${SITE_DIR:-}"
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
-  echo "Error: run this script as root (e.g. via ssh root@77.237.73.179 'bash -s')." >&2
+  echo "Error: run this script as root (e.g. via ssh root@91.240.95.70 'bash -s')." >&2
   exit 1
 fi
 

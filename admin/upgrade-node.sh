@@ -10,7 +10,7 @@ flock -n 8
 base=/opt/lucid-media
 unit=/etc/systemd/system/lucid-turn.service
 test "$(cat "$base/media-endpoint")" = "$endpoint"
-grep -Fxq "CORE=$core" "$base/service.env"
+grep -Fxq "CORE=$coreaddr" "$base/service.env"
 cmp "$base/core.crt" core.crt
 cmp "$base/server/package-lock.json" server/package-lock.json
 test -f server/package.json

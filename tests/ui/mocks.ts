@@ -1,6 +1,6 @@
 // Local preview only. Every request to the configured host is answered here; nothing leaves the PC.
 import config from '../../desktop/host.json'
-const host = 'https://' + config.host
+const host = 'https://' + config.host + (config.port === 443 ? '' : ':' + config.port)
 const now = Date.now()
 const look = (extra: Record<string, string>) => ({
   bio: 'Testing the new cosmetics.',

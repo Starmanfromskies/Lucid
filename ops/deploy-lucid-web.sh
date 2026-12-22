@@ -2,10 +2,10 @@
 # Self-contained production installer & auto-updater for Lucid Web (PWA).
 #
 # Default deployment (subpath on existing landing-page domain, zero DNS changes):
-#   ssh root@77.237.73.179 "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/deploy-lucid-web.sh | bash"
+#   ssh root@91.240.95.70 "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/deploy-lucid-web.sh | bash"
 #
 # Optional dedicated subdomain mode:
-#   ssh root@77.237.73.179 "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/deploy-lucid-web.sh | DOMAIN=app.lucidapp.ir MOUNT_PATH=/ bash"
+#   ssh root@91.240.95.70 "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/deploy-lucid-web.sh | DOMAIN=app.lucidapp.ir MOUNT_PATH=/ bash"
 set -euo pipefail
 
 LUCID_REPO="${LUCID_REPO:-Starmanfromskies/Lucid}"
@@ -19,7 +19,7 @@ PROXY_CONF="${PROXY_CONF:-}"
 
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   echo "Error: run this script as root, for example:" >&2
-  echo "  ssh root@77.237.73.179 \"curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/deploy-lucid-web.sh | bash\"" >&2
+  echo "  ssh root@91.240.95.70 \"curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/deploy-lucid-web.sh | bash\"" >&2
   exit 1
 fi
 
