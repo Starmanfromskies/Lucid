@@ -60,7 +60,10 @@ export type Server = {
   boosts: number[]
   quality?: { audioBitrate: number; stream: StreamQuality | null }
 }
+export type SubscriptionInfo = { role: RoleBadgeInfo; starts: number; expires: number }
 export type State = {
+  // The running subscription and those after it. Missing on servers older than 1.0.50.
+  subscriptions?: SubscriptionInfo[]
   nodes?: MediaNode[]
   features?: FeatureMap
   me: number

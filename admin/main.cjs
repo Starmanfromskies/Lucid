@@ -629,7 +629,7 @@ async function action(name, b = {}) {
       )
   } else if (name === 'diagReport') {
     return admin({ op: 'diagnosticsGet', reportId: b?.reportId })
-  } else if (name === 'manage' && (b?.op === 'traffic' || b?.op === 'trafficReset')) {
+  } else if (name === 'manage' && ['traffic', 'trafficReset', 'codesCreate', 'codesList'].includes(b?.op)) {
     return admin(b)
   } else if (name === 'manage' && typeof b?.op === 'string' && b.op.startsWith('portal')) {
     return admin(b)
@@ -689,7 +689,7 @@ else
       if (event.senderFrame !== win.webContents.mainFrame) throw Error('Unknown window.')
       if (
         concurrentActions.has(name) ||
-        (name === 'manage' && (b?.op === 'traffic' || b?.op === 'portalGet'))
+        (name === 'manage' && (b?.op === 'traffic' || b?.op === 'portalGet' || b?.op === 'codesList'))
       )
         return action(name, b)
       if (busy) throw Error('Wait for the current operation to finish.')

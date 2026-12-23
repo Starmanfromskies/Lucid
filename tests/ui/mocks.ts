@@ -256,6 +256,20 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const id = 'mock-' + body.data.length
     ;(window as any).__harness.image = body.data
     result = { id }
+  } else if (action === 'redeem') {
+    if (body.code !== 'LUCID-TEST0-TEST0-TEST0-TEST0')
+      return new Response(JSON.stringify({ error: 'This code is not valid.' }), { status: 400 })
+    const role = {
+      id: 'pro',
+      name: 'Pro',
+      badgeStyle: 'cyber-hologram',
+      badgeEmoji: '⚡',
+      badgeText: 'PRO',
+      badgePlacement: 'everywhere',
+      badgeSize: 'standard',
+    }
+    state.subscriptions = [{ role, starts: Date.now() - 1000, expires: Date.now() + 30 * 864e5 }]
+    result = { role, days: 30, subscriptions: state.subscriptions }
   } else if (action === 'picture') result = { data: (window as any).__harness.image }
   else if (action === 'block')
     state.blocked = body.block

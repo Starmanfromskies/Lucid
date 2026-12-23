@@ -1,5 +1,6 @@
 import { Connection } from './Connection'
 import { AppControl, NewRoleModal } from './AppControl'
+import type { AccountSubscription } from './Subscriptions'
 import {
   TrafficTab,
   type TrafficRange,
@@ -77,6 +78,8 @@ type Account = {
   bytes: number
   voice?: { voiceId: number }
   roleId?: string
+  permanentRoleId?: string
+  subscriptions?: AccountSubscription[]
   role?: RoleBadgeInfo | null
   featureOverrides?: Partial<Record<FeatureKey, FeatureState>>
 }
@@ -194,6 +197,8 @@ type Dashboard = {
   servers: Group[]
   nodes: Machine[]
   roles?: AppRole[]
+  // Missing on cores before 1.0.50.
+  subscriptions?: boolean
   diagnostics?: DiagSummary[]
   log: { id: number; at: number; actor: number; operation: string; target: string }[]
 }
@@ -395,6 +400,26 @@ function App() {
       return null
     } finally {
       setPortalBusy(false)
+    }
+  }
+  // An operation that answers with data of its own instead of the dashboard.
+  async function fetchData(op: string, body: Data = {}) {
+    const quiet = op === 'codesList'
+    if (!quiet) {
+      if (busy) return null
+      wait('Working…')
+      fail('')
+      tell('')
+    }
+    try {
+      return await bridge.run('manage', { op, ...body })
+    } catch (e) {
+      const message = (e as Error).message.split('Error: ').at(-1) ?? 'Operation failed.'
+      if (/Please sign in again|current Lucid owner/.test(message)) load(undefined)
+      fail(message)
+      return null
+    } finally {
+      if (!quiet) wait('')
     }
   }
   function confirmPortalOp(title: string, op: string, body: Data = {}) {
@@ -799,7 +824,7 @@ function App() {
               <select
                 aria-label="Account role"
                 disabled={!!busy}
-                value={u.roleId ?? DEFAULT_ROLE_ID}
+                value={u.permanentRoleId ?? u.roleId ?? DEFAULT_ROLE_ID}
                 onChange={(e) => change('userRole', { ...user, roleId: e.target.value })}
               >
                 {roles.map((r) => (
@@ -1673,6 +1698,8 @@ function App() {
                 busy={busy}
                 initialUserId={appFocusUser}
                 onAction={(op, b, title) => change(op, b, title)}
+                onQuery={fetchData}
+                subscriptionsSupported={!!data?.subscriptions}
                 onOpenNewRole={() => add('New role')}
                 onUpgradeCore={() => {
                   setSshTargetHost(info.core)

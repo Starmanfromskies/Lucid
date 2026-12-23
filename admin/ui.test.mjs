@@ -47,11 +47,14 @@ try {
         joined: Date.now(),
         vip: i === 1,
         roleId,
+        permanentRoleId: roleId,
+        subscriptions: [],
         role: badgeOf(roleId),
         featureOverrides: {},
         voice: i === 1 ? { voiceId: 1 } : null,
       }
     })
+    const activation = []
     const stats = {
       rx: 43e9,
       tx: 58e9,
@@ -159,6 +162,7 @@ try {
         },
       ],
       roles,
+      subscriptions: true,
       diagnostics: [
         {
           id: 7,
@@ -788,6 +792,44 @@ try {
           const target = roles.find((r) => r.id === body.roleId)
           if (target) Object.assign(target, body, { updatedAt: Date.now() })
         }
+        if (body?.op === 'codesList') return structuredClone({ codes: activation })
+        if (body?.op === 'codesCreate') {
+          const made = Array.from({ length: body.count }, (_, i) => 'LUCID-TEST0-TEST0-TEST0-TEST' + (i + 1))
+          for (const code of made)
+            activation.unshift({
+              id: activation.length + 1,
+              hint: code.slice(-5),
+              roleId: body.roleId,
+              days: body.days,
+              note: body.note,
+              created: Date.now(),
+              usedAt: null,
+              revokedAt: null,
+              usedBy: null,
+              username: null,
+            })
+          return { codes: made }
+        }
+        if (body?.op === 'codeRevoke') activation.find((c) => c.id === body.codeId).revokedAt = Date.now()
+        if (body?.op === 'subscriptionGrant') {
+          const target = users.find((u) => u.id === body.userId)
+          target.subscriptions = [
+            {
+              roleId: body.roleId,
+              starts: Date.now(),
+              expires: Date.now() + body.days * 864e5,
+              source: 'admin',
+            },
+          ]
+          target.roleId = body.roleId
+          target.role = badgeOf(body.roleId)
+        }
+        if (body?.op === 'subscriptionEnd') {
+          const target = users.find((u) => u.id === body.userId)
+          target.subscriptions = []
+          target.roleId = target.permanentRoleId
+          target.role = badgeOf(target.permanentRoleId)
+        }
         if (body?.op === 'roleDelete') {
           const idx = roles.findIndex((r) => r.id === body.roleId)
           if (idx >= 0) roles.splice(idx, 1)
@@ -800,6 +842,7 @@ try {
         if (body?.op === 'userRole') {
           const target = users.find((u) => u.id === body.userId)
           if (target) {
+            target.permanentRoleId = body.roleId
             target.roleId = body.roleId
             target.role = badgeOf(body.roleId)
           }
@@ -998,6 +1041,46 @@ try {
   await page.getByRole('tab', { name: /Per-User Access/ }).click()
   await page.getByLabel('Assigned role').selectOption('pro')
   await shot('app-users')
+
+  // Subscriptions: time for one account, then activation codes
+  await page.locator('.app-role-list > button').filter({ hasText: '@sam' }).click()
+  const addTime = page.getByRole('form', { name: 'Add subscription' })
+  assert.deepEqual(
+    await addTime.getByLabel('Role').locator('option').evaluateAll((all) => all.map((o) => o.value)),
+    ['co-founder', 'vip', 'pro', 'plus', 'beta-tester'],
+    'Founder and User are never sold',
+  )
+  await addTime.getByLabel('Role').selectOption('plus')
+  await addTime.getByLabel('Days').fill('45')
+  await addTime.getByRole('button', { name: 'Add time' }).click()
+  await page.getByRole('button', { name: 'End Plus for @sam' }).waitFor()
+  assert.equal(
+    await page.getByLabel('Assigned role').inputValue(),
+    'user',
+    'A subscription does not change the permanent role',
+  )
+  await shot('app-user-subscription')
+  await page.getByRole('tab', { name: 'Subscriptions & Codes' }).click()
+  await page.getByText('Sam · Plus').waitFor()
+  await page.getByText('No codes yet.').waitFor()
+  await page.getByLabel('Number of codes').fill('2')
+  await page.getByLabel('Note').fill('Test sale')
+  await button('Create codes').click()
+  assert.equal(
+    await page.getByLabel('New codes').inputValue(),
+    'LUCID-TEST0-TEST0-TEST0-TEST1\nLUCID-TEST0-TEST0-TEST0-TEST2',
+  )
+  await page.getByText('…TEST2 · Pro, 30 days').waitFor()
+  await shot('app-codes')
+  await button('Done').click()
+  assert.equal(await page.getByLabel('New codes').count(), 0)
+  await button('Cancel code TEST2').click()
+  await button('Confirm').click()
+  await page.getByText(/Cancelled on .* Test sale/).waitFor()
+  assert.equal(await button('Cancel code TEST2').count(), 0)
+  await button('End Plus for @sam').click()
+  await button('Confirm').click()
+  await page.getByText('Nobody has a subscription yet.').waitFor()
   // 7. Lucid Portal tab: launch phrases (add, weight, reorder), avatar frames, banners, animated names & upgrade banner
   await button('Portal').click()
   const portalTab = page.locator('.portal-tab')

@@ -99,6 +99,7 @@ export function administration({
       Object.assign(user, events.presence(user.id), {
         bytes: files.get(user.id) ?? 0,
         roleId: role?.id ?? 'user',
+        permanentRoleId: entitlements ? entitlements.permanentRoleId(user.id) : 'user',
         role: entitlements ? entitlements.roleBadge(role) : null,
         featureOverrides: overrides.get(user.id) ?? {},
         subscriptions: paid.get(user.id) ?? [],

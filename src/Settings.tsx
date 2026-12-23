@@ -59,6 +59,7 @@ import {
 } from './preferences'
 import { ProfileBanner, themes as profileThemes } from './ProfileArt'
 import { RoleBadge } from './RoleBadge'
+import { SubscriptionCard } from './Subscription'
 import { FeatureBadge, FeatureGuard, FeatureNotice, useFeature } from './FeatureGate'
 import { checkForUpdates, installEndsCall, installUpdate, megabytes, useInCall, useUpdates } from './updates'
 import { PATCH_NOTES, type PatchChange, type PatchChangeKind } from './patchNotes'
@@ -91,7 +92,7 @@ const groups: { title: string; items: Entry[] }[] = [
         id: 'account',
         label: 'My account',
         icon: UserRound,
-        blurb: 'Your sign-in details, password and sessions.',
+        blurb: 'Your sign-in details, subscription, password and sessions.',
       },
       { id: 'profile', label: 'Profile', icon: IdCard, blurb: 'How other people see you across Lucid.' },
       {
@@ -273,7 +274,13 @@ export default function SettingsPage(props: SettingsPageProps) {
             <p>{current.blurb}</p>
           </header>
           {section === 'account' && (
-            <AccountSection me={me} onLogout={props.onLogout} onEditProfile={props.onEditProfile} />
+            <AccountSection
+              me={me}
+              state={state}
+              refresh={props.refresh}
+              onLogout={props.onLogout}
+              onEditProfile={props.onEditProfile}
+            />
           )}
           {section === 'profile' && <ProfileSection me={me} onEditProfile={props.onEditProfile} />}
           {section === 'privacy' && (
@@ -415,10 +422,14 @@ function Note({ tone, children }: { tone?: 'error' | 'ok' | 'warn'; children: Re
 
 function AccountSection({
   me,
+  state,
+  refresh,
   onLogout,
   onEditProfile,
 }: {
   me: User
+  state: State
+  refresh: () => Promise<void>
   onLogout: () => void
   onEditProfile: () => void
 }) {
@@ -452,6 +463,7 @@ function AccountSection({
           </div>
         </dl>
       </Card>
+      <SubscriptionCard state={state} refresh={refresh} />
       <PasswordForm />
       <Sessions onLogout={onLogout} />
     </>

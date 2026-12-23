@@ -10,6 +10,7 @@ import {
   type Participant,
   type RemoteAudioTrack,
   type LocalAudioTrack,
+  type LocalParticipant,
   type LocalVideoTrack,
   type RemoteVideoTrack,
 } from 'livekit-client'
@@ -1153,6 +1154,15 @@ export default memo(function Voice({
   )
   const [audienceRev, setAudienceRev] = useState(0)
   const shareOptionsRef = useRef<StreamQuality | null>(null)
+  // Clears what belongs to my own screen share after its track is gone.
+  function endShare(participant: LocalParticipant) {
+    shareOptionsRef.current = null
+    sharedDisplayIdRef.current = ''
+    setHostBarAudOpen(false)
+    setHostAnnotating(false)
+    window.drift.streamOverlay?.stop()
+    audienceStoreRef.current?.clearHost(participant.identity)
+  }
   const lastSmartTierRef = useRef<number>(audioBitrate)
   const lastSmartYieldRef = useRef<string>('none')
   // A reconnect may use another call server, so the room identifies what was being watched.
@@ -1728,6 +1738,19 @@ export default memo(function Voice({
       })
       .on(RoomEvent.LocalTrackPublished, update)
       .on(RoomEvent.LocalTrackUnpublished, update)
+      .on(RoomEvent.ParticipantPermissionsChanged, (_before, participant) => {
+        // The server can end a share too, for example when a subscription runs out.
+        const allowed = participant.permissions?.canPublishSources ?? []
+        const screen = Track.sourceToProto(Track.Source.ScreenShare)
+        if (
+          !disposed &&
+          participant === client.localParticipant &&
+          allowed.length &&
+          !allowed.includes(screen)
+        )
+          endShare(client.localParticipant)
+        update()
+      })
       .on(RoomEvent.TrackMuted, update)
       .on(RoomEvent.TrackUnmuted, update)
       .on(RoomEvent.ActiveSpeakersChanged, update)
@@ -2230,6 +2253,19 @@ export default memo(function Voice({
       setShareBusy(false)
     }
   }
+  // Tells the member which limit ended the share. The track itself is already gone by then.
+  useEffect(() => {
+    function stopped(e: Event) {
+      const { channelId: room, height, mbps } = (e as CustomEvent).detail
+      if (room !== channelId) return
+      const limits = [height && height + 'p', mbps && mbps + ' Mbps'].filter(Boolean).join(' and ')
+      setProblem(
+        `Your stream was stopped. Your role allows up to ${limits}. Try again in a minute with a lower quality.`,
+      )
+    }
+    window.addEventListener('stream-stopped', stopped)
+    return () => window.removeEventListener('stream-stopped', stopped)
+  }, [channelId])
   const toggleShare = useCallback(async () => {
     if (!local || shareBusy) return
     if (!sharing) {
@@ -2243,12 +2279,7 @@ export default memo(function Voice({
     setShareBusy(true)
     try {
       await local.setScreenShareEnabled(false)
-      shareOptionsRef.current = null
-      sharedDisplayIdRef.current = ''
-      setHostBarAudOpen(false)
-      setHostAnnotating(false)
-      window.drift.streamOverlay?.stop()
-      audienceStoreRef.current?.clearHost(local.identity)
+      endShare(local)
       diagnostics.recordEvent('stream.stop')
     } catch (e) {
       diagnostics.recordEvent('stream.error', { message: message(e) })

@@ -476,6 +476,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.st-form .st-row {
+  margin-bottom: 10px;
+}
 .st-form label {
   display: block;
   margin: 0 0 12px;

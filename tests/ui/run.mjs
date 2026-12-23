@@ -252,6 +252,25 @@ try {
       await button('Change password').click()
       await page.getByText('Password changed.', { exact: false }).waitFor()
       assert.equal(await fields.first().inputValue(), '')
+      // A core before 1.0.50 sends no subscriptions, so the card stays away until one does.
+      const code = page.getByLabel('Activation code')
+      assert.equal(await code.count(), 0)
+      await page.evaluate(() => {
+        window.__harness.state.subscriptions = []
+        window.__harness.emit({ type: 'state' })
+      })
+      await page.getByText('You have no active subscription.').waitFor()
+      assert.ok(await button('Activate code').isDisabled())
+      await code.fill('LUCID-WRONG')
+      await button('Activate code').click()
+      await page.getByRole('alert').filter({ hasText: 'This code is not valid.' }).waitFor()
+      assert.equal(await code.inputValue(), 'LUCID-WRONG')
+      await code.fill('LUCID-TEST0-TEST0-TEST0-TEST0')
+      await button('Activate code').click()
+      await page.getByText('Code accepted. Added 30 days of Pro.').waitFor()
+      await page.getByText(/^Active until /).waitFor()
+      assert.equal(await code.inputValue(), '')
+      await shot('subscription')
     }
     if (label === 'Voice & video') {
       const noise = page.getByLabel('Noise cancellation')
@@ -1066,6 +1085,13 @@ try {
   await page.evaluate(() => window.__harness.quality('lost'))
   await page.waitForFunction(() => document.querySelector('.vc-smart-pill')?.classList.contains('critical'))
   assert.match(await $('.vc-smart-pill').innerText(), /Smart · 16 kbps/)
+  // The server names the limit that ended a stream. A notice for another room is not shown here.
+  await page.evaluate(() => {
+    window.__harness.emit({ type: 'streamStopped', channelId: 999, height: 720, mbps: 0 })
+    window.__harness.emit({ type: 'streamStopped', channelId: 11, height: 1080, mbps: 8 })
+  })
+  await $('.vc-alert').getByText('Your role allows up to 1080p and 8 Mbps.', { exact: false }).waitFor()
+  await $('.vc-alert [title="Dismiss"]').click()
   // The floating member panel stays as the user left it; open it for this check.
   if (!(await $('.roster').isVisible())) await $('.ld-people').click()
   await $('.roster').waitFor()

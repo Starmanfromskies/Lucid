@@ -574,6 +574,8 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           }
         }
         if (event.type === 'disconnected') leave()
+        if (event.type === 'streamStopped')
+          window.dispatchEvent(new CustomEvent('stream-stopped', { detail: event }))
         if (
           event.type === 'moveCall' &&
           latest.current.call?.channel.id === event.channelId &&
@@ -2147,7 +2149,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                 {st.canShare && friendPassState !== 'hidden' && (
                   <small className="pass-info">
                     {friendPassState === 'enabled'
-                      ? `${3 - (st.passes?.length ?? 0)} of 3 VIP passes available. Open a friend's profile to share one for 14 days.`
+                      ? `${3 - (st.passes?.length ?? 0)} of 3 VIP passes available. Open a friend's profile to share one for 14 days. A friend can get one pass every 90 days.`
                       : featureMessage(friendPassState, 'VIP friend passes')}
                   </small>
                 )}

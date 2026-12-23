@@ -4,6 +4,7 @@ import {
   Check,
   ChevronRight,
   EyeOff,
+  KeyRound,
   LockKeyhole,
   Plus,
   RotateCcw,
@@ -28,6 +29,7 @@ import {
   type RoleBadgeInfo,
 } from '../../server/features.mjs'
 import { RoleBadge } from '../../src/RoleBadge'
+import { MemberSubscription, SubscriptionsView, type AccountSubscription } from './Subscriptions'
 
 export type AppAccount = {
   id: number
@@ -36,7 +38,10 @@ export type AppAccount = {
   online: boolean
   suspended: number
   status: string
+  // The role that applies now, and the one that stays when a subscription ends.
   roleId?: string
+  permanentRoleId?: string
+  subscriptions?: AccountSubscription[]
   role?: RoleBadgeInfo | null
   featureOverrides?: Partial<Record<FeatureKey, FeatureState>>
 }
@@ -48,6 +53,9 @@ type Props = {
   busy: string
   initialUserId?: number
   onAction: (op: string, body: Record<string, unknown>, confirmTitle?: string) => void
+  // For operations that answer with data of their own. Resolves to null after an error.
+  onQuery: (op: string, body?: Record<string, unknown>) => Promise<any>
+  subscriptionsSupported?: boolean
   onOpenNewRole: () => void
   onUpgradeCore?: () => void
 }
@@ -249,10 +257,12 @@ export function AppControl({
   busy,
   initialUserId,
   onAction,
+  onQuery,
+  subscriptionsSupported = false,
   onOpenNewRole,
   onUpgradeCore,
 }: Props) {
-  const [subtab, setSubtab] = useState<'roles' | 'members'>(initialUserId ? 'members' : 'roles')
+  const [subtab, setSubtab] = useState<'roles' | 'members' | 'subscriptions'>(initialUserId ? 'members' : 'roles')
   const [selectedRoleId, setSelectedRoleId] = useState<string>(roles[0]?.id ?? DEFAULT_ROLE_ID)
   const [selectedUserId, setSelectedUserId] = useState<number>(initialUserId ?? users[0]?.id ?? 0)
   const [featureQuery, setFeatureQuery] = useState('')
@@ -413,6 +423,16 @@ export function AppControl({
             <UserCog />
             Per-User Access &amp; Overrides
             <span className="app-chip">{users.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subtab === 'subscriptions'}
+            className={subtab === 'subscriptions' ? 'active' : ''}
+            onClick={() => setSubtab('subscriptions')}
+          >
+            <KeyRound />
+            Subscriptions &amp; Codes
           </button>
         </div>
         <div className="row">
@@ -758,6 +778,26 @@ export function AppControl({
         </div>
       )}
 
+      {subtab === 'subscriptions' &&
+        (subscriptionsSupported ? (
+          <SubscriptionsView
+            roles={roles}
+            users={users}
+            busy={busy}
+            onAction={onAction}
+            onQuery={onQuery}
+          />
+        ) : (
+          <div className="empty">
+            <p>This core has no subscriptions yet. Upgrade it first.</p>
+            {onUpgradeCore && (
+              <button type="button" className="primary" onClick={onUpgradeCore}>
+                Open Upgrade core
+              </button>
+            )}
+          </div>
+        ))}
+
       {subtab === 'members' && (
         <div className="app-split">
           <section className="list app-role-list" aria-label="Members">
@@ -815,7 +855,7 @@ export function AppControl({
                   <select
                     aria-label="Assigned role"
                     disabled={!!busy}
-                    value={selectedUser.roleId ?? DEFAULT_ROLE_ID}
+                    value={selectedUser.permanentRoleId ?? selectedUser.roleId ?? DEFAULT_ROLE_ID}
                     onChange={(e) =>
                       onAction('userRole', { userId: selectedUser.id, roleId: e.target.value })
                     }
@@ -846,6 +886,8 @@ export function AppControl({
                   </button>
                 )}
               </div>
+
+              <MemberSubscription user={selectedUser} roles={roles} busy={busy} onAction={onAction} />
 
               <h3>Per-user feature overrides</h3>
               <p>
