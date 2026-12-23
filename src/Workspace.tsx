@@ -1494,6 +1494,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       blocked={activeDM && (blocked(activeDM.userId) ? 'self' : activeDM.readOnly ? 'other' : undefined)}
       users={st.users}
       me={self.id}
+      peer={activeDM && st.users.find((user) => user.id === activeDM.userId)}
       canManage={manager}
       membersOpen={rosterOpen}
       onMembers={toggleRoster}

@@ -2,20 +2,30 @@
   width: min(556px, calc(100% + 2px));
   height: 584px;
 }
+.dc-chat .dc-expression-tabs button {
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+.dc-expression-tabs {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
 .dc-tenor-tags {
   display: flex;
   align-items: center;
   gap: 5px;
   overflow-x: auto;
   flex-shrink: 0;
-  padding-bottom: 2px;
   scrollbar-width: none;
 }
 .dc-tenor-tags::-webkit-scrollbar {
   display: none;
 }
 .dc-chat .dc-tenor-tags button {
-  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: #ffffff0c;
   color: #cfd2dc;
@@ -23,7 +33,6 @@
   font-weight: 560;
   white-space: nowrap;
   flex-shrink: 0;
-  border: 1px solid transparent;
 }
 .dc-chat .dc-tenor-tags button:hover {
   background: #ffffff18;
@@ -31,64 +40,73 @@
 }
 .dc-chat .dc-tenor-tags button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--dc-accent) 18%, transparent);
-  border-color: color-mix(in srgb, var(--dc-accent) 45%, transparent);
   color: var(--dc-accent);
 }
 .dc-tenor-surface {
   min-height: 0;
   flex: 1;
-  background: var(--sf-1, #15161b);
-  border-radius: 10px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  margin: 0 -6px -12px 0;
+  padding: 0 6px 12px 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
   color: var(--dc-dim);
 }
-.dc-tenor-surface.is-grid {
-  display: block;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 8px;
-  scrollbar-width: thin;
+.dc-tenor-grid {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  transition: opacity 0.15s;
 }
-.dc-tenor-grid-wrap {
+.dc-tenor-surface[data-waiting] .dc-tenor-grid:not([role]) {
+  opacity: 0.45;
+}
+.dc-tenor-grid > div {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-.dc-tenor-grid {
-  columns: 2 180px;
-  column-gap: 8px;
+  gap: 6px;
 }
 .dc-tenor-card {
   position: relative;
-  break-inside: avoid;
-  margin-bottom: 8px;
+  width: 100%;
   border-radius: 10px;
   overflow: hidden;
   background: var(--sf-3, #1e2028);
-  width: 100%;
 }
 .dc-chat .dc-tenor-tile {
   display: block;
+  position: relative;
   width: 100%;
   height: 100%;
   padding: 0;
   border-radius: 10px;
-  overflow: hidden;
-  background: var(--sf-3, #1e2028);
+  background: none;
 }
-.dc-chat .dc-tenor-tile:hover,
-.dc-chat .dc-tenor-tile:focus-visible {
-  outline: 2px solid var(--dc-accent);
-  outline-offset: -2px;
+.dc-chat .dc-tenor-tile:disabled {
+  opacity: 1;
 }
 .dc-tenor-tile img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* Above the picture, so the outline is visible on every GIF. */
+.dc-tenor-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.dc-tenor-tile:is(:hover:not(:disabled), :focus-visible)::after {
+  box-shadow: inset 0 0 0 2px var(--dc-accent);
+}
+.dc-chat .dc-tenor-tile:focus-visible {
+  outline: none;
 }
 .dc-tenor-tile-fallback {
   display: flex;
@@ -97,9 +115,10 @@
   width: 100%;
   height: 100%;
   padding: 10px;
-  font-size: 11.5px;
-  color: #9b9ea9;
+  font-size: 12px;
+  color: #a6a9b4;
   text-align: center;
+  overflow: hidden;
 }
 .dc-tenor-skeleton {
   display: block;
@@ -112,24 +131,39 @@
     var(--sf-3, #1d1f26) 75%
   );
   background-size: 200% 100%;
-  animation: dc-tenor-shimmer 1.2s ease-in-out infinite;
+  animation: dc-tenor-shimmer 1.4s ease-in-out infinite;
 }
 @keyframes dc-tenor-shimmer {
   to {
     background-position: -200% 0;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .dc-tenor-skeleton {
+    animation: none;
+  }
+}
+.dc-tenor-sending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0009;
+  color: #fff;
+}
 .dc-chat .dc-tenor-card-star {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--sf-1, #141519) 85.1%, transparent);
+  top: 5px;
+  right: 5px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #000000a6;
   color: #fff;
   opacity: 0;
-  backdrop-filter: blur(8px);
 }
 .dc-tenor-card:is(:hover, :focus-within) .dc-tenor-card-star,
 .dc-chat .dc-tenor-card-star[aria-pressed='true'] {
@@ -139,93 +173,41 @@
   color: #ffe182;
 }
 .dc-chat .dc-tenor-card-star:hover:not(:disabled) {
-  background: var(--sf-0, #0f1014);
-  color: var(--dc-accent);
+  background: #000000d9;
 }
-.dc-chat .dc-tenor-more {
-  align-self: center;
-  padding: 7px 14px;
-  border-radius: 9px;
-  background: #ffffff0e;
-  color: #e4e6ee;
-  font-size: 12.5px;
-  font-weight: 560;
-}
-.dc-chat .dc-tenor-more:hover:not(:disabled) {
-  background: #ffffff1a;
-  color: #fff;
-}
-.dc-tenor-preview {
-  width: 100%;
-  height: 100%;
-  padding: 12px;
+.dc-tenor-end {
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.dc-tenor-preview img {
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 8px;
-  object-fit: contain;
-}
-.dc-tenor-status,
-.dc-tenor-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.dc-tenor-foot {
-  flex-shrink: 0;
-  min-height: 32px;
-  color: var(--dc-dim);
-}
-.dc-tenor-foot span {
-  font-size: 12px;
-}
-.dc-chat .dc-tenor-foot button,
-.dc-chat .dc-tenor-error button {
-  padding: 8px 12px;
-  font-weight: 600;
-  background: #ffffff0b;
-  color: var(--dc-fg);
-  font-size: 13px;
-}
-.dc-chat .dc-tenor-foot button:hover,
-.dc-chat .dc-tenor-error button:hover {
-  background: #ffffff19;
-}
-.dc-chat .dc-tenor-foot .dc-tenor-save {
-  margin-left: auto;
-  color: var(--dc-accent);
-}
-.dc-chat .dc-tenor-foot .dc-tenor-send {
-  background: var(--dc-accent);
-  color: #141519;
-}
-.dc-chat .dc-tenor-foot .dc-tenor-send:hover {
-  background: color-mix(in srgb, var(--dc-accent), white 16%);
+.dc-tenor-end:not(:empty) {
+  height: 48px;
 }
 .dc-tenor-error {
-  max-width: 320px;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 12px;
   text-align: center;
-  padding: 16px;
+  padding: 24px;
+  font-size: 13px;
+}
+.dc-tenor-error span {
+  max-width: 300px;
 }
 .dc-tenor-error-actions {
   display: flex;
-  align-items: center;
   gap: 8px;
 }
-.dc-chat .dc-expression-tabs button {
-  white-space: nowrap;
-  padding-inline: 8px;
+.dc-chat :is(.dc-tenor-error, .dc-tenor-end) button {
+  padding: 8px 12px;
+  font-weight: 600;
+  background: #ffffff0f;
+  color: var(--dc-fg);
+  font-size: 13px;
 }
-.dc-expression-tabs {
-  overflow-x: auto;
-  scrollbar-width: thin;
+.dc-chat :is(.dc-tenor-error, .dc-tenor-end) button:hover {
+  background: #ffffff1c;
 }

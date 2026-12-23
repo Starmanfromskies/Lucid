@@ -96,7 +96,7 @@ From 1.0.34 every Lucid update includes a web version. It runs the same React cl
 - The gateway has no accounts, tokens or database. It streams uploads and downloads without buffering them.
 - Updates: the page compares its built version with `/version.json` when it opens and from **Settings → About → Check for updates**. When the gateway serves a newer build, the title bar shows **Reload for <version>**.
 
-Not available in the browser: the tray, startup options, game activity detection, the Tenor browser, window controls, the system-audio mixer of the desktop picker and installers. Chrome and Edge can share tab or system audio from their own picker. Firefox and Safari share video only.
+Not available in the browser: the tray, startup options, game activity detection, Tenor GIFs, window controls, the system-audio mixer of the desktop picker and installers. Chrome and Edge can share tab or system audio from their own picker. Firefox and Safari share video only.
 
 ### Local preview
 

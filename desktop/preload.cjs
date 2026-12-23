@@ -49,10 +49,8 @@ contextBridge.exposeInMainWorld('drift', {
   popoutChrome: (action) => ipc.send('popout-chrome', action),
   // Interface scale from Settings > Appearance, between 0.8 and 1.4.
   zoom: (factor) => webFrame.setZoomFactor(Math.min(Math.max(Number(factor) || 1, 0.5), 2)),
-  tenorSearch: (query, page = 0) => ipc.invoke('tenor:search', { query, page }),
+  tenorSearch: (query) => ipc.invoke('tenor:search', query),
   tenorMedia: (url) => ipc.invoke('tenor:media', url),
-  tenorSelect: (src, link) => ipc.invoke('tenor:select', src, link),
-  tenorClose: () => ipc.send('tenor:close'),
   download: invoke('download'),
   icon: invoke('icon'),
   transferProgress: (cb) => {

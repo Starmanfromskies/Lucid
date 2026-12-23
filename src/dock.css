@@ -427,7 +427,7 @@ html:not([data-web='true']) .ld-chat-pane {
 }
 @container chat (max-width: 250px) {
   .dc-composer {
-    margin: 0 10px;
+    margin-inline: 10px;
   }
   .dc-input-row .dc-icon:is([title='GIFs'], [title='Emoji']) {
     display: none;

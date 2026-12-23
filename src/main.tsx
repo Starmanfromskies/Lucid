@@ -34,6 +34,7 @@ import {
 } from './pwaInstall'
 import { applyTextScale } from './scale'
 import { api, setToken } from './api'
+import { clearAttachments } from './attachments'
 import { diagnostics } from './diagnostics'
 import {
   checkForUpdates,
@@ -455,6 +456,7 @@ export function App() {
   const [initFailed, setInitFailed] = useState(false)
   useLaunchReady(initFailed || (!!version && !token))
   function clear() {
+    void clearAttachments()
     setToken('')
     session('')
     void bridge.session('')

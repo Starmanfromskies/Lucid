@@ -115,3 +115,36 @@ export function isLikelyVideoGifBytes(name: string, bytes: Uint8Array): boolean 
   if (ext === 'mp4') return isSilentMp4Bytes(bytes)
   return false
 }
+
+export type AttachmentKind = 'photo' | 'gif' | 'sticker' | 'emoji' | 'clip' | 'file'
+
+// Larger pictures stay ordinary files, so opening a chat never holds a huge image in memory.
+export const PHOTO_LIMIT = 50 * 1024 * 1024
+
+/**
+ * How a chat attachment is shown. `clip` is a short MP4 that turns into a GIF once its bytes show that it
+ * has no sound. Anything that is not shown in the chat is a `file`.
+ */
+export function attachmentKind(name: string, size: number): AttachmentKind {
+  const ext = fileExtension(name)
+  const inline = size <= INLINE_GIF_LIMIT
+  if (/^(?:png|jpe?g|webp|gif)$/.test(ext)) {
+    if (inline && /^sticker-/i.test(name)) return 'sticker'
+    if (inline && /^emoji-/i.test(name)) return 'emoji'
+    if (size > PHOTO_LIMIT) return 'file'
+    return ext === 'gif' ? 'gif' : 'photo'
+  }
+  if (!inline) return 'file'
+  if (isGifVideoName(name)) return 'gif'
+  return ext === 'mp4' ? 'clip' : 'file'
+}
+
+/** Fits media into the chat without enlarging it. Extreme shapes are cropped instead of becoming a sliver. */
+export function fitMedia(width: number, height: number, maxWidth = 420, maxHeight = 420, least = 96) {
+  if (!(width > 0) || !(height > 0)) return { width: 300, height: 222 }
+  const scale = Math.min(1, maxWidth / width, maxHeight / height)
+  return {
+    width: Math.round(Math.max(Math.min(least, maxWidth), width * scale)),
+    height: Math.round(Math.max(Math.min(least, maxHeight), height * scale)),
+  }
+}

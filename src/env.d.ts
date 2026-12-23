@@ -1,26 +1,21 @@
-type TenorSearchItem = {
+type TenorItem = {
   id: string
   title: string
   previewUrl: string
-  gifUrl: string
+  previewSize: number
+  // What a click sends: a silent MP4, or a GIF for a transparent sticker.
+  mediaUrl: string
   link: string
   width: number
   height: number
 }
-type TenorSearchResult = {
-  items: TenorSearchItem[]
+type TenorResults = {
+  items: TenorItem[]
   tags: string[]
-  hasMore?: boolean
-  stale?: boolean
 }
-type TenorMediaResult = {
+type TenorMedia = {
   bytes: Uint8Array<ArrayBuffer>
   mime: string
-}
-type TenorSelectResult = {
-  bytes: Uint8Array<ArrayBuffer>
-  name: string
-  link: string
 }
 type LucidRoute = { via?: string; ms?: number; reachable: boolean }
 type VoiceRelay = { host: string; port: number; username: string; credential: string }
@@ -135,10 +130,8 @@ interface Window {
     onLaunchRetry?(cb: () => void): () => void
     recoverLaunch?(action: Exclude<LaunchRecoveryAction, 'open'>): Promise<void>
     zoom?(factor: number): void
-    tenorSearch?(query: string, page?: number): Promise<TenorSearchResult>
-    tenorMedia?(url: string): Promise<TenorMediaResult>
-    tenorSelect?(src: string, link: string): Promise<TenorSelectResult>
-    tenorClose?(): void
+    tenorSearch?(query: string): Promise<TenorResults>
+    tenorMedia?(url: string): Promise<TenorMedia>
     sources(): Promise<{ id: string; name: string; thumbnail: string; displayId?: string }[]>
     select(id: string, audio: boolean): Promise<void>
     save(name: string, base64: string): Promise<boolean>

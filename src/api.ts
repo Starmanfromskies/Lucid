@@ -26,21 +26,98 @@ export function responseError(status: number, data: unknown, sentWith: string) {
   return Error('Request failed. Please try again.')
 }
 
-export async function api<T = any>(action: string, payload: any = {}): Promise<T> {
+// Reads a response while reporting the received bytes. `alive` runs for every chunk.
+async function readBytes(res: Response, alive: () => void, progress?: (received: number) => void) {
+  if (!res.body) return new Uint8Array(await res.arrayBuffer())
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const reader = res.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    alive()
+    chunks.push(value)
+    size += value.byteLength
+    progress?.(size)
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return bytes
+}
+
+// Media can take minutes on a weak connection, so these requests time out only after the connection
+// has been silent for a while. Everything else must finish within the limit.
+const patience = 30_000
+function stallTimer() {
+  const control = new AbortController()
+  let timer = 0
+  const alive = () => {
+    clearTimeout(timer)
+    timer = window.setTimeout(() => control.abort(new DOMException('Stalled', 'TimeoutError')), patience)
+  }
+  alive()
+  return { signal: control.signal, alive, stop: () => clearTimeout(timer) }
+}
+
+const slow = 'Lucid took too long to respond. Check your connection and try again.'
+
+/** Downloads an attachment over 8 MB as raw bytes. Smaller ones come from `api('file')`. */
+export async function downloadBytes(messageId: number, progress?: (received: number) => void) {
+  const sentWith = token
+  const stall = stallTimer()
+  try {
+    const res = await fetch(host + '/api/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sentWith },
+      body: JSON.stringify({ messageId }),
+      signal: stall.signal,
+    })
+    if (!res.ok) throw responseError(res.status, await res.json().catch(() => undefined), sentWith)
+    return await readBytes(res, stall.alive, progress)
+  } catch (e) {
+    if (e instanceof DOMException) throw Error(e.name === 'TimeoutError' ? slow : unreachable)
+    throw e instanceof TypeError ? Error(unreachable) : e
+  } finally {
+    stall.stop()
+  }
+}
+
+/** `progress` receives the bytes read so far and turns the overall time limit into a stall limit. */
+export async function api<T = any>(
+  action: string,
+  payload: any = {},
+  progress?: (received: number) => void,
+): Promise<T> {
+  const stall = progress && stallTimer()
+  try {
+    return await call<T>(action, payload, stall, progress)
+  } finally {
+    stall?.stop()
+  }
+}
+
+async function call<T>(
+  action: string,
+  payload: any,
+  stall?: ReturnType<typeof stallTimer>,
+  progress?: (received: number) => void,
+): Promise<T> {
   const before = token
   const failed = (e: unknown): never => {
-    throw Error(
-      e instanceof DOMException && e.name === 'TimeoutError'
-        ? 'Lucid took too long to respond. Check your connection and try again.'
-        : unreachable,
-    )
+    throw Error(e instanceof DOMException && e.name === 'TimeoutError' ? slow : unreachable)
   }
+  const content = JSON.stringify(payload)
   const request = () =>
     fetch(host + '/api/' + action, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(30000),
+      body: content,
+      // A photo gets the time it needs to upload at 20 KB/s.
+      signal: stall?.signal ?? AbortSignal.timeout(patience + Math.floor(content.length / 20)),
     })
   const res = await request().catch(async (error) => {
     if (!window.drift.route) return failed(error)
@@ -50,12 +127,14 @@ export async function api<T = any>(action: string, payload: any = {}): Promise<T
     if (
       !next?.reachable ||
       before !== token ||
-      !['state', 'history', 'messages', 'picture', 'login'].includes(action)
+      !['state', 'history', 'messages', 'picture', 'file', 'login'].includes(action)
     )
       return failed(error)
     return request().catch(failed)
   })
-  const body = await res.text().catch(failed)
+  const body = stall
+    ? new TextDecoder().decode(await readBytes(res, stall.alive, progress).catch(failed))
+    : await res.text().catch(failed)
   let data: any
   try {
     data = JSON.parse(body)

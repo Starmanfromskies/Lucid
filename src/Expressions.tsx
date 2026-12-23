@@ -2,7 +2,8 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Ban, Clock3, LockKeyhole, Plus, Search, Star, Trash2, X } from 'lucide-react'
 import pack from './expressions/catalog.json'
 import sheet from './expressions/stickers.webp'
-import { Tenor } from './Tenor'
+import { Tenor, tenorId } from './Tenor'
+import { tenorFile } from './tenorCache'
 import { FeatureNotice, useFeature } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
 import { INLINE_GIF_LIMIT, inferMediaMime, isVideoGifMedia } from './gifMedia'
@@ -403,6 +404,20 @@ export function Expressions({
       wait(false)
     }
   }
+  const savedTenor = useMemo(() => new Set(custom.map((item) => item.id)), [custom])
+  async function saveTenor(item: TenorItem) {
+    const id = tenorId(item)
+    const entry: Item = { id, kind: 'GIFs', file: await tenorFile(item), name: item.title, tags: 'tenor' }
+    await library(me, (s) => s.put(entry))
+    setCustom((old) => [entry, ...old.filter((i) => i.id !== id)])
+    if (!favorites.includes(id)) star(id)
+  }
+  async function forgetTenor(item: TenorItem) {
+    const id = tenorId(item)
+    await library(me, (s) => s.delete(id))
+    setCustom((old) => old.filter((i) => i.id !== id))
+    if (favorites.includes(id)) star(id)
+  }
   async function remove(id: string) {
     try {
       await library(me, (s) => s.delete(id))
@@ -411,19 +426,6 @@ export function Expressions({
     } catch {
       setError('Could not remove this item.')
     }
-  }
-  async function saveTenor(file: File, link: string) {
-    const id = 'tenor-' + new URL(link).pathname
-    const item: Item = {
-      id,
-      kind: 'GIFs',
-      file,
-      name: file.name.replace(/^Tenor-|\.gif$/gi, '').replace(/[-_]/g, ' '),
-      tags: 'tenor',
-    }
-    await library(me, (s) => s.put(item))
-    setCustom((old) => [item, ...old.filter((i) => i.id !== id)])
-    if (!favorites.includes(id)) star(id)
   }
   async function choose(item: Item) {
     wait(true)
@@ -492,7 +494,14 @@ export function Expressions({
       </div>
       {online ? (
         tenorState === 'enabled' ? (
-          <Tenor onSave={saveTenor} onSend={onSend} onClose={onClose} onLocal={() => onKind('GIFs')} />
+          <Tenor
+            me={me}
+            saved={savedTenor}
+            onSave={saveTenor}
+            onUnsave={forgetTenor}
+            onSend={onSend}
+            onLocal={() => onKind('GIFs')}
+          />
         ) : (
           <FeatureNotice state={tenorState} label="Tenor GIFs" />
         )

@@ -21,20 +21,49 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
   const [more, setMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [unread, setUnread] = useState(false)
+  // New messages below the visible part of the conversation.
+  const [unread, setUnread] = useState(0)
   const [away, setAway] = useState(false)
   const feed = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
+  const position = useRef(0)
+  // The first message that is fully visible, and its distance from the top of the view.
+  const anchor = useRef<{ row: Element; top: number } | null>(null)
   const previousHeight = useRef<number | null>(null)
   const last = useRef(0)
   const request = useRef<(id?: number, older?: boolean, sent?: boolean) => void>(() => {})
   const filtered = !!search || pinned
   const markBottom = useCallback(() => {
     stick.current = true
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight
-    setUnread(false)
+    if (feed.current) {
+      feed.current.scrollTop = feed.current.scrollHeight
+      position.current = feed.current.scrollTop
+    }
+    setUnread(0)
     setAway(false)
   }, [])
+  const onScroll = useCallback(() => {
+    const node = feed.current!
+    const moved = node.scrollTop - position.current
+    position.current = node.scrollTop
+    const end = node.scrollHeight - node.scrollTop - node.clientHeight < 50
+    // A photo that just loaded pushes the end away without any scrolling. Only going up leaves it.
+    stick.current = end || (stick.current && moved >= 0)
+    if (stick.current && !end) return markBottom()
+    if (stick.current) setUnread(0)
+    setAway(!stick.current)
+    const edge = node.getBoundingClientRect().top
+    const rows = node.querySelectorAll('[data-message-id]')
+    let low = 0
+    let high = rows.length - 1
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (rows[middle].getBoundingClientRect().top < edge) low = middle + 1
+      else high = middle
+    }
+    anchor.current = rows[low] ? { row: rows[low], top: rows[low].getBoundingClientRect().top - edge } : null
+  }, [markBottom])
 
   useEffect(() => {
     // Serialize pagination and live updates. Coalesce overlapping invalidations and
@@ -158,14 +187,25 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
       stick.current = node.scrollHeight - node.clientHeight - node.scrollTop < 50
       setAway(!stick.current)
     } else if (stick.current) markBottom()
-    else if (newest > last.current) setUnread(true)
+    else if (newest > last.current) {
+      const added = items.filter((m) => m.id > last.current).length
+      setUnread((n) => n + added)
+    }
     last.current = newest
   }, [items, markBottom])
   useEffect(() => {
+    // A photo gets its real height once it has loaded. Follow the end of the conversation, or keep the
+    // message being read in place while something above it changes size.
     const observer = new ResizeObserver(() => {
-      if (stick.current) markBottom()
+      if (stick.current) return markBottom()
+      const node = feed.current!
+      const held = anchor.current
+      if (!held?.row.isConnected) return
+      const moved = held.row.getBoundingClientRect().top - node.getBoundingClientRect().top - held.top
+      if (Math.abs(moved) > 0.5) node.scrollTop += moved
     })
     observer.observe(feed.current!)
+    observer.observe(content.current!)
     return () => observer.disconnect()
   }, [markBottom])
 
@@ -177,11 +217,10 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
     unread,
     away,
     feed,
-    stick,
+    content,
     request,
     filtered,
     markBottom,
-    setUnread,
-    setAway,
+    onScroll,
   }
 }

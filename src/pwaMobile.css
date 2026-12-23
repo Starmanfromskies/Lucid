@@ -265,10 +265,6 @@ html[data-web='true'] .pc-dialog::backdrop {
     opacity: 1 !important;
     transform: translateY(0) !important;
   }
-
-  html[data-web='true'] .dc-media .dc-file {
-    opacity: 1;
-  }
 }
 
 /* Hide dock automatically while the mobile virtual keyboard is open so the composer sits cleanly above it */
@@ -715,23 +711,16 @@ html[data-web='true'][data-keyboard='true'] .ld-dock {
     padding: 14px 16px 8px;
   }
 
-  html[data-web='true'] .dc-day {
-    padding: 14px 12px 8px;
+  html[data-web='true'] .dc-chat {
+    --dc-gutter: 10px;
   }
 
   html[data-web='true'] .dc-row {
-    gap: 10px;
-    padding: 7px 12px;
+    gap: 7px;
   }
 
-  html[data-web='true'] .dc-row:not(.dc-compact) + .dc-row:not(.dc-compact)::before {
-    left: 58px;
-    right: 12px;
-  }
-
-  html[data-web='true'] .dc-tools {
-    top: -14px;
-    right: 10px;
+  html[data-web='true'] .dc-stack {
+    max-width: 88%;
   }
 
   html[data-web='true'] .dc-chat .dc-tools .dc-icon {
@@ -741,7 +730,6 @@ html[data-web='true'][data-keyboard='true'] .ld-dock {
 
   html[data-web='true'] .dc-composer {
     margin: 0 8px;
-    border-radius: 16px;
   }
 
   html[data-web='true'] .dc-input-row {
@@ -757,7 +745,6 @@ html[data-web='true'][data-keyboard='true'] .ld-dock {
   html[data-web='true'] .dc-chat .dc-send {
     width: 38px;
     height: 38px;
-    border-radius: 12px;
   }
 
   html[data-web='true'] .dc-typing {
@@ -788,14 +775,6 @@ html[data-web='true'][data-keyboard='true'] .ld-dock {
     border-radius: 22px 22px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     z-index: 80;
-  }
-
-  html[data-web='true'] .dc-preview {
-    max-width: 100%;
-  }
-
-  html[data-web='true'] .dc-media {
-    width: min(100%, 260px);
   }
 
   /* Friends screen */

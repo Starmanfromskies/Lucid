@@ -305,15 +305,11 @@ export const webBridge: Window['drift'] = {
   popoutChrome() {},
   zoom,
   async tenorSearch() {
-    return { items: [], tags: [], hasMore: false }
+    return { items: [], tags: [] }
   },
   async tenorMedia() {
-    throw Error('Tenor media is unavailable in browser mode.')
-  },
-  async tenorSelect() {
     throw Error('Tenor is unavailable in browser mode.')
   },
-  tenorClose() {},
   async chooseGame() {
     return null
   },

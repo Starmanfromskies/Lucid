@@ -264,6 +264,29 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   else if (action === 'profile') {
     const me = body.scope === 'server' ? (state.servers[0].members[0].look ??= {}) : state.users[0]
     for (const [k, v] of Object.entries(body)) if (!['scope', 'serverId', 'reset'].includes(k)) me[k] = v
+  } else if (action === 'file' || action === 'download') {
+    // Attachments set by a test. `fileGate` holds transfers open so their progress can be checked.
+    await (window as any).__harness.fileGate?.(body.messageId)
+    const data = (window as any).__harness.files?.[body.messageId]
+    if (!data) return new Response(JSON.stringify({ error: 'No attachment.' }), { status: 404 })
+    if (action === 'download') return new Response(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
+    result = { data }
+  } else if (action === 'send') {
+    const message = {
+      id: Math.max(...messages.map((m) => m.id)) + 1,
+      channelId: body.channelId,
+      userId: 1,
+      text: body.text,
+      createdAt: Date.now(),
+      editedAt: null,
+      pinned: false,
+      replyTo: body.replyTo ?? null,
+      reactions: [],
+      file: body.file ? { name: body.file.name, size: atob(body.file.data).length } : null,
+    }
+    messages.push(message as any)
+    if (body.file) ((window as any).__harness.files ??= {})[message.id] = body.file.data
+    result = { message }
   } else if (action === 'voice') result = { token: 'fixture-' + body.channelId + '-' + ++tokens }
   else if (action === 'diagReport') {
     const id = ((window as any).__harness.diagReports ??= []).length + 1
@@ -350,31 +373,45 @@ let settings = { closeToTray: true, openAtLogin: false, startHidden: false }
     // CSS zoom also scales vh, unlike Electron page zoom, so keep the window filled exactly.
     document.getElementById('root')!.style.height = 100 / factor + 'vh'
   },
-  tenorSearch: async () => ({
-    items: [
-      {
-        id: '/m/mock/happy.gif',
-        title: 'Happy dance',
-        previewUrl: 'https://media1.tenor.com/m/mock/happy.gif',
-        gifUrl: 'https://media1.tenor.com/m/mock/happy.gif',
-        link: 'https://tenor.com/view/happy-dance-123',
-        width: 240,
-        height: 180,
-      },
-    ],
-    tags: ['Reactions', 'Happy', 'Gaming'],
-    hasMore: false,
-  }),
-  tenorMedia: async () => ({
-    bytes: Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='), (c) => c.charCodeAt(0)),
-    mime: 'image/gif',
-  }),
-  tenorSelect: async (_src: string, link: string) => ({
-    bytes: Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='), (c) => c.charCodeAt(0)),
-    name: 'happy.gif',
-    link,
-  }),
-  tenorClose: () => {},
+  // Every search has its own 20 GIFs. A test counts the requests, or makes them fail with tenorDown.
+  tenorSearch: async (query: string) => {
+    const h = (window as any).__harness
+    ;(h.tenorSearches ??= []).push(query)
+    if (h.tenorDown) throw Error('offline')
+    const name = query || 'trending'
+    return {
+      items: Array.from({ length: query === 'nothing' ? 0 : 20 }, (_, i) => ({
+        id: '/view/' + name + '-gif-' + i,
+        title: name + ' ' + (i + 1),
+        previewUrl: 'https://media.tenor.com/' + encodeURIComponent(name) + i + 'AAAA1/a.webp',
+        previewSize: 40_000,
+        mediaUrl: 'https://media.tenor.com/' + encodeURIComponent(name) + i + 'AAAPo/a.mp4',
+        link: 'https://tenor.com/view/' + encodeURIComponent(name) + '-gif-' + i,
+        width: [240, 180, 320][i % 3],
+        height: [180, 240, 180][i % 3],
+      })),
+      tags: query.startsWith('more') ? [] : ['more ' + name, 'happy', 'gaming', 'خنده'],
+    }
+  },
+  tenorMedia: async (url: string) => {
+    const h = (window as any).__harness
+    ;(h.tenorMedia ??= []).push(url)
+    if (h.tenorDown) throw Error('offline')
+    if (h.tenorVideo && url.endsWith('.mp4')) return { bytes: h.tenorVideo, mime: 'video/mp4' }
+    if (h.tenorArt && !url.endsWith('.mp4'))
+      return {
+        bytes: Uint8Array.from(atob(h.tenorArt[h.tenorMedia.length % h.tenorArt.length]), (c) =>
+          c.charCodeAt(0),
+        ),
+        mime: 'image/gif',
+      }
+    return {
+      bytes: Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='), (c) =>
+        c.charCodeAt(0),
+      ),
+      mime: 'image/gif',
+    }
+  },
   download: async () => {},
   icon: async (_png: string, art: unknown) => {
     ;(window as any).__harness.trayArt = art

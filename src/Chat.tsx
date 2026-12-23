@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
@@ -16,8 +17,6 @@ import {
   Ban,
   Check,
   CircleAlert,
-  CornerUpLeft,
-  Download,
   FileText,
   Hash,
   Image as ImageIcon,
@@ -41,10 +40,17 @@ import {
 import { api } from './api'
 import { useMessageHistory, errorText, type Message } from './useMessageHistory'
 import { useLaunchReady } from './Launch'
-import { Avatar, DisplayName } from './Avatar'
+import { Avatar, DisplayName, personColor } from './Avatar'
+import { Activity } from './activity'
+import { Attachment, fileSize } from './Attachment'
+import { preloadAttachments, seedAttachment } from './attachments'
+import { isLargeEmoji } from './chatText'
+import { MediaViewer } from './MediaViewer'
 import { Expressions, Loop, type ExpressionKind } from './Expressions'
-import { isGifVideoName, isLikelyVideoGifBytes } from './gifMedia'
-import { saveLarge, sendLarge } from './transfers'
+import { preloadTenor } from './tenorCache'
+import { attachmentKind, inferMediaMime } from './gifMedia'
+import { detectMessageMention } from './notifications'
+import { sendLarge } from './transfers'
 import type { User } from './model'
 import { moods } from './expressions/catalog.json'
 import { RoleBadge } from './RoleBadge'
@@ -59,6 +65,8 @@ type Props = {
   channel: { id: number; name: string; type: string; topic?: string }
   users: User[]
   me: number
+  // The other person in a direct conversation.
+  peer?: User
   canManage?: boolean
   blocked?: 'self' | 'other'
   membersOpen?: boolean
@@ -76,8 +84,21 @@ const emojis =
   )
 const time = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' })
 const day = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-const fileSize = (n: number) =>
-  n < 1024 ? n + ' B' : n < 1024 ** 2 ? Math.ceil(n / 1024) + ' KB' : (n / 1024 ** 2).toFixed(1) + ' MB'
+// What a quote shows for a message without text.
+function summary(message: Message) {
+  if (message.text || !message.file) return message.text
+  const { name, size } = message.file
+  const kind = attachmentKind(name, size)
+  return kind === 'photo'
+    ? 'Photo'
+    : kind === 'gif'
+      ? 'GIF'
+      : kind === 'sticker'
+        ? 'Sticker'
+        : kind === 'emoji'
+          ? 'Animated emoji'
+          : name
+}
 
 function Icon({
   label,
@@ -235,185 +256,6 @@ function EmojiPicker({
   )
 }
 
-function base64ToBytes(base64: string) {
-  const raw = atob(base64)
-  const bytes = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
-  return bytes
-}
-
-const Attachment = memo(function Attachment({
-  message,
-  saveSeq = 0,
-}: {
-  message: Message
-  saveSeq?: number
-}) {
-  const file = message.file!
-  const [busy, setBusy] = useState(false)
-  const [percent, progress] = useState(0)
-  const [error, setError] = useState('')
-  const [preview, setPreview] = useState('')
-  const [previewKind, setPreviewKind] = useState<'image' | 'video-gif' | null>(null)
-  const [hidden, hide] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const previewUrl = useRef('')
-  const lastSave = useRef(saveSeq)
-  const loadRef = useRef<(show: boolean) => Promise<void>>(async () => {})
-  const large = file.size > inlineLimit
-  const image = /\.(png|jpe?g|gif|webp)$/i.exec(file.name)?.[1].toLowerCase().replace(/^jpg$/, 'jpeg')
-  const videoExt = /\.(mp4|webm)$/i.exec(file.name)?.[1].toLowerCase()
-  const knownVideoGif = !large && !!videoExt && isGifVideoName(file.name)
-  const autoInspectMp4 = !large && videoExt === 'mp4' && !knownVideoGif
-  const display =
-    !large &&
-    (image
-      ? file.name.startsWith('sticker-')
-        ? 'sticker'
-        : file.name.startsWith('emoji-')
-          ? 'emoji'
-          : image === 'gif'
-            ? 'gif'
-            : null
-      : knownVideoGif || previewKind === 'video-gif'
-        ? 'gif'
-        : null)
-  const clearPreview = useCallback(() => {
-    if (previewUrl.current) {
-      URL.revokeObjectURL(previewUrl.current)
-      previewUrl.current = ''
-    }
-    setPreview('')
-    setPreviewKind(null)
-  }, [])
-  useEffect(() => clearPreview, [clearPreview])
-  // Only request animations near the viewport. The fixed slot prevents scroll jumps.
-  useEffect(() => {
-    if ((!display && !autoInspectMp4) || hidden || preview || error || busy || !ref.current) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          observer.disconnect()
-          void load(true, autoInspectMp4)
-        }
-      },
-      { rootMargin: '160px' },
-    )
-    observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [display, autoInspectMp4, hidden, preview, error, busy])
-  async function load(show: boolean, silentOnly = false) {
-    if (busy) return
-    if (show && preview) {
-      clearPreview()
-      hide(true)
-      return
-    }
-    setBusy(true)
-    setError('')
-    try {
-      if (large) {
-        progress(0)
-        await saveLarge(message.id, file.name, progress)
-        return
-      }
-      const { data } = await api<{ data: string }>('file', { messageId: message.id })
-      if (show) {
-        const bytes = base64ToBytes(data)
-        if (videoExt) {
-          if (silentOnly && !isLikelyVideoGifBytes(file.name, bytes)) {
-            hide(true)
-            return
-          }
-          hide(false)
-          if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
-          const url = URL.createObjectURL(new Blob([bytes], { type: 'video/' + videoExt }))
-          previewUrl.current = url
-          setPreviewKind('video-gif')
-          setPreview(url)
-        } else {
-          hide(false)
-          if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
-          const url = URL.createObjectURL(new Blob([bytes], { type: 'image/' + image }))
-          previewUrl.current = url
-          setPreviewKind('image')
-          setPreview(url)
-        }
-      } else await window.drift.save(file.name, data)
-    } catch (e) {
-      if (!silentOnly) setError(errorText(e))
-      else hide(true)
-    } finally {
-      setBusy(false)
-    }
-  }
-  loadRef.current = load
-  useEffect(() => {
-    if (saveSeq > lastSave.current) {
-      lastSave.current = saveSeq
-      void loadRef.current(false)
-    }
-  }, [saveSeq])
-  return (
-    <div ref={ref} className={display && !hidden && !error ? 'dc-media dc-' + display : ''}>
-      <div className="dc-file">
-        {busy ? <LoaderCircle className="dc-spin" /> : <FileText />}
-        <span>
-          {file.name}
-          <small>{busy && large ? 'Saving ' + percent + '%' : fileSize(file.size)}</small>
-        </span>
-        {!large && (image || knownVideoGif || previewKind === 'video-gif') && (
-          <Icon
-            label={preview ? 'Hide preview' : 'Preview media'}
-            active={!!preview}
-            disabled={busy}
-            onClick={() => load(true)}
-          >
-            <ImageIcon />
-          </Icon>
-        )}
-        <Icon label="Save file" disabled={busy} onClick={() => load(false)}>
-          <Download />
-        </Icon>
-      </div>
-      {preview &&
-        (previewKind === 'video-gif' ? (
-          <video
-            className="dc-preview"
-            src={preview}
-            aria-label={file.name}
-            autoPlay
-            loop
-            muted
-            playsInline
-            disablePictureInPicture
-            onError={() => {
-              clearPreview()
-              setError('Could not preview this GIF.')
-            }}
-          />
-        ) : (
-          <img
-            className="dc-preview"
-            src={preview}
-            alt={file.name}
-            decoding="async"
-            loading="lazy"
-            onError={() => {
-              clearPreview()
-              setError('Could not preview this file.')
-            }}
-          />
-        ))}
-      {error && (
-        <div role="alert" className="dc-error">
-          {error}
-        </div>
-      )}
-    </div>
-  )
-})
-
 // Parse links as text nodes. The desktop bridge opens web URLs in the default browser.
 function richText(text: string) {
   return text
@@ -447,25 +289,35 @@ const Row = memo(function Row({
   msg,
   user,
   parent,
+  quoted,
   author,
   mine,
+  direct,
+  mentioned,
   canDelete,
   blocked,
   compact,
   refresh,
   reply,
+  open,
+  jump,
   command,
 }: {
   msg: Message
   user?: User
   parent?: Message
+  quoted?: User
   author: (id: number) => string
   mine: number
+  direct: boolean
+  mentioned: boolean
   canDelete: boolean
   blocked?: boolean
   compact: boolean
   refresh: (id: number) => void
   reply: (message: Message) => void
+  open: (id: number) => void
+  jump: (id: number) => void
   command?: RowCommand
 }) {
   const [mode, setMode] = useState<'edit' | 'react' | 'delete' | null>(null)
@@ -517,96 +369,129 @@ const Row = memo(function Row({
     [msg.createdAt],
   )
   const formattedText = useMemo(() => richText(msg.text), [msg.text])
-  const stamp = <time title={stampMeta.title}>{stampMeta.label}</time>
+  const own = msg.userId === mine
+  const kind = msg.file && attachmentKind(msg.file.name, msg.file.size)
+  const large = !msg.file && isLargeEmoji(msg.text)
+  const editing = mode === 'edit'
+  // Stickers and lone emoji stand on their own, as in Telegram.
+  const bare = !editing && !msg.replyTo && (large || (!msg.text && (kind === 'sticker' || kind === 'emoji')))
+  const picture = kind === 'photo' || kind === 'gif'
+  const meta = (
+    <span className="dc-meta">
+      {msg.pinned && <Pin size={11} aria-label="Pinned" />}
+      {msg.editedAt && 'edited '}
+      <time dir="ltr" title={stampMeta.title}>
+        {stampMeta.label}
+      </time>
+    </span>
+  )
   return (
     <article
       data-message-id={msg.id}
-      className={'dc-row' + (compact ? ' dc-compact' : '') + (mode ? ' dc-selected' : '')}
+      className={
+        'dc-row' +
+        (own ? ' dc-own' : '') +
+        (compact ? ' dc-compact' : '') +
+        (mode ? ' dc-selected' : '') +
+        (bare ? ' dc-bare' : '')
+      }
     >
-      <div className="dc-avatar">
-        {compact ? (
-          stamp
-        ) : (
-          <button
-            data-member-id={user?.id}
-            disabled={!user}
-            aria-label={'View ' + author(msg.userId) + ' profile'}
-            onClick={profile}
-          >
-            <Avatar user={user ?? { id: msg.userId, displayName: 'Former member' }} size={36} />
-          </button>
-        )}
-      </div>
-      <div className="dc-body">
-        {msg.replyTo && (
-          <div className="dc-quote">
-            <CornerUpLeft size={13} />
-            {parent ? (
-              <>
-                <b>{author(parent.userId)}</b>
-                <span>{parent.text || parent.file?.name}</span>
-              </>
-            ) : (
-              'Earlier message'
-            )}
-          </div>
-        )}
-        {!compact && (
-          <div className="dc-by">
-            {user ? (
-              <>
-                <button
-                  className="dc-author"
-                  data-member-id={user.id}
-                  onClick={profile}
-                  title={'@' + user.username}
-                >
-                  <DisplayName user={user} />
-                </button>
-                <RoleBadge role={user.role} compact />
-              </>
-            ) : (
-              <b>Former member</b>
-            )}
-            {stamp}
-            {msg.pinned && (
-              <span>
-                <Pin size={11} /> Pinned
-              </span>
-            )}
-          </div>
-        )}
-        {mode === 'edit' ? (
-          <div className="dc-edit">
-            <textarea
-              value={draft}
-              maxLength={4000}
-              autoFocus
-              disabled={busy}
-              onChange={(ev) => setDraft(ev.target.value)}
-              onKeyDown={(ev) => {
-                if (ev.key === 'Escape') setMode(null)
-                if (ev.key === 'Enter' && !ev.shiftKey && !ev.nativeEvent.isComposing) {
-                  ev.preventDefault()
-                  save()
-                }
-              }}
-            />
-            <div className="dc-options">
-              <button onClick={() => setMode(null)}>Cancel</button>
-              <button disabled={busy || (!draft.trim() && !msg.file)} onClick={save}>
-                <Check size={14} />
-                Save
-              </button>
+      {!own && (
+        <div className="dc-avatar">
+          {!compact && (
+            <button
+              data-member-id={user?.id}
+              disabled={!user}
+              aria-label={'View ' + author(msg.userId) + ' profile'}
+              onClick={profile}
+            >
+              <Avatar user={user ?? { id: msg.userId, displayName: 'Former member' }} size={36} />
+            </button>
+          )}
+        </div>
+      )}
+      <div className="dc-stack">
+        <div
+          className={
+            'dc-bubble' +
+            (picture && !editing ? ' dc-has-picture' : '') +
+            (editing ? ' dc-editing' : '') +
+            (mentioned ? ' dc-mentioned' : '')
+          }
+        >
+          {!own && !direct && !compact && (
+            <div className="dc-by">
+              {user ? (
+                <>
+                  <button
+                    className="dc-author"
+                    data-member-id={user.id}
+                    onClick={profile}
+                    title={'@' + user.username}
+                  >
+                    <DisplayName user={user} />
+                  </button>
+                  <RoleBadge role={user.role} compact />
+                </>
+              ) : (
+                <b>Former member</b>
+              )}
             </div>
-          </div>
-        ) : (
-          <div className="dc-text" dir="auto">
-            {formattedText}
-            {msg.editedAt && <small> (edited)</small>}
-          </div>
-        )}
-        {msg.file && <Attachment message={msg} saveSeq={saveSeq} />}
+          )}
+          {msg.replyTo &&
+            (parent ? (
+              <button
+                type="button"
+                className="dc-quote"
+                title="Go to this message"
+                style={{ '--who': personColor(quoted ?? { id: parent.userId }) } as CSSProperties}
+                onClick={() => jump(parent.id)}
+              >
+                <b dir="auto">{author(parent.userId)}</b>
+                <span dir="auto">{summary(parent)}</span>
+              </button>
+            ) : (
+              <div className="dc-quote">
+                <span>Earlier message</span>
+              </div>
+            ))}
+          {msg.file && <Attachment message={msg} saveSeq={saveSeq} onOpen={open} />}
+          {editing ? (
+            <div className="dc-edit">
+              <textarea
+                value={draft}
+                maxLength={4000}
+                autoFocus
+                dir="auto"
+                aria-label="Edit message"
+                disabled={busy}
+                onChange={(ev) => setDraft(ev.target.value)}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Escape') setMode(null)
+                  if (ev.key === 'Enter' && !ev.shiftKey && !ev.nativeEvent.isComposing) {
+                    ev.preventDefault()
+                    save()
+                  }
+                }}
+              />
+              <div className="dc-options">
+                <button onClick={() => setMode(null)}>Cancel</button>
+                <button disabled={busy || (!draft.trim() && !msg.file)} onClick={save}>
+                  <Check size={14} />
+                  Save
+                </button>
+              </div>
+            </div>
+          ) : msg.text ? (
+            // The time floats to the end of the last line, on the side where that line ends.
+            <div className={'dc-text' + (large ? ' dc-large' : '')} dir="auto">
+              <span>{formattedText}</span>
+              {meta}
+            </div>
+          ) : (
+            meta
+          )}
+        </div>
         {msg.reactions.length > 0 && (
           <div className="dc-reactions">
             {msg.reactions.map(({ emoji, userIds }) => {
@@ -647,44 +532,44 @@ const Row = memo(function Row({
             </Icon>
           </div>
         )}
-      </div>
-      {!blocked && (!mode || mode === 'react') && (
-        <div className="dc-tools">
-          <Icon label="Add reaction" onClick={() => setMode('react')} disabled={busy}>
-            <Smile />
-          </Icon>
-          <Icon label="Reply" onClick={() => reply(msg)}>
-            <Reply />
-          </Icon>
-          <Icon
-            label={msg.pinned ? 'Unpin' : 'Pin'}
-            active={msg.pinned}
-            disabled={busy}
-            onClick={() => mutate('pin')}
-          >
-            {msg.pinned ? <PinOff /> : <Pin />}
-          </Icon>
-          {msg.userId === mine && (
+        {!blocked && (!mode || mode === 'react') && (
+          <div className="dc-tools">
+            <Icon label="Add reaction" onClick={() => setMode('react')} disabled={busy}>
+              <Smile />
+            </Icon>
+            <Icon label="Reply" onClick={() => reply(msg)}>
+              <Reply />
+            </Icon>
             <Icon
-              label="Edit"
-              onClick={() => {
-                setDraft(msg.text)
-                setMode('edit')
-              }}
+              label={msg.pinned ? 'Unpin' : 'Pin'}
+              active={msg.pinned}
+              disabled={busy}
+              onClick={() => mutate('pin')}
             >
-              <Pencil />
+              {msg.pinned ? <PinOff /> : <Pin />}
             </Icon>
-          )}
-          {canDelete && (
-            <Icon label="Delete" danger onClick={() => setMode('delete')}>
-              <Trash2 />
-            </Icon>
-          )}
-          {mode === 'react' && (
-            <EmojiPicker onPick={(emoji) => mutate('react', { emoji })} onClose={() => setMode(null)} />
-          )}
-        </div>
-      )}
+            {msg.userId === mine && (
+              <Icon
+                label="Edit"
+                onClick={() => {
+                  setDraft(msg.text)
+                  setMode('edit')
+                }}
+              >
+                <Pencil />
+              </Icon>
+            )}
+            {canDelete && (
+              <Icon label="Delete" danger onClick={() => setMode('delete')}>
+                <Trash2 />
+              </Icon>
+            )}
+            {mode === 'react' && (
+              <EmojiPicker onPick={(emoji) => mutate('react', { emoji })} onClose={() => setMode(null)} />
+            )}
+          </div>
+        )}
+      </div>
     </article>
   )
 })
@@ -732,51 +617,83 @@ const Feed = memo(function Feed({
     unread,
     away,
     feed,
-    stick,
     request,
     filtered,
+    content,
     markBottom,
-    setUnread,
-    setAway,
+    onScroll,
   } = useMessageHistory(channel.id, search, pinned, sent)
   useLaunchReady(!loading)
+  useEffect(() => preloadAttachments(items), [items])
 
   const byId = useMemo(() => new Map(users.map((user) => [user.id, user])), [users])
   const author = useCallback((id: number) => byId.get(id)?.displayName ?? 'Former member', [byId])
   const messages = useMemo(() => new Map(items.map((m) => [m.id, m])), [items])
   const refreshRow = useCallback((id: number) => request.current(id), [request])
-  const rows = useMemo(() => {
-    let prevDate = ''
-    return items.map((m, i) => {
-      const prev = items[i - 1]
-      const date = day.format(m.createdAt)
-      const divider = !prev || date !== prevDate
-      prevDate = date
+  const self = byId.get(me)
+  // One section per day, so its date stays at the top while the day is on screen.
+  const days = useMemo(() => {
+    const out: { key: string; date: string; rows: { msg: Message; compact: boolean }[] }[] = []
+    let prev: Message | undefined
+    for (const msg of items) {
+      const date = day.format(msg.createdAt)
+      const fresh = out.at(-1)?.date !== date
+      // A day can appear twice after a clock change on the server.
+      if (fresh) out.push({ key: date + out.filter((d) => d.date === date).length, date, rows: [] })
       const compact =
-        !divider &&
-        !m.replyTo &&
-        !m.pinned &&
-        prev.userId === m.userId &&
-        m.createdAt - prev.createdAt < 5 * 60_000
-      return { msg: m, date, divider, compact }
-    })
+        !fresh && !!prev && prev.userId === msg.userId && msg.createdAt - prev.createdAt < 5 * 60_000
+      out.at(-1)!.rows.push({ msg, compact })
+      prev = msg
+    }
+    return out
   }, [items])
+  const mentions = useMemo(
+    () =>
+      new Set(
+        isDM || !self
+          ? []
+          : items
+              .filter(
+                (m) =>
+                  m.userId !== me &&
+                  detectMessageMention(m.text, self, m.replyTo ? messages.get(m.replyTo)?.userId : null)
+                    .isMention,
+              )
+              .map((m) => m.id),
+      ),
+    [items, messages, self, isDM, me],
+  )
+  const [viewing, view] = useState<number | null>(null)
+  const closeViewer = useCallback(() => view(null), [])
+  const media = useMemo(
+    () =>
+      viewing === null
+        ? []
+        : items.filter(
+            (m) =>
+              m.id === viewing || (m.file && /^(photo|gif)$/.test(attachmentKind(m.file.name, m.file.size))),
+          ),
+    [items, viewing],
+  )
+  const jump = useCallback(
+    (id: number) => {
+      const bubble = feed.current?.querySelector('[data-message-id="' + id + '"] .dc-bubble')
+      if (!bubble) return
+      bubble.scrollIntoView({
+        block: 'center',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      })
+      bubble.removeAttribute('data-flash')
+      requestAnimationFrame(() => bubble.setAttribute('data-flash', ''))
+      window.setTimeout(() => bubble.removeAttribute('data-flash'), 1600)
+    },
+    [feed],
+  )
   bridge.current = { messages, away, jumpLatest: markBottom }
   return (
     <div className="dc-feed-wrap">
-      <div
-        className="dc-feed"
-        ref={feed}
-        role="log"
-        aria-label="Messages"
-        onScroll={(ev) => {
-          const node = ev.currentTarget
-          stick.current = node.scrollHeight - node.scrollTop - node.clientHeight < 50
-          if (stick.current) setUnread(false)
-          setAway(!stick.current)
-        }}
-      >
-        <div className="dc-history">
+      <div className="dc-feed" ref={feed} role="log" aria-label="Messages" onScroll={onScroll}>
+        <div className="dc-history" ref={content}>
           {loading && (
             <div className="dc-loading">
               <LoaderCircle className="dc-spin" size={16} />
@@ -811,23 +728,36 @@ const Feed = memo(function Feed({
               <span>{pinned ? 'Use the pin on a message to keep it here.' : 'Try a different search.'}</span>
             </div>
           )}
-          {rows.map(({ msg: m, date, divider, compact }) => (
-            <div key={m.id}>
-              {divider && <div className="dc-day">{date}</div>}
-              <Row
-                msg={m}
-                blocked={!!blocked}
-                parent={m.replyTo ? messages.get(m.replyTo) : undefined}
-                author={author}
-                mine={me}
-                user={byId.get(m.userId)}
-                canDelete={me === m.userId || (!!canManage && !isDM)}
-                compact={compact}
-                refresh={refreshRow}
-                reply={reply}
-                command={command?.messageId === m.id ? command : undefined}
-              />
-            </div>
+          {days.map(({ key, date, rows }) => (
+            <section key={key} className="dc-day-group">
+              <div className="dc-day">
+                <span>{date}</span>
+              </div>
+              {rows.map(({ msg: m, compact }) => {
+                const parent = m.replyTo ? messages.get(m.replyTo) : undefined
+                return (
+                  <Row
+                    key={m.id}
+                    msg={m}
+                    blocked={!!blocked}
+                    parent={parent}
+                    quoted={parent && byId.get(parent.userId)}
+                    author={author}
+                    mine={me}
+                    direct={isDM}
+                    mentioned={mentions.has(m.id)}
+                    user={byId.get(m.userId)}
+                    canDelete={me === m.userId || (!!canManage && !isDM)}
+                    compact={compact}
+                    refresh={refreshRow}
+                    reply={reply}
+                    open={view}
+                    jump={jump}
+                    command={command?.messageId === m.id ? command : undefined}
+                  />
+                )
+              })}
+            </section>
           ))}
         </div>
       </div>
@@ -839,9 +769,18 @@ const Feed = memo(function Feed({
         </div>
       )}
       {away && (
-        <button className="dc-bottom" onClick={markBottom} title="Jump to latest">
-          {unread ? 'New messages' : 'Latest'} <ArrowDown size={15} />
+        <button
+          className="dc-bottom"
+          onClick={markBottom}
+          title="Jump to latest"
+          aria-label={unread ? 'Jump to latest, ' + unread + ' new' : 'Jump to latest'}
+        >
+          <ArrowDown size={20} />
+          {unread > 0 && <b>{unread > 99 ? '99+' : unread}</b>}
         </button>
+      )}
+      {viewing !== null && (
+        <MediaViewer items={media} id={viewing} users={byId} onMove={view} onClose={closeViewer} />
       )}
     </div>
   )
@@ -886,7 +825,11 @@ function Typing({ channelId, me, users }: { channelId: number; me: number; users
     <div className="dc-typing" aria-live="polite">
       {ids.length > 0 && (
         <>
-          <i />
+          <span className="dc-dots" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
           {ids.length > 2
             ? 'Several people'
             : ids.map((id) => users.find((u) => u.id === id)?.displayName || 'Someone').join(' and ')}
@@ -897,10 +840,34 @@ function Typing({ channelId, me, users }: { channelId: number; me: number; users
   )
 }
 
+// Shows what will be sent. A photo or GIF gets a thumbnail.
+function PendingFile({ file, note, onRemove }: { file: File; note: string; onRemove?: () => void }) {
+  const [url, setUrl] = useState('')
+  const picture = /^image\//.test(inferMediaMime(file.name, file.type))
+  useEffect(() => {
+    if (!picture) return
+    const made = URL.createObjectURL(file)
+    setUrl(made)
+    return () => URL.revokeObjectURL(made)
+  }, [file, picture])
+  return (
+    <div className={'dc-context dc-pending' + (picture ? ' dc-pending-picture' : '')}>
+      {picture ? url && <img src={url} alt="" /> : <FileText size={20} />}
+      <span>
+        {file.name}
+        <small>{note}</small>
+      </span>
+      <Icon label="Remove file" disabled={!onRemove} onClick={() => onRemove?.()}>
+        <X />
+      </Icon>
+    </div>
+  )
+}
+
 const drafts = new Map<string, string>()
 
 function Conversation(props: Props) {
-  const { channel, users, onTyping, onMembers, membersOpen, onInvite, me } = props
+  const { channel, users, onTyping, onMembers, membersOpen, onInvite, me, peer } = props
   const draftKey = me + '/' + channel.id
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '')
   const [sending, setSending] = useState(false)
@@ -929,6 +896,9 @@ function Conversation(props: Props) {
   const tenorState = useFeature('chat.tenor')
   const expressionsState = useFeature('chat.expressions')
   const largeFilesState = useFeature('chat.largeFiles')
+  useEffect(() => {
+    if (tenorState === 'enabled' && window.drift.platform !== 'web') return preloadTenor(me)
+  }, [tenorState, me])
   const isMobileWeb = useMobileWeb()
   const isDM = channel.type === 'dm'
   const canSend = !props.blocked && !sending && !!(text.trim() || file)
@@ -1000,6 +970,7 @@ function Conversation(props: Props) {
               ...payload,
               file: upload ? { name: upload.name, data: await asBase64(upload) } : undefined,
             })
+      if (upload) await seedAttachment(message, upload)
       if (!expression) {
         if (drafts.get(draftKey) === text) drafts.delete(draftKey)
         setText('')
@@ -1235,9 +1206,33 @@ function Conversation(props: Props) {
       }}
     >
       <header className="dc-header">
-        {isDM ? <AtSign /> : <Hash />}
+        {peer ? (
+          <button
+            className="dc-peer"
+            data-member-id={peer.id}
+            aria-label={'View ' + peer.displayName + ' profile'}
+            onClick={() => window.dispatchEvent(new CustomEvent('drift-profile', { detail: peer.id }))}
+          >
+            <Avatar user={peer} size={36} />
+          </button>
+        ) : isDM ? (
+          <AtSign />
+        ) : (
+          <Hash />
+        )}
         <h1 title={channel.name}>
           {channel.name}
+          {peer && (
+            <small>
+              {peer.game || (!peer.online && peer.lastSeen) ? (
+                <Activity user={peer} />
+              ) : peer.online ? (
+                <span className="dc-online-now">Online</span>
+              ) : (
+                'Offline'
+              )}
+            </small>
+          )}
           {channel.topic && (
             <span className="dc-topic" title={channel.topic}>
               {channel.topic}
@@ -1347,21 +1342,24 @@ function Conversation(props: Props) {
               <div className="dc-context">
                 <Reply size={15} />
                 <b>Replying to {users.find((u) => u.id === reply.userId)?.displayName ?? 'former member'}</b>
-                <span>{reply.text || reply.file?.name}</span>
+                <span dir="auto">{summary(reply)}</span>
                 <Icon label="Cancel reply" disabled={sending} onClick={() => setReply(null)}>
                   <X />
                 </Icon>
               </div>
             )}
             {file && (
-              <div className="dc-context">
-                <FileText size={16} />
-                <span>{file.name}</span>
-                {sending && file.size > inlineLimit ? 'Uploading ' + percent + '%' : fileSize(file.size)}
-                <Icon label="Remove file" disabled={sending} onClick={() => setFile(null)}>
-                  <X />
-                </Icon>
-              </div>
+              <PendingFile
+                file={file}
+                note={
+                  !sending
+                    ? fileSize(file.size)
+                    : file.size > inlineLimit
+                      ? 'Uploading ' + percent + '%'
+                      : 'Sending…'
+                }
+                onRemove={sending ? undefined : () => setFile(null)}
+              />
             )}
             <div className="dc-input-row">
               <input

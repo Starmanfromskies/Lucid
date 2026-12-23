@@ -95,6 +95,10 @@ export function lightColor(value?: string) {
   return out
 }
 
+/** The light profile color of a person, or a steady one for people who have not chosen any. */
+export const personColor = (user: { id: number; accent?: string }) =>
+  user.accent ? lightColor(user.accent) : palette[Math.abs(user.id - 1) % palette.length]
+
 // The name stays one text node so Persian and Arabic letters keep joining. Layered styles draw their
 // copies from `data-text` in pseudo-elements, which screen readers skip.
 export const DisplayName = memo(function DisplayName({ user }: { user: Identity }) {
@@ -109,7 +113,13 @@ export const DisplayName = memo(function DisplayName({ user }: { user: Identity 
       data-style={styleId}
       data-portal-anim={portalProps?.['data-portal-anim']}
       data-text={user.displayName}
-      style={{ '--dc-ink': lightColor(user.accent), ...portalProps?.style } as CSSProperties}
+      style={
+        {
+          '--dc-ink': lightColor(user.accent),
+          '--dc-person': personColor(user),
+          ...portalProps?.style,
+        } as CSSProperties
+      }
       dir="auto"
     >
       {user.displayName}
@@ -130,7 +140,7 @@ export const Avatar = memo(function Avatar({
   const portalFrame = user.decoration ? findPortalFrame(user.decoration) : undefined
   const blockedFrame = (user.decoration === 'royal' || !!portalFrame?.vip) && !user.vip
   const decoration = blockedFrame ? '' : user.decoration
-  const shade = user.accent ? lightColor(user.accent) : palette[(user.id - 1) % palette.length]
+  const shade = personColor(user)
   return (
     <span
       aria-hidden

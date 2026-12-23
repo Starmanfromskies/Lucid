@@ -14,6 +14,33 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.49',
+    date: '2026-12-24',
+    title: 'Photos Open in the Chat, a New Look and Built-in GIFs',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Photos and GIFs show right in the conversation, with no download step. Click one to fill the window, then zoom, drag, step to the next one, go full screen or save it.',
+      },
+      {
+        kind: 'new',
+        text: 'The chat has message bubbles with your own messages on the right, day markers that stay in view, quotes that jump to the original message, highlighted mentions and large emoji. A photo you attach shows a preview before you send it.',
+      },
+      {
+        kind: 'improved',
+        text: 'Tenor GIFs are built into Lucid and no longer open a web page in the background. One click sends a GIF, more of them load as you scroll, and Recent keeps the ones you used.',
+      },
+      {
+        kind: 'improved',
+        text: 'Photos and GIFs you have seen are saved on this device. They open at once the next time, also after a restart, and older ones in a conversation are prepared before you scroll to them. Signing out removes the saved photos.',
+      },
+      {
+        kind: 'fixed',
+        text: 'A photo that finishes loading no longer moves the messages you are reading or leaves you above the newest one.',
+      },
+    ],
+  },
+  {
     version: '1.0.48',
     date: '2026-12-23',
     title: 'Lucid Opens Even When Your Linux Keyring Is Locked',

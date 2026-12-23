@@ -1,3 +1,12 @@
+# Lucid 1.0.49
+
+- The Windows client ran against a disposable local core with two accounts. Photos sent by one account opened in the other's conversation without a download step. The full-window viewer opened, and a mouse click on its button switched to full screen. Windows reported its buttons as ordinary clickable area although they lie over the title bar.
+- The same run used the live Tenor website. Trending GIFs, a search for `خنده`, more results while scrolling and sending worked, and the sent MP4 played muted in the conversation. Only one application window existed throughout. A request from the Tenor session to another host was blocked.
+- The first screen of the picker took 5 to 17 seconds on this connection, which delivered about 130 to 600 KB/s from Tenor. After a reload the same screen came from the PC in 0.1 to 0.2 seconds.
+- 45 server tests and 187 client tests passed. The browser suites cover inline photos, the viewer, saved copies after a restart, deletion, sign-out, preloading, the Tenor picker online and offline, all 21 themes on 32 screens and the mobile web layout.
+- Loading a photo while the conversation scrolled could leave the newest message out of view. It appeared once in several test runs under load. After the fix six runs in groups of three passed.
+- Not tested: a very large real photo on a slow PC, touch zoom on a physical phone and Tenor from other networks.
+
 # Lucid 1.0.48
 
 - A GNOME desktop with automatic login left its keyring locked for 1.5 minutes, 71 minutes and 5.5 hours after three starts. Its journal shows the PAM unlock failure, then Lucid 1.0.43 answering nothing until the keyring opened. The same call was still in 1.0.47.

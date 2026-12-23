@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { isLargeEmoji } from '../src/chatText.ts'
 import {
+  attachmentKind,
+  fitMedia,
   inferMediaMime,
   isGifVideoName,
   isLikelyVideoGifBytes,
@@ -63,4 +66,40 @@ test('isSilentMp4Bytes detects video-only MP4 GIFs and ignores audio-bearing MP4
   assert.equal(isLikelyVideoGifBytes('renamed-gif.mp4', silentMp4), true)
   assert.equal(isLikelyVideoGifBytes('movie.mp4', videoWithAudio), false)
   assert.equal(isLikelyVideoGifBytes('doc_2026-12-19_13-52-05.mp4', videoWithAudio), true)
+})
+
+test('attachments are shown as photos, GIFs, stickers or files', () => {
+  const KB = 1024
+  const MB = 1024 * KB
+  for (const [name, size, kind] of [
+    ['beach.PNG', 3 * MB, 'photo'],
+    ['camera.jpeg', 49 * MB, 'photo'],
+    ['scan.png', 51 * MB, 'file'],
+    ['Tenor-cat.gif', 2 * MB, 'gif'],
+    ['gif-happy.mp4', 90 * KB, 'gif'],
+    ['gif-happy.mp4', 9 * MB, 'file'],
+    ['holiday.mp4', 5 * MB, 'clip'],
+    ['holiday.mp4', 50 * MB, 'file'],
+    ['sticker-fox.png', 40 * KB, 'sticker'],
+    ['emoji-wave.gif', 20 * KB, 'emoji'],
+    ['notes.pdf', 10 * KB, 'file'],
+    ['drawing.svg', 10 * KB, 'file'],
+    ['photo.png.exe', 10 * KB, 'file'],
+    ['noextension', 10, 'file'],
+  ])
+    assert.equal(attachmentKind(name, size), kind, name)
+})
+
+test('media fits the chat without being enlarged', () => {
+  assert.deepEqual(fitMedia(1600, 900), { width: 420, height: 236 })
+  assert.deepEqual(fitMedia(700, 1500), { width: 196, height: 420 })
+  assert.deepEqual(fitMedia(200, 150), { width: 200, height: 150 })
+  assert.deepEqual(fitMedia(5000, 100), { width: 420, height: 96 }, 'A long strip stays visible')
+  assert.ok(fitMedia(0, 0).width > 0, 'Unknown sizes still reserve space')
+})
+
+test('only a few lone emoji are large', () => {
+  for (const text of ['😍', '🎉🎉', '👩‍👩‍👧 👍🏽', '🇮🇷', '❤️']) assert.ok(isLargeEmoji(text), text)
+  for (const text of ['', ' ', '😀😀😀😀', 'ok 👍', '123', '#', 'سلام'])
+    assert.ok(!isLargeEmoji(text), JSON.stringify(text))
 })
