@@ -36,6 +36,7 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
   const filtered = !!search || pinned
   const markBottom = useCallback(() => {
     stick.current = true
+    anchor.current = null
     if (feed.current) {
       feed.current.scrollTop = feed.current.scrollHeight
       position.current = feed.current.scrollTop
@@ -43,10 +44,26 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
     setUnread(0)
     setAway(false)
   }, [])
+  // Keeps the message being read in place. What moved it without scrolling was something above it
+  // changing size, and a scroll event can arrive in the same frame, before the resize is reported.
+  const hold = useCallback(() => {
+    // A resize can still be reported while the conversation is closing.
+    const node = feed.current
+    if (!node) return
+    const held = anchor.current
+    if (held?.row.isConnected) {
+      const top = () => held.row.getBoundingClientRect().top - node.getBoundingClientRect().top
+      const shift = top() - held.top + node.scrollTop - position.current
+      if (Math.abs(shift) > 0.5) node.scrollTop += shift
+      held.top = top()
+    }
+    position.current = node.scrollTop
+  }, [])
   const onScroll = useCallback(() => {
     const node = feed.current!
     const moved = node.scrollTop - position.current
-    position.current = node.scrollTop
+    if (stick.current) position.current = node.scrollTop
+    else hold()
     const end = node.scrollHeight - node.scrollTop - node.clientHeight < 50
     // A photo that just loaded pushes the end away without any scrolling. Only going up leaves it.
     stick.current = end || (stick.current && moved >= 0)
@@ -63,7 +80,7 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
       else high = middle
     }
     anchor.current = rows[low] ? { row: rows[low], top: rows[low].getBoundingClientRect().top - edge } : null
-  }, [markBottom])
+  }, [markBottom, hold])
 
   useEffect(() => {
     // Serialize pagination and live updates. Coalesce overlapping invalidations and
@@ -183,6 +200,7 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
     const newest = items.at(-1)?.id ?? 0
     if (previousHeight.current !== null) {
       node.scrollTop += node.scrollHeight - previousHeight.current
+      position.current = node.scrollTop
       previousHeight.current = null
       stick.current = node.scrollHeight - node.clientHeight - node.scrollTop < 50
       setAway(!stick.current)
@@ -197,17 +215,13 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
     // A photo gets its real height once it has loaded. Follow the end of the conversation, or keep the
     // message being read in place while something above it changes size.
     const observer = new ResizeObserver(() => {
-      if (stick.current) return markBottom()
-      const node = feed.current!
-      const held = anchor.current
-      if (!held?.row.isConnected) return
-      const moved = held.row.getBoundingClientRect().top - node.getBoundingClientRect().top - held.top
-      if (Math.abs(moved) > 0.5) node.scrollTop += moved
+      if (stick.current) markBottom()
+      else hold()
     })
     observer.observe(feed.current!)
     observer.observe(content.current!)
     return () => observer.disconnect()
-  }, [markBottom])
+  }, [markBottom, hold])
 
   return {
     items,

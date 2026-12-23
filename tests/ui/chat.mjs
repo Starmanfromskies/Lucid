@@ -164,6 +164,23 @@ try {
     Math.abs(after.top - before.top) <= 1,
     'A photo loading above moved the messages by ' + (after.top - before.top),
   )
+  // The same holds while the reader scrolls: only the scrolling moves the messages.
+  const scrolled = await page.evaluate(async () => {
+    const feed = document.querySelector('.dc-feed')
+    const top = () => document.querySelector('[data-message-id="503"]').getBoundingClientRect().top
+    const from = top()
+    feed.scrollTop -= 30
+    document.querySelector('[data-message-id="501"]').style.paddingTop = '90px'
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+    const moved = top() - from
+    document.querySelector('[data-message-id="501"]').style.paddingTop = ''
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+    return [moved, top() - from]
+  })
+  assert.ok(
+    scrolled.every((n) => Math.abs(n - 30) <= 1.5),
+    'Scrolling while a photo loads moved the messages by ' + scrolled,
+  )
   await $('.dc-feed').evaluate((el) => (el.scrollTop = 0))
   await page.waitForTimeout(200)
   await shot('chat-media-top')

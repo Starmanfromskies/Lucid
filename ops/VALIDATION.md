@@ -5,6 +5,7 @@
 - The first screen of the picker took 5 to 17 seconds on this connection, which delivered about 130 to 600 KB/s from Tenor. After a reload the same screen came from the PC in 0.1 to 0.2 seconds.
 - 45 server tests and 187 client tests passed. The browser suites cover inline photos, the viewer, saved copies after a restart, deletion, sign-out, preloading, the Tenor picker online and offline, all 21 themes on 32 screens and the mobile web layout.
 - Loading a photo while the conversation scrolled could leave the newest message out of view. It appeared once in several test runs under load. After the fix six runs in groups of three passed.
+- On a slower CI machine a photo that loaded in the same frame as a scroll event moved the messages by 6 pixels. An eightfold CPU slowdown reproduced it, and a direct check moved them by 120 pixels before the fix. Afterwards the conversation stayed within 1 pixel at normal speed and with six and eight times slower CPUs.
 - Not tested: a very large real photo on a slow PC, touch zoom on a physical phone and Tenor from other networks.
 
 # Lucid 1.0.48
