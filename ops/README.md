@@ -94,7 +94,7 @@ lucidapp.ir offers the Windows and Linux downloads. `lucid-site.service` runs [s
 
 ### Retired web version
 
-Versions 1.0.34 to 1.0.48 also ran in a browser at https://lucidapp.ir/app/. The owner retired it on December 24, 2026. The step on the website host below had not been run when this was written. From 1.0.49 releases carry no `Lucid-Web-*.zip`, and the source is only in the tag `v1.0.49` and earlier.
+Versions 1.0.34 to 1.0.48 also ran in a browser at https://lucidapp.ir/app/. The owner retired it on December 24, 2026. From 1.0.49 releases carry no `Lucid-Web-*.zip`, and the source is only in the tag `v1.0.49` and earlier.
 
 On a website host it consists of `lucid-web.service` on 127.0.0.1:4380, `lucid-web-sync.timer`, /opt/lucid-web and the proxy rules in the old `serve.mjs`. Look first, then take it offline:
 
@@ -106,6 +106,8 @@ ssh root@<website host> "curl -fsSL https://raw.githubusercontent.com/Starmanfro
 [retire-lucid-web.sh](retire-lucid-web.sh) copies the old server to /var/backups/lucid-web-retired-*, installs the current [serve.mjs](lucidapp-site/serve.mjs) from `main` and stops both web units. It restores the old server if the website does not answer. It erases nothing and prints the command that brings the web version back. Run it on every host that serves lucidapp.ir.
 
 Expected afterwards: https://lucidapp.ir/ answers 200, https://lucidapp.ir/app/ answers 410 with a short notice, and https://lucidapp.ir/health answers 404. Installed copies remove their own service worker and cache from `/app/sw.js`. Signed-in web users keep their account and messages and continue in the desktop app.
+
+Run on 91.240.95.70 on December 24, 2026, with no web user connected. The public addresses answered as above, the core stayed up, and the backup is in /var/backups/lucid-web-retired-20261223-222606 (UTC). In Chrome, a page with the 1.0.48 service worker installed lost the worker, its cache and the saved web session on the first visit. The previous host, 77.237.73.179, still runs its own copy on port 8080. No domain points to it.
 
 ## Publishing account
 
