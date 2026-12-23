@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, randomBytes, createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import ssh from 'ssh2'
 import remote from './remote.cjs'
+import versions from './core-version.cjs'
 import releases from './publish.cjs'
 const root = resolve('..')
 test('host validation and generated Bash syntax for every mode', () => {
@@ -69,6 +70,57 @@ test('host validation and generated Bash syntax for every mode', () => {
   assert.match(custom, /^CORE=\$coreaddr$/m)
   assert.match(primaryUpgrade, /^coreaddr=127\.0\.0\.1$/m)
   assert.throws(() => remote.script(root, 'voice.example.org', '127.0.0.1', 'install', 22, { corePort: '1;id' }))
+})
+test('a newer core is never reported as outdated or replaced by older modules', () => {
+  const bundled = { version: '1.0.47', hash: 'bundle' }
+  assert.equal(versions.outdated({ coreVersion: '1.0.45', coreHash: 'old' }, bundled), true)
+  assert.equal(versions.outdated({ coreVersion: '1.0.47', coreHash: 'bundle' }, bundled), false)
+  assert.equal(versions.outdated({ coreVersion: '1.0.47', coreHash: 'edited' }, bundled), true)
+  assert.equal(versions.outdated({ coreVersion: '1.0.48', coreHash: 'next' }, bundled), false)
+  assert.equal(versions.outdated({ coreVersion: '1.0.100', coreHash: 'next' }, bundled), false)
+  assert.equal(versions.outdated({ coreHash: 'unknown' }, bundled), true)
+  assert.equal(versions.outdated({}, bundled), true)
+
+  const git = 'C:/Program Files/Git/bin/bash.exe'
+  const dir = mkdtempSync(join(tmpdir(), 'lucid-guard-'))
+  try {
+    mkdirSync(join(dir, 'server'))
+    mkdirSync(join(dir, 'live'))
+    const write = (folder, version) =>
+      writeFileSync(join(dir, folder, 'package.json'), JSON.stringify({ name: 'x', version }, null, 2))
+    write('server', '1.0.47')
+    for (const mode of ['upgrade', 'gateway']) {
+      const text = remote.script(root, 'voice.example.org', '127.0.0.1', mode)
+      const guard = /^# Never replace newer modules[\s\S]*?^fi$/m.exec(text)[0]
+      // The check has to run before the first change on the server.
+      assert.ok(text.indexOf(guard) < text.indexOf('LUCID_STEP backup'))
+      const input =
+        'set -euo pipefail\n' + guard.replace(/\/opt\/driftcall\/server|\$base\/server/, 'live') + '\necho CONTINUE\n'
+      const run = () => spawnSync(existsSync(git) ? git : 'bash', ['-s'], { input, cwd: dir, encoding: 'utf8' })
+      for (const [version, allowed] of [
+        ['1.0.45', true],
+        ['1.0.47', true],
+        ['1.0.9', true],
+        ['1.0.48', false],
+        ['1.0.100', false],
+        ['1.1.0', false],
+      ]) {
+        write('live', version)
+        const r = run()
+        assert.equal(r.status, allowed ? 0 : 1, mode + ' over ' + version + ' ' + r.stderr)
+        assert.equal(r.stdout.includes('CONTINUE'), allowed)
+        if (!allowed) {
+          const report = remote.reporter(() => {})
+          report.add(r.stderr)
+          assert.match(report.error(''), /already runs a newer version/)
+        }
+      }
+      rmSync(join(dir, 'live/package.json'))
+      assert.equal(run().status, 0)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 test('stage logs keep credentials private, decode chunk boundaries and explain failures', () => {
   const rows = [],

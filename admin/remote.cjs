@@ -47,6 +47,8 @@ const problems = {
   existing: 'The Lucid media directory already exists. Choose Register a prepared node to reconnect it.',
   conflict: 'A unit name is already in use. Existing systemd units were left unchanged.',
   dns: 'The public endpoint has no usable IPv4 address. Check the DNS A record.',
+  newer:
+    'This server already runs a newer version than this Lucid Admin includes. Nothing was changed. Update Lucid Admin first.',
   samehost: 'Use a media endpoint separate from the core.',
   ports: 'No free ports were available. Check the local port range 18000–29999.',
   startup: 'The local service health check failed. Check the lucid-gateway and lucid-livekit journals.',

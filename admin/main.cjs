@@ -22,6 +22,7 @@ const root = app.isPackaged ? __dirname : join(__dirname, '..')
 const net = require(join(root, 'desktop/network.cjs'))
 const updates = require(join(root, 'desktop/update.cjs'))
 let remote
+const coreVersion = require('./core-version.cjs')
 const loadRemote = () => (remote ??= require('./remote.cjs'))
 let authStore
 const getAuthStore = () => (authStore ??= createAuthStore(app.getPath('userData')))
@@ -211,8 +212,7 @@ async function withUpgradeAlert(payload) {
       if (!c || c.enabled === 0 || c.enabled === false) continue
       const isPrimary = Boolean(c.primary || c.id === 0)
       if (!isPrimary && !c.online) continue
-      const isOutdated = !c.coreHash || (Boolean(bundledHash) && c.coreHash !== bundledHash)
-      if (isOutdated) {
+      if (coreVersion.outdated(c, { version: bundledVersion, hash: bundledHash })) {
         outdated.push({
           id: c.id ?? 0,
           name: c.name || (isPrimary ? 'Primary Core' : c.host || 'Core'),

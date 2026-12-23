@@ -13,6 +13,7 @@ module.exports = {
     'main.cjs',
     'preload.cjs',
     'remote.cjs',
+    'core-version.cjs',
     'publish.cjs',
     'hello.cjs',
     'auth-store.cjs',

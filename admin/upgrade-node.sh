@@ -16,6 +16,13 @@ cmp "$base/server/package-lock.json" server/package-lock.json
 test -f server/package.json
 "$base/runtime/bin/node" -e "JSON.parse(require('node:fs').readFileSync('server/package.json','utf8'))"
 for file in server/*.mjs; do "$base/runtime/bin/node" --check "$file"; done
+# Never replace newer modules with the older ones from an outdated panel.
+have=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' "$base/server/package.json" 2>/dev/null | head -n 1 || true)
+ship=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' server/package.json | head -n 1)
+if [ -n "$have" ] && [ "$have" != "$ship" ] && [ "$(printf '%s\n%s\n' "$have" "$ship" | sort -V | tail -n 1)" = "$have" ]; then
+  echo LUCID_ERROR newer >&2
+  exit 1
+fi
 read -r gateway signaling tcp udp < "$base/ports"
 ip=$(getent ahostsv4 "$endpoint" | awk 'NR==1 {print $1}')
 test -n "$ip"

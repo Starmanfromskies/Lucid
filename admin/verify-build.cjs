@@ -28,6 +28,7 @@ function verifyPackaged(unpackedDir = path.resolve(__dirname, '../release/admin/
     'main.cjs',
     'preload.cjs',
     'remote.cjs',
+    'core-version.cjs',
     'publish.cjs',
     'hello.cjs',
     'auth-store.cjs',

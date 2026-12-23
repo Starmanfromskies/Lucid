@@ -19,6 +19,13 @@ export PATH=/opt/driftcall/runtime/bin:$PATH
 test -f server/package.json
 node -e "JSON.parse(require('node:fs').readFileSync('server/package.json','utf8'))"
 for file in server/*.mjs; do node --check "$file"; done
+# Never replace newer modules with the older ones from an outdated panel.
+have=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' /opt/driftcall/server/package.json 2>/dev/null | head -n 1 || true)
+ship=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' server/package.json | head -n 1)
+if [ -n "$have" ] && [ "$have" != "$ship" ] && [ "$(printf '%s\n%s\n' "$have" "$ship" | sort -V | tail -n 1)" = "$have" ]; then
+  echo LUCID_ERROR newer >&2
+  exit 1
+fi
 db=$(sed -n 's/^DB=//p' /etc/driftcall/service.env)
 test -f "$db"
 test "$(dirname "$db")" = /var/lib/driftcall
