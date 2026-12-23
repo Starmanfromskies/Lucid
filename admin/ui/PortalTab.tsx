@@ -3633,7 +3633,7 @@ export function PortalTab({
                 <div className="portal-card-head">
                   <div>
                     <h3>{exprEditId ? 'Edit Expression' : 'Add Sticker / GIF / Animated Emoji'}</h3>
-                    <small>Published live into the Expressions picker across desktop and web.</small>
+                    <small>Published live into the Expressions picker in Lucid.</small>
                   </div>
                   {exprEditId && (
                     <button

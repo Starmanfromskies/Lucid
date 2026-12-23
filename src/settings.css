@@ -1117,28 +1117,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Install Lucid Web App card (About section in Lucid Web) */
-.st-pwa-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  background: #ffffff12;
-  color: #d6d9e3;
-}
-.st-pwa-badge.installed {
-  background: color-mix(in srgb, var(--green) 18%, transparent);
-  color: var(--green);
-}
-.st-pwa-badge.ios {
-  background: #67c2ff1c;
-  color: #93d7ff;
-}
-
 /* Narrow windows: the minimum is 1000 × 660. */
 @media (max-width: 1120px) {
   .st-main {

@@ -489,7 +489,6 @@ export function StreamPopout({
   }
 
   if (!mount) return null
-  const isDesktop = window.drift.platform !== 'web'
   const handleWindowChrome = (action: 'min' | 'max' | 'close') => {
     if (window.drift.popoutChrome) {
       window.drift.popoutChrome(action)
@@ -519,37 +518,33 @@ export function StreamPopout({
             <ArrowLeftToLine size={13} />
             Return to stage
           </button>
-          {isDesktop && (
-            <>
-              <button
-                type="button"
-                className="sp-win-btn"
-                title="Minimize"
-                aria-label="Minimize window"
-                onClick={() => handleWindowChrome('min')}
-              >
-                <Minus />
-              </button>
-              <button
-                type="button"
-                className="sp-win-btn"
-                title="Maximize"
-                aria-label="Maximize window"
-                onClick={() => handleWindowChrome('max')}
-              >
-                <Square />
-              </button>
-              <button
-                type="button"
-                className="sp-win-btn sp-win-close"
-                title="Close stream window"
-                aria-label="Close stream window"
-                onClick={() => handleWindowChrome('close')}
-              >
-                <X />
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            className="sp-win-btn"
+            title="Minimize"
+            aria-label="Minimize window"
+            onClick={() => handleWindowChrome('min')}
+          >
+            <Minus />
+          </button>
+          <button
+            type="button"
+            className="sp-win-btn"
+            title="Maximize"
+            aria-label="Maximize window"
+            onClick={() => handleWindowChrome('max')}
+          >
+            <Square />
+          </button>
+          <button
+            type="button"
+            className="sp-win-btn sp-win-close"
+            title="Close stream window"
+            aria-label="Close stream window"
+            onClick={() => handleWindowChrome('close')}
+          >
+            <X />
+          </button>
         </div>
       </header>
       <div

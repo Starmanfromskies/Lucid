@@ -19,7 +19,6 @@ import {
   CircleAlert,
   FileText,
   Hash,
-  Image as ImageIcon,
   LoaderCircle,
   LockKeyhole,
   Paperclip,
@@ -57,7 +56,6 @@ import { RoleBadge } from './RoleBadge'
 import { useFeature } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
 import { ChatMenu, type ChatMenuAnchor } from './ChatMenu'
-import { useLongPress, useMobileWeb } from './useMobileWeb'
 import './chat.css'
 
 const inlineLimit = 8 * 1024 ** 2
@@ -897,9 +895,8 @@ function Conversation(props: Props) {
   const expressionsState = useFeature('chat.expressions')
   const largeFilesState = useFeature('chat.largeFiles')
   useEffect(() => {
-    if (tenorState === 'enabled' && window.drift.platform !== 'web') return preloadTenor(me)
+    if (tenorState === 'enabled') return preloadTenor(me)
   }, [tenorState, me])
-  const isMobileWeb = useMobileWeb()
   const isDM = channel.type === 'dm'
   const canSend = !props.blocked && !sending && !!(text.trim() || file)
   const startReply = useCallback(
@@ -1132,13 +1129,6 @@ function Conversation(props: Props) {
     openContextAt(target, x, y, keyboard)
   }
 
-  const chatLongPress = useLongPress(({ target, clientX, clientY }) => {
-    if (!(target instanceof Element)) return
-    if (target.closest('[data-message-id]')) {
-      openContextAt(target, clientX, clientY, false)
-    }
-  }, isMobileWeb)
-
   function cutInput() {
     const node = input.current
     if (!node || node.selectionStart === node.selectionEnd) return
@@ -1189,7 +1179,6 @@ function Conversation(props: Props) {
       onKeyDown={(ev) => {
         if (ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10')) handleContextMenu(ev)
       }}
-      {...chatLongPress}
       onDragOver={(ev) => {
         if (ev.dataTransfer.types.includes('Files')) {
           ev.preventDefault()

@@ -125,6 +125,4 @@ The server uses Node 24 with SQLite, WebSockets and a private LiveKit signaling 
 
 The update signing key is outside the repository. It defaults to `~/.ssh/driftcall_release_ed25519.pem`. Set `DRIFTCALL_RELEASE_KEY` to use another path. Preserve the private key offline. Losing it or changing the pinned TLS identity requires redistributing a client that trusts the new identity.
 
-The web version builds from the same client with `npm run web` and serves it at http://localhost:4380 through a pinned gateway. Every release also ships `Lucid-Web-<version>.zip`. See [Lucid web](ops/README.md#lucid-web).
-
 See [release verification and test results](ops/VALIDATION.md) for measured frame rates, test conditions and untested hardware.

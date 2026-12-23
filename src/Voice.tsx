@@ -28,7 +28,6 @@ import {
   LockKeyhole,
   LogOut,
   Maximize,
-  MessageCircle,
   Mic,
   MicOff,
   Monitor,
@@ -112,25 +111,7 @@ import {
   subscribePreferences,
   type Preferences,
 } from './preferences'
-import { useMobileWeb } from './useMobileWeb'
-import {
-  acquireScreenWakeLock,
-  canUseVideoPiP,
-  clearCallMediaSession,
-  currentWebEnv,
-  enterVideoFullscreen,
-  forgetWatchedStreams,
-  isVideoInPiP,
-  rememberWatchedStreams,
-  restoreWatchedStreams,
-  roomOptionsForPlatform,
-  setCallAudioSession,
-  shouldAutoReconnectOnForeground,
-  supportsScreenShare,
-  syncCallMediaSession,
-  toggleVideoPiP,
-  type WebKitVideoElement,
-} from './webMedia'
+import { forgetWatchedStreams, rememberWatchedStreams, restoreWatchedStreams } from './watchedStreams'
 export { localStreamQuality } from './preferences'
 import './voice.css'
 
@@ -146,7 +127,6 @@ type VoiceStatus = {
 type AudioControl = [boolean, React.Dispatch<React.SetStateAction<boolean>>]
 type Props = {
   toggleMembers?: () => void
-  onOpenChat?: () => void
   master: number
   micControl: AudioControl
   speakerControl: AudioControl
@@ -169,7 +149,6 @@ type Props = {
   turn?: VoiceRelay
   onRouteFailure?: () => void
   onReconnect?: () => void
-  hidden: boolean
 }
 type Source = Awaited<ReturnType<typeof window.drift.sources>>[number]
 type VideoTrack = LocalVideoTrack | RemoteVideoTrack
@@ -336,12 +315,6 @@ function Video({
   onStatsRef.current = onStats
   useEffect(() => {
     const el = ref.current!
-    const webkitEl = el as WebKitVideoElement
-    if (screen && !local && window.drift.platform === 'web') {
-      try {
-        webkitEl.autoPictureInPicture = true
-      } catch {}
-    }
     track.attach(el)
     const ensurePlay = () => {
       if (document.hidden) return
@@ -527,7 +500,6 @@ const Tile = memo(function Tile({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [mix, setMix] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [inPiP, setInPiP] = useState(false)
   const [statsText, setStatsText] = useState('')
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [hostMenuOpen, setHostMenuOpen] = useState(false)
@@ -565,24 +537,6 @@ const Tile = memo(function Tile({
     document.addEventListener('fullscreenchange', syncFull)
     return () => document.removeEventListener('fullscreenchange', syncFull)
   }, [])
-
-  useEffect(() => {
-    const el = videoRef.current as WebKitVideoElement | null
-    if (!screen || !el || window.drift.platform !== 'web') {
-      setInPiP(false)
-      return
-    }
-    const syncPiP = () => setInPiP(isVideoInPiP(el))
-    syncPiP()
-    el.addEventListener('enterpictureinpicture', syncPiP)
-    el.addEventListener('leavepictureinpicture', syncPiP)
-    el.addEventListener('webkitpresentationmodechanged', syncPiP)
-    return () => {
-      el.removeEventListener('enterpictureinpicture', syncPiP)
-      el.removeEventListener('leavepictureinpicture', syncPiP)
-      el.removeEventListener('webkitpresentationmodechanged', syncPiP)
-    }
-  }, [screen, video])
 
   useEffect(() => {
     if (!watchingStream || poppedOut || audienceState !== 'enabled' || !isFullscreen) {
@@ -627,20 +581,9 @@ const Tile = memo(function Tile({
   const hue = Array.from(person.identity).reduce((a, b) => (a * 31 + b.charCodeAt(0)) % 360, 20)
   const full = () => {
     if (!watchingStream || poppedOut) return
-    void enterVideoFullscreen(ref.current, videoRef.current as WebKitVideoElement | null)
+    const change = document.fullscreenElement ? document.exitFullscreen() : ref.current?.requestFullscreen()
+    void change?.catch(() => {})
   }
-  const canPiP =
-    screen &&
-    watchingStream &&
-    !poppedOut &&
-    !!video &&
-    window.drift.platform === 'web' &&
-    canUseVideoPiP(videoRef.current as WebKitVideoElement | null)
-  const togglePiP = canPiP
-    ? () => {
-        void toggleVideoPiP(videoRef.current as WebKitVideoElement | null).then(setInPiP)
-      }
-    : undefined
   const handleToggleAudience = () => {
     if (audienceState !== 'enabled' || !isFullscreen) return
     if (local) setHostMenuOpen((v) => !v)
@@ -833,8 +776,6 @@ const Tile = memo(function Tile({
             popoutState={popoutState}
             canPopout={popoutState === 'enabled' && !!onPopout}
             onPopout={onPopout ? () => onPopout(person.identity) : undefined}
-            onPiP={togglePiP}
-            inPiP={inPiP}
             onExpandForAudience={handleExpandForAudience}
             focused={focused}
             onPin={onPin ? () => onPin(id) : undefined}
@@ -981,8 +922,8 @@ function Picker({
         if (!disposed) {
           setSources(result)
           if (!result.find((s) => s.id.startsWith('window:'))) showWindows(false)
-          // The Linux portal and the browser each show their own picker after this one.
-          if (['linux', 'web'].includes(window.drift.platform ?? '') && result.length === 1) {
+          // The Linux portal shows its own picker after this one.
+          if (window.drift.platform === 'linux' && result.length === 1) {
             select(result[0])
             showWindows(result[0].id.startsWith('window:'))
           }
@@ -1116,11 +1057,6 @@ function Picker({
         />
         {window.drift.platform === 'linux' ? (
           <p className="vc-help">Screen sharing on Linux sends video only.</p>
-        ) : window.drift.platform === 'web' ? (
-          <p className="vc-help">
-            Your browser asks which tab, window or screen to share. Chrome and Edge can include tab or system
-            audio there.
-          </p>
         ) : (
           systemAudioState !== 'hidden' && (
             <label className="vc-check">
@@ -1156,7 +1092,6 @@ function Picker({
 export default memo(function Voice({
   master,
   toggleMembers,
-  onOpenChat,
   micControl,
   speakerControl,
   users,
@@ -1177,7 +1112,6 @@ export default memo(function Voice({
   onReconnect,
   turn,
   onRouteFailure,
-  hidden,
 }: Props) {
   const [room, setRoom] = useState<Room>()
   const [connection, setConnection] = useState(ConnectionState.Connecting)
@@ -1185,12 +1119,6 @@ export default memo(function Voice({
   const [rejoining, setRejoining] = useState(false)
   const [, refresh] = useState(0)
   const [prefs, setPrefs] = useState(getPreferences)
-  const isMobileWeb = useMobileWeb()
-  const webEnv = currentWebEnv()
-  const canShareScreen = supportsScreenShare(webEnv)
-  const userLeftRef = useRef(false)
-  const rejoiningRef = useRef(false)
-  rejoiningRef.current = rejoining
   const features = useFeatures()
   const screenShareState = useFeature('stream.screenShare')
   const popoutState = useFeature('stream.popout')
@@ -1716,44 +1644,19 @@ export default memo(function Voice({
     let disposed = false
     // A new token or retry starts from a clean call, as if the view had been mounted again.
     // Device, mute and deafen choices carry over.
-    const env = currentWebEnv()
-    const probeOpts = roomOptionsForPlatform(env)
-    const needsAudioContext = probeOpts.webAudioMix !== false
-    const audioContext = needsAudioContext ? new AudioContext({ sampleRate: 48000 }) : undefined
-    const roomOpts = roomOptionsForPlatform(env, audioContext)
+    const audioContext = new AudioContext({ sampleRate: 48000 })
     // Keep dynacast off for single-layer hardware screen sharing so Windows encoders never
     // stall on pause/resume when friends join opt-in streams (unwatching peers stay unsubscribed).
-    // On web, keep disconnectOnPageLeave off so switching apps/tabs never drops the call.
-    // On mobile web / iOS, webAudioMix stays false so WebKit background audio stays alive.
-    const client = new Room(roomOpts)
-    if (env.platform === 'web') setCallAudioSession(true)
+    const client = new Room({ adaptiveStream: false, dynacast: false, webAudioMix: { audioContext } })
     const resumeAudio = () => {
       if (disposed || document.hidden) return
-      if (env.platform === 'web') {
-        setCallAudioSession(true)
-        // iOS can end the microphone or camera capture while the web app is in the background.
-        // Screen captures need a new tap, so only these two restart on their own.
-        for (const source of [Track.Source.Microphone, Track.Source.Camera]) {
-          const media = client.localParticipant.getTrackPublication(source)?.track as
-            LocalAudioTrack | LocalVideoTrack | undefined
-          if (media?.mediaStreamTrack?.readyState === 'ended') void media.restartTrack().catch(() => {})
-        }
-      }
-      if (
-        audioContext &&
-        (audioContext.state === 'suspended' || (audioContext.state as string) === 'interrupted')
-      ) {
+      if (audioContext.state === 'suspended' || (audioContext.state as string) === 'interrupted')
         void audioContext.resume().catch(() => {})
-      }
-      if (env.platform === 'web' && client.state === ConnectionState.Connected) {
-        void client.startAudio().catch(() => {})
-      }
     }
-    if (audioContext) audioContext.addEventListener('statechange', resumeAudio)
+    audioContext.addEventListener('statechange', resumeAudio)
     document.addEventListener('visibilitychange', resumeAudio)
     window.addEventListener('pageshow', resumeAudio)
     window.addEventListener('focus', resumeAudio)
-    userLeftRef.current = false
     pendingMic.current = null
     micJob.current = Promise.resolve()
     const resumedWatch = restoreWatchedStreams(watchKey)
@@ -1930,11 +1833,10 @@ export default memo(function Voice({
     return () => {
       disposed = true
       clearTimeout(start)
-      if (audioContext) audioContext.removeEventListener('statechange', resumeAudio)
+      audioContext.removeEventListener('statechange', resumeAudio)
       document.removeEventListener('visibilitychange', resumeAudio)
       window.removeEventListener('pageshow', resumeAudio)
       window.removeEventListener('focus', resumeAudio)
-      if (env.platform === 'web') setCallAudioSession(false)
       diagnostics.endCall()
       void diagnostics.maybeAutoUpload('auto-call-end', diagAllowedRef.current)
       void videoYieldRef.current?.restoreAll().catch(() => {})
@@ -2207,11 +2109,8 @@ export default memo(function Voice({
     if (screenShareState !== 'enabled') throw new Error(featureMessage(screenShareState, 'Screen sharing'))
     const options = { ...rawOptions, ...clampStreamQuality(rawOptions, features) }
     const { height, fps } = options
-    // A browser always offers audio in its own dialog, where the user can leave it off.
     const systemAudio =
-      window.drift.platform !== 'linux' &&
-      systemAudioState === 'enabled' &&
-      (options.systemAudio || window.drift.platform === 'web')
+      window.drift.platform !== 'linux' && systemAudioState === 'enabled' && options.systemAudio
     const width = Math.round((height * 16) / 9)
     setShareBusy(true)
     try {
@@ -2370,7 +2269,7 @@ export default memo(function Voice({
     const escape = (e: KeyboardEvent) => {
       // The settings page handles its own Escape.
       if (e.defaultPrevented || document.querySelector('.st-page')) return
-      if (!hidden && e.key === 'Escape' && !document.fullscreenElement && !shareBusy) {
+      if (e.key === 'Escape' && !document.fullscreenElement && !shareBusy) {
         if (panel) setPanel(null)
         else setFocus('')
       }
@@ -2390,7 +2289,7 @@ export default memo(function Voice({
       window.removeEventListener('voice-settings', settings)
       window.removeEventListener('keydown', escape)
     }
-  }, [toggleMute, toggleDeafen, toggleShare, hidden, shareBusy, panel])
+  }, [toggleMute, toggleDeafen, toggleShare, shareBusy, panel])
 
   const userById = useMemo(() => new Map(users.map((u) => [String(u.id), u])), [users])
   const activeStreamList = useMemo(() => (streams ? streams.split(',') : []), [streams])
@@ -2569,14 +2468,8 @@ export default memo(function Voice({
     ? audienceStoreRef.current!.getPermissions(local.identity)
     : DEFAULT_AUDIENCE_PERMISSIONS
   const passiveOverlayEnabled =
-    connected &&
-    sharing &&
-    audienceState === 'enabled' &&
-    hostPerms.enabled &&
-    hostPerms.hostScreenOverlay &&
-    window.drift.platform !== 'web'
-  const hostOverlayAnnotateEnabled =
-    connected && sharing && audienceState === 'enabled' && hostAnnotating && window.drift.platform !== 'web'
+    connected && sharing && audienceState === 'enabled' && hostPerms.enabled && hostPerms.hostScreenOverlay
+  const hostOverlayAnnotateEnabled = connected && sharing && audienceState === 'enabled' && hostAnnotating
   const overlayNeedsSync = passiveOverlayEnabled || hostOverlayAnnotateEnabled
 
   useEffect(() => {
@@ -2620,7 +2513,7 @@ export default memo(function Voice({
 
   useEffect(() => {
     const hostId = local?.identity
-    if (!hostId || window.drift.platform === 'web') return
+    if (!hostId) return
     if (!hostOverlayAnnotateEnabled) {
       window.drift.streamOverlay?.setAnnotate?.({ enabled: false })
       return
@@ -2691,11 +2584,11 @@ export default memo(function Voice({
   }, [hostOverlayAnnotateEnabled, local?.identity, sendAudiencePacket])
 
   useEffect(() => {
-    if (!sharing || hidden || audienceState !== 'enabled') setHostBarAudOpen(false)
-  }, [sharing, hidden, audienceState])
+    if (!sharing || audienceState !== 'enabled') setHostBarAudOpen(false)
+  }, [sharing, audienceState])
 
   useLayoutEffect(() => {
-    if (!hostBarAudOpen || hidden) {
+    if (!hostBarAudOpen) {
       setHostPopPos(null)
       return
     }
@@ -2722,7 +2615,7 @@ export default memo(function Voice({
       window.removeEventListener('resize', updatePos)
       window.removeEventListener('scroll', updatePos, true)
     }
-  }, [hostBarAudOpen, hidden])
+  }, [hostBarAudOpen])
 
   useEffect(() => {
     if (!hostBarAudOpen) return
@@ -2758,7 +2651,6 @@ export default memo(function Voice({
   const people = local ? [local, ...remotes] : []
   const selfId = local?.identity ?? ''
   const selfName = (selfId && (userById.get(selfId)?.displayName || local?.name)) || selfId || 'You'
-  const showDesktopOverlayToggle = window.drift.platform !== 'web'
   void audienceRev
   const tiles = [
     ...people
@@ -2800,72 +2692,9 @@ export default memo(function Voice({
   const onLeaveRef = useRef(onLeave)
   onLeaveRef.current = onLeave
   const handleLeaveClick = useCallback(() => {
-    userLeftRef.current = true
     forgetWatchedStreams()
     onLeaveRef.current()
   }, [])
-  const foregroundAtRef = useRef(0)
-  useEffect(() => {
-    if (window.drift.platform !== 'web') return
-    // A suspended iOS web app often notices the lost call only seconds after it comes back.
-    if (
-      disconnected &&
-      !document.hidden &&
-      Date.now() - foregroundAtRef.current < 30000 &&
-      shouldAutoReconnectOnForeground({
-        platform: window.drift.platform,
-        disconnected,
-        rejoining: rejoiningRef.current,
-        userLeft: userLeftRef.current,
-      })
-    ) {
-      reconnectRef.current()
-    }
-    const checkForeground = () => {
-      if (document.hidden) return
-      foregroundAtRef.current = Date.now()
-      if (
-        shouldAutoReconnectOnForeground({
-          platform: window.drift.platform,
-          disconnected,
-          rejoining: rejoiningRef.current,
-          userLeft: userLeftRef.current,
-        })
-      ) {
-        reconnectRef.current()
-      }
-    }
-    document.addEventListener('visibilitychange', checkForeground)
-    window.addEventListener('pageshow', checkForeground)
-    return () => {
-      document.removeEventListener('visibilitychange', checkForeground)
-      window.removeEventListener('pageshow', checkForeground)
-    }
-  }, [disconnected])
-  useEffect(() => {
-    if (window.drift.platform !== 'web' || !connected) {
-      if (window.drift.platform === 'web') clearCallMediaSession()
-      return
-    }
-    syncCallMediaSession({
-      channelName,
-      sharing,
-      muted: muted || deafened,
-      onPlay: () => {
-        void room?.startAudio().catch(() => {})
-        setDeafened(false)
-      },
-      onPause: () => {
-        setMuted(true)
-      },
-      onHangup: handleLeaveClick,
-    })
-    const releaseWakeLock = acquireScreenWakeLock()
-    return () => {
-      releaseWakeLock()
-      clearCallMediaSession()
-    }
-  }, [connected, channelName, sharing, muted, deafened, room, handleLeaveClick])
   const label = connected
     ? 'Connected'
     : connecting
@@ -2903,7 +2732,7 @@ export default memo(function Voice({
           )
         }),
       )}
-      <section hidden={hidden} className="vc-call" aria-label="Voice room">
+      <section className="vc-call" aria-label="Voice room">
         <div className="vc-head">
           <Volume2 size={19} />
           <strong title={topic || channelName}>{channelName}</strong>
@@ -2936,17 +2765,6 @@ export default memo(function Voice({
               <Activity size={13} />
               Smart · {smartAudio.targetKbps} kbps
             </span>
-          )}
-          {onOpenChat && (
-            <button
-              type="button"
-              className="vc-chat-switch"
-              title="Open chat"
-              aria-label="Open chat"
-              onClick={onOpenChat}
-            >
-              <MessageCircle />
-            </button>
           )}
           {toggleMembers && (
             <button title="Toggle members" onClick={toggleMembers}>
@@ -3018,7 +2836,7 @@ export default memo(function Voice({
                   onStopSharing={t.screen && isLocal ? toggleShare : undefined}
                   onStreamVolume={t.screen && !isLocal ? handleStreamVolume : undefined}
                   onToggleStreamMute={t.screen && !isLocal ? toggleStreamMute : undefined}
-                  onPopout={t.screen && !isMobileWeb ? openPopout : undefined}
+                  onPopout={t.screen ? openPopout : undefined}
                   onFocusPopout={focusPopout}
                   onReturnFromPopout={closePopout}
                   popoutState={popoutState}
@@ -3044,7 +2862,7 @@ export default memo(function Voice({
                   onAudienceTextSize={setAudienceTextSize}
                   onSendAudiencePacket={sendAudiencePacket}
                   onUpdateHostPermissions={isLocal ? updateHostPermissions : undefined}
-                  showDesktopOverlayToggle={showDesktopOverlayToggle}
+                  showDesktopOverlayToggle
                   isLive={!t.screen && isLocal && sharing}
                 />
               )
@@ -3107,7 +2925,7 @@ export default memo(function Voice({
               )}
             </button>
           )}
-          {canShareScreen && screenShareState !== 'hidden' && (
+          {screenShareState !== 'hidden' && (
             <button
               className={sharing ? 'off vc-share-stop' : 'share'}
               title={
@@ -3181,7 +2999,7 @@ export default memo(function Voice({
         {panel === 'picker' && (
           <Picker values={prefs} serverStream={serverStream} close={() => setPanel(null)} share={share} />
         )}
-        {panel === 'settings' && !hidden && (
+        {panel === 'settings' && (
           <VoiceSettingsForm values={prefs} close={() => setPanel(null)} apply={configure} />
         )}
         {room && local?.identity && !disconnected && !connecting && (
@@ -3189,13 +3007,12 @@ export default memo(function Voice({
             room={room}
             profileEntrance={userById.get(local.identity)?.entranceSound}
             output={soundboardOutput}
-            open={panel === 'soundboard' && !hidden}
+            open={panel === 'soundboard'}
             close={() => setPanel(null)}
             onError={setProblem}
           />
         )}
-        {!hidden &&
-          hostBarAudOpen &&
+        {hostBarAudOpen &&
           audienceState === 'enabled' &&
           local?.identity &&
           hostPopPos &&
@@ -3218,9 +3035,7 @@ export default memo(function Voice({
                 onChange={updateHostPermissions}
                 onOpenPalette={() => {
                   setHostBarAudOpen(false)
-                  if (window.drift.platform !== 'web') {
-                    setHostAnnotating((v) => !v)
-                  }
+                  setHostAnnotating((v) => !v)
                 }}
                 onClearAll={() => {
                   audienceStoreRef.current!.applyPacket({ t: 'c', h: local.identity }, selfId)
@@ -3228,13 +3043,13 @@ export default memo(function Voice({
                 }}
                 paletteOpen={hostAnnotating}
                 activeCount={audienceStoreRef.current!.getActiveItems(local.identity).length}
-                showOverlayOption={showDesktopOverlayToggle}
+                showOverlayOption
                 onClose={() => setHostBarAudOpen(false)}
               />
             </div>,
             document.body,
           )}
-        {popoutPerson && !isMobileWeb && (
+        {popoutPerson && (
           <StreamPopout
             hostId={popoutPerson.identity}
             selfId={selfId}
@@ -3268,7 +3083,7 @@ export default memo(function Voice({
             onAudienceTextSize={setAudienceTextSize}
             onSendAudiencePacket={sendAudiencePacket}
             onUpdateHostPermissions={popoutPerson === local ? updateHostPermissions : undefined}
-            showDesktopOverlayToggle={showDesktopOverlayToggle}
+            showDesktopOverlayToggle
             autoOpenAudience={popoutAutoAudience}
             openPaletteToken={popoutPaletteToken}
           />

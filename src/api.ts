@@ -1,9 +1,7 @@
 import config from '../desktop/host.json'
-// The web build uses its own origin. web/server.mjs forwards these paths to the pinned host.
-const web = import.meta.env.MODE === 'web'
 const address = config.host + (config.port === 443 ? '' : ':' + config.port)
-export const host = web ? location.origin : 'https://' + address
-export const ws = web ? location.origin.replace(/^http/, 'ws') : 'wss://' + address
+export const host = 'https://' + address
+export const ws = 'wss://' + address
 let token = ''
 export function setToken(t: string) {
   token = t

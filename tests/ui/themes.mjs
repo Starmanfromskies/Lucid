@@ -157,6 +157,13 @@ try {
   const paint = (page, theme) =>
     page.evaluate(async (t) => (await import('/src/themes.ts')).paintTheme(t), theme)
   async function audit(page, screen) {
+    // Panels fill in over several frames on a busy PC. Start when two reads in a row have the same shape.
+    const parts = async () => (await page.evaluate(collect, [ignored, personal])).surfaces.length
+    for (let before = -1, now = await parts(), n = 0; before !== now && n < 20; n++) {
+      await page.waitForTimeout(150)
+      before = now
+      now = await parts()
+    }
     const states = []
     for (const theme of themes) {
       await paint(page, theme)
@@ -305,20 +312,6 @@ try {
     await page.context().close()
   }
 
-  async function mobile() {
-    const page = await open({ width: 390, height: 844 }, '?web')
-    const $ = (s) => page.locator(s)
-    await audit(page, 'mobile-chat')
-    await $('.spaces-rooms').click()
-    await $('.sidebar').waitFor()
-    await audit(page, 'mobile-rooms')
-    await $('.sidebar .mobile-drawer-close').click()
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Appearance', exact: true }).click()
-    await audit(page, 'mobile-appearance')
-    await page.context().close()
-  }
-
   // Saved choices, picking a theme, custom colors and Portal themes, at the smallest window size.
   async function choices() {
     const portal = {
@@ -393,14 +386,7 @@ try {
   }
 
   // The screens are independent, so each group drives its own page.
-  const runs = await Promise.allSettled([
-    chatAndDialogs(),
-    settings(),
-    profile(),
-    call(),
-    mobile(),
-    choices(),
-  ])
+  const runs = await Promise.allSettled([chatAndDialogs(), settings(), profile(), call(), choices()])
   for (const run of runs) if (run.status === 'rejected') errors.push(run.reason.stack)
   console.log(themes.length + ' themes checked on ' + covered.length + ' screens: ' + covered.join(', '))
   for (const [key, detail] of [...problems].sort()) console.log(key + '  [' + detail + ']')

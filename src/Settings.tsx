@@ -37,10 +37,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
-  Share,
   ShieldCheck,
-  Smartphone,
-  SquarePlus,
   UserRound,
   X,
   type LucideIcon,
@@ -66,7 +63,6 @@ import { FeatureBadge, FeatureGuard, FeatureNotice, useFeature } from './Feature
 import { checkForUpdates, installEndsCall, installUpdate, megabytes, useInCall, useUpdates } from './updates'
 import { PATCH_NOTES, type PatchChange, type PatchChangeKind } from './patchNotes'
 import { diagnostics, saveAutoDiagnostics, subscribeDiagnostics } from './diagnostics'
-import { getBrowserPwaState, subscribeInstallPrompt, triggerNativeInstall } from './pwaInstall'
 import { VoiceSettingsForm } from './VoiceSettings'
 import { isPortalItemNew, usePortal, type PortalItem } from './portal'
 import './settings.css'
@@ -85,9 +81,7 @@ export type SettingsPageProps = {
 }
 
 const linux = window.drift?.platform === 'linux'
-// The browser build has no tray, startup entry, game detection or installer.
-const web = window.drift?.platform === 'web'
-const platformName = web ? 'Web' : linux ? 'Linux' : 'Windows'
+const platformName = linux ? 'Linux' : 'Windows'
 type Entry = { id: SettingsSection; label: string; icon: LucideIcon; blurb: string }
 const groups: { title: string; items: Entry[] }[] = [
   {
@@ -115,23 +109,19 @@ const groups: { title: string; items: Entry[] }[] = [
         id: 'appearance',
         label: 'Appearance',
         icon: Palette,
-        blurb: web
-          ? 'Text size, interface size and colors on this device.'
-          : 'Text size, interface size, colors and the window icon on this PC.',
+        blurb: 'Text size, interface size, colors and the window icon on this PC.',
       },
       {
         id: 'voice',
         label: 'Voice & video',
         icon: Mic,
-        blurb: web
-          ? 'Microphone, speakers, camera and noise suppression on this device.'
-          : 'Microphone, speakers, camera and noise suppression on this PC.',
+        blurb: 'Microphone, speakers, camera and noise suppression on this PC.',
       },
       {
         id: 'notifications',
         label: 'Notifications',
         icon: Bell,
-        blurb: web ? 'Call sounds and alerts on this device.' : 'Call sounds and desktop alerts on this PC.',
+        blurb: 'Call sounds and desktop alerts on this PC.',
       },
       {
         id: 'keybinds',
@@ -142,18 +132,14 @@ const groups: { title: string; items: Entry[] }[] = [
     ],
   },
   {
-    title: web ? 'Web' : 'Desktop',
+    title: 'Desktop',
     items: [
-      ...(web
-        ? []
-        : [
-            {
-              id: 'app',
-              label: platformName,
-              icon: AppWindow,
-              blurb: 'How Lucid starts and closes on this PC.',
-            } as Entry,
-          ]),
+      {
+        id: 'app',
+        label: platformName,
+        icon: AppWindow,
+        blurb: 'How Lucid starts and closes on this PC.',
+      },
       { id: 'about', label: 'About', icon: Info, blurb: 'Version, updates and release notes.' },
     ],
   },
@@ -292,11 +278,9 @@ export default function SettingsPage(props: SettingsPageProps) {
           {section === 'profile' && <ProfileSection me={me} onEditProfile={props.onEditProfile} />}
           {section === 'privacy' && (
             <>
-              {!web && (
-                <FeatureGuard feature="app.gameActivity" label="Game activity status">
-                  <GameSettings id={me.id} current={me.game?.name} />
-                </FeatureGuard>
-              )}
+              <FeatureGuard feature="app.gameActivity" label="Game activity status">
+                <GameSettings id={me.id} current={me.game?.name} />
+              </FeatureGuard>
               <PrivacySection state={state} refresh={props.refresh} />
             </>
           )}
@@ -304,7 +288,7 @@ export default function SettingsPage(props: SettingsPageProps) {
           {section === 'voice' && <VoiceSection />}
           {section === 'notifications' && <NotificationsSection state={state} me={me} />}
           {section === 'keybinds' && <KeybindsSection />}
-          {section === 'app' && !web && <DesktopSection />}
+          {section === 'app' && <DesktopSection />}
           {section === 'about' && <AboutSection />}
         </div>
       </div>
@@ -531,9 +515,7 @@ function PasswordForm() {
         </button>
       </header>
       <p className="st-card-text">
-        {web
-          ? 'Other devices are signed out when you change it. This device stays signed in.'
-          : 'Other devices are signed out when you change it. This PC stays signed in.'}
+        Other devices are signed out when you change it. This PC stays signed in.
       </p>
       {field('current', 'Current password', 'current-password')}
       <div className="st-pair">
@@ -575,10 +557,7 @@ function Sessions({ onLogout }: { onLogout: () => void }) {
   }
   return (
     <Card title="Sessions">
-      <Row
-        title="Sign out"
-        detail={web ? 'Sign out of Lucid on this device.' : 'Sign out of Lucid on this PC.'}
-      >
+      <Row title="Sign out" detail="Sign out of Lucid on this PC.">
         <button type="button" className="st-button" onClick={onLogout}>
           <LogOut size={15} />
           Sign out
@@ -604,9 +583,7 @@ function Sessions({ onLogout }: { onLogout: () => void }) {
       {confirming && (
         <div className="st-confirm" role="group" aria-label="Confirm signing out everywhere">
           <p>
-            {web
-              ? 'Sign out of Lucid on every device, including this device? You will need your password to sign back in.'
-              : 'Sign out of Lucid on every device, including this PC? You will need your password to sign back in.'}
+            Sign out of Lucid on every device, including this PC? You will need your password to sign back in.
           </p>
           <div>
             <button
@@ -1353,118 +1330,6 @@ function DiagnosticsCard() {
   )
 }
 
-function InstallWebAppCard() {
-  const [pwa, setPwa] = useState(() => getBrowserPwaState())
-  const [installing, setInstalling] = useState(false)
-  const [feedback, setFeedback] = useState('')
-  useEffect(() => subscribeInstallPrompt(() => setPwa(getBrowserPwaState())), [])
-
-  const badge = pwa.isStandalone ? (
-    <span className="st-pwa-badge installed">
-      <Check size={12} />
-      Installed
-    </span>
-  ) : pwa.isIos ? (
-    <span className="st-pwa-badge ios">
-      <Smartphone size={12} />
-      iPhone / iPad
-    </span>
-  ) : (
-    <span className="st-pwa-badge">
-      <Smartphone size={12} />
-      Web App
-    </span>
-  )
-
-  return (
-    <Card title="Install Lucid app" className="st-pwa-card" aside={badge}>
-      {pwa.isStandalone ? (
-        <Note tone="ok">Lucid is installed on your Home Screen and running in full-screen app mode.</Note>
-      ) : pwa.hasInstallPrompt ? (
-        <>
-          <Row
-            title="Install on this device"
-            detail="Launch Lucid from your Home Screen or app launcher in full-screen app mode."
-          >
-            <button
-              type="button"
-              className="st-button accent"
-              disabled={installing}
-              onClick={async () => {
-                setInstalling(true)
-                setFeedback('')
-                try {
-                  const outcome = await triggerNativeInstall()
-                  if (outcome === 'dismissed') {
-                    setFeedback('Install prompt closed. You can install Lucid anytime from here.')
-                  }
-                } finally {
-                  setInstalling(false)
-                }
-              }}
-            >
-              <Download size={15} />
-              {installing ? 'Opening prompt…' : 'Install Lucid'}
-            </button>
-          </Row>
-          {feedback && <Note>{feedback}</Note>}
-        </>
-      ) : pwa.isIos ? (
-        <>
-          {pwa.isIosOtherBrowser && (
-            <Note tone="warn">Open this link in Safari on iPhone to install to your Home Screen.</Note>
-          )}
-          <p className="st-card-text">
-            Add Lucid to your Home Screen for a full-screen iPhone &amp; iPad experience:
-          </p>
-          <ol className="pwa-steps">
-            <li>
-              <span className="pwa-step-num" aria-hidden>
-                1
-              </span>
-              <span className="pwa-step-body">
-                Tap the <strong>Share</strong> button{' '}
-                <Share size={14} className="pwa-inline-icon" aria-hidden /> (square with arrow) in Safari’s
-                toolbar.
-              </span>
-            </li>
-            <li>
-              <span className="pwa-step-num" aria-hidden>
-                2
-              </span>
-              <span className="pwa-step-body">
-                Scroll down and tap <strong>Add to Home Screen</strong>{' '}
-                <SquarePlus size={14} className="pwa-inline-icon" aria-hidden />.
-              </span>
-            </li>
-            <li>
-              <span className="pwa-step-num" aria-hidden>
-                3
-              </span>
-              <span className="pwa-step-body">
-                Tap <strong>Add</strong> — Lucid launches full-screen from your Home Screen with its own icon.
-              </span>
-            </li>
-          </ol>
-        </>
-      ) : (
-        <Row
-          title="Add Lucid to your Home Screen"
-          detail={
-            pwa.isAndroid
-              ? 'Open your browser menu and tap “Install app” or “Add to Home screen” to launch Lucid full-screen.'
-              : 'Use your browser’s Install option in the address bar or menu to run Lucid as a standalone app.'
-          }
-        />
-      )}
-      <p className="pwa-https-note">
-        <ShieldCheck size={14} aria-hidden />
-        <span>Microphone and Home Screen installation on iPhone require opening Lucid over HTTPS.</span>
-      </p>
-    </Card>
-  )
-}
-
 type DisplayPatchNote = {
   key: string
   version: string
@@ -1576,7 +1441,7 @@ function AboutSection() {
             Lucid <span className="beta-badge">Beta</span>
           </b>
           <small>
-            {version ? 'Version ' + version + ' Beta' : 'Beta'} · {web ? 'Web' : platformName + ' x64'}
+            {version ? 'Version ' + version + ' Beta' : 'Beta'} · {platformName + ' x64'}
           </small>
         </div>
       </section>
@@ -1584,11 +1449,7 @@ function AboutSection() {
         {available ? (
           <Row
             title={'Lucid ' + available.version + ' is ready'}
-            detail={
-              web
-                ? 'Reloading this page loads the new version.'
-                : megabytes(available.size) + ' download. Installing restarts Lucid.'
-            }
+            detail={megabytes(available.size) + ' download. Installing restarts Lucid.'}
           >
             <button
               type="button"
@@ -1597,7 +1458,7 @@ function AboutSection() {
               onClick={() => (installEndsCall() ? setConfirming(true) : void installUpdate())}
             >
               <Download size={15} />
-              {downloading ? 'Installing… ' + progress + '%' : web ? 'Reload now' : 'Install and restart'}
+              {downloading ? 'Installing… ' + progress + '%' : 'Install and restart'}
             </button>
           </Row>
         ) : (
@@ -1610,11 +1471,9 @@ function AboutSection() {
                   : 'Get the latest version'
             }
             detail={
-              web
-                ? 'The web version checks for a newer release each time this page opens.'
-                : linux
-                  ? 'Lucid verifies Linux packages before installation. Debian may ask for authorization.'
-                  : 'Lucid looks for signed updates each time it starts.'
+              linux
+                ? 'Lucid verifies Linux packages before installation. Debian may ask for authorization.'
+                : 'Lucid looks for signed updates each time it starts.'
             }
           >
             <button type="button" className="st-button" disabled={checking} onClick={() => checkForUpdates()}>
@@ -1638,13 +1497,9 @@ function AboutSection() {
         {confirming && available && (
           <div className="st-confirm" role="group" aria-label="Confirm update">
             <p>
-              {web
-                ? inCall
-                  ? 'You are in a call. Reloading the page ends the call.'
-                  : 'Lucid reloads this page.'
-                : inCall
-                  ? 'You are in a call. Installing restarts Lucid, which ends the call.'
-                  : 'Installing restarts Lucid.'}
+              {inCall
+                ? 'You are in a call. Installing restarts Lucid, which ends the call.'
+                : 'Installing restarts Lucid.'}
             </p>
             <div>
               <button type="button" ref={cancel} className="st-button" onClick={() => setConfirming(false)}>
@@ -1658,25 +1513,22 @@ function AboutSection() {
                   void installUpdate()
                 }}
               >
-                {web
-                  ? inCall
-                    ? 'End call and reload'
-                    : 'Reload now'
-                  : inCall
-                    ? 'End call and install'
-                    : 'Install and restart'}
+                {inCall ? 'End call and install' : 'Install and restart'}
               </button>
             </div>
           </div>
         )}
         {failed && <Note tone="error">{message}</Note>}
       </Card>
-      {web && <InstallWebAppCard />}
       <DiagnosticsCard />
       <Card
         title="Patch notes"
         className="st-patch-card"
-        aside={<span className="st-count">Latest: {allNotes[0]?.versionBadge ?? 'v' + PATCH_NOTES[0].version}</span>}
+        aside={
+          <span className="st-count">
+            Latest: {allNotes[0]?.versionBadge ?? 'v' + PATCH_NOTES[0].version}
+          </span>
+        }
       >
         <p className="st-card-text">Highlights from the latest Lucid updates.</p>
         <div className="st-patch-list" role="region" aria-label="Patch notes">

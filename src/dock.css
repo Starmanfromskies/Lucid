@@ -417,7 +417,7 @@
   flex-grow: 1.35;
 }
 /* Beside a call the chat can get narrow. Stickers stay in the GIF library and attachments cover the rest. */
-html:not([data-web='true']) .ld-chat-pane {
+.ld-chat-pane {
   container: chat / inline-size;
 }
 @container chat (max-width: 350px) {

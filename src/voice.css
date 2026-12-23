@@ -17,9 +17,6 @@
   overflow: hidden;
   text-align: left;
 }
-.vc-call[hidden] {
-  display: none;
-}
 .vc-call * {
   box-sizing: border-box;
 }

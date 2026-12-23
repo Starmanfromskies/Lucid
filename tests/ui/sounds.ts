@@ -25,10 +25,6 @@ AudioBufferSourceNode.prototype.start = function (...args) {
 async function connect(this: Room) {
   const room = this
   harness.roomOptions = { dynacast: room.options.dynacast, adaptiveStream: room.options.adaptiveStream }
-  harness.webRoomOptions = {
-    disconnectOnPageLeave: room.options.disconnectOnPageLeave,
-    webAudioMix: room.options.webAudioMix,
-  }
   harness.subCalls = []
   harness.answer = () => {
     let screenPub: any

@@ -6,7 +6,7 @@
     <title>لوسید — پاتوق گیمری اسکواد؛ ویس کریستالی، استریم روان و چت سریع</title>
     <meta
       name="description"
-      content="لوسید اپ فوق‌سبک ویندوز، لینوکس و وب‌اپ قابل نصب (آیفون، اندروید و مک) برای گیمرها و رفقاست: ویس شفاف با حذف نویز هوشمند کیبورد، استریم جوین‌شدنی با پنجره جداگانه و ولوم مستقل، میکسر صدا و چت سریع توی سرورهای خصوصی."
+      content="لوسید اپ دسکتاپ فوق‌سبک ویندوز و لینوکس برای گیمرها و رفقاست: ویس شفاف با حذف نویز هوشمند کیبورد، استریم جوین‌شدنی با پنجره جداگانه و ولوم مستقل، میکسر صدا و چت سریع توی سرورهای خصوصی."
     />
     <meta name="theme-color" content="#101114" />
     <meta name="color-scheme" content="dark" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Lucid — لوسید" />
     <meta
       property="og:description"
-      content="Crystal-clear squad voice, joinable pop-out game streams with separate audio, smart low-ping relay, and snappy chat for Windows, Linux, and the installable Web App (iPhone, Android & Mac)."
+      content="Crystal-clear squad voice, joinable pop-out game streams with separate audio, smart low-ping relay, and snappy chat for Windows and Linux."
     />
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin />
@@ -94,10 +94,6 @@
         <path d="M12 19h8" />
         <path d="m4 17 6-6-6-6" />
       </symbol>
-      <symbol id="i-smartphone" viewBox="0 0 24 24">
-        <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-        <path d="M12 18h.01" />
-      </symbol>
       <symbol id="i-copy" viewBox="0 0 24 24">
         <rect width="14" height="14" x="8" y="8" rx="2" />
         <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
@@ -163,7 +159,6 @@
           <button class="lang" type="button" data-lang-toggle lang="en" aria-label="Switch to English">
             English
           </button>
-          <a class="btn btn-small btn-ghost" href="/app/" data-i18n="nav.webapp">وب‌اپ</a>
           <a class="btn btn-small btn-primary" href="#download" data-i18n="nav.cta">دانلود</a>
         </div>
       </div>
@@ -190,10 +185,6 @@
               >
                 <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>
                 <span id="hero-cta-label">لوسید رو بگیر</span>
-              </a>
-              <a class="btn btn-ghost btn-large" href="/app/" id="hero-web">
-                <svg class="ic" aria-hidden="true"><use href="#i-smartphone" /></svg>
-                <span data-i18n="hero.webapp">باز کردن وب‌اپ / آیفون</span>
               </a>
               <a class="btn btn-ghost btn-large" href="#download" id="hero-alt">لینوکس و نسخه‌های دیگر</a>
             </div>
@@ -442,8 +433,8 @@
           <div class="section-head">
             <h2 id="download-title" data-i18n="dl.title">لوسید رو بگیر و بپر تو ویس</h2>
             <p data-i18n="dl.lead">
-              نسخه‌های ویندوز، لینوکس و وب‌اپ قابل نصب (آیفون، اندروید و مک) همیشه با آخرین ریلیز رسمی همگام
-              می‌شن — ثبت‌نام در چند ثانیه و بدون نیاز به ایمیل یا شماره.
+              نسخه‌های ویندوز و لینوکس به‌صورت خودکار با آخرین ریلیز رسمی همگام می‌شن — ثبت‌نام در چند ثانیه و
+              بدون نیاز به ایمیل یا شماره.
             </p>
           </div>
 
@@ -512,43 +503,6 @@
                 </li>
                 <li data-i18n="dl.linux.n2">
                   پشتیبانی بومی از PipeWire/Wayland، XDG autostart و Keyring امن دسکتاپ.
-                </li>
-              </ul>
-            </article>
-
-            <article class="dl-card" id="dl-web" data-os="mobile" style="grid-column: 1 / -1">
-              <span class="dl-tag" data-i18n="dl.recommended.mobile">مناسب دستگاه تو</span>
-              <div class="dl-head">
-                <div class="card-icon">
-                  <svg class="ic"><use href="#i-smartphone" /></svg>
-                </div>
-                <div>
-                  <h3 data-i18n="dl.web.title">وب‌اپ و آیفون (PWA)</h3>
-                  <p class="dl-req" data-i18n="dl.web.req">
-                    آیفون، آیپد، اندروید، مک و هر مرورگر مدرن · بدون نیاز به اپ‌استور
-                  </p>
-                  <p class="dl-ver" data-slot="version"><bdi dir="ltr">lucidapp.ir/app</bdi></p>
-                </div>
-              </div>
-              <div class="dl-buttons" data-slot="buttons">
-                <a class="btn btn-primary btn-block btn-large" href="/app/">
-                  <svg class="ic" aria-hidden="true"><use href="#i-smartphone" /></svg
-                  ><span data-i18n="dl.web.cta">باز کردن وب‌اپ لوسید</span
-                  ><span class="sub" dir="ltr">lucidapp.ir/app</span>
-                </a>
-              </div>
-              <ul class="dl-notes">
-                <li data-i18n="dl.web.n1">
-                  نصب روی آیفون و آیپد: <b><bdi dir="ltr">lucidapp.ir/app</bdi></b> رو توی <b>Safari</b> باز
-                  کن، دکمه <b>Share</b> و بعد <b>Add to Home Screen</b> رو بزن تا آیکون تمام‌صفحه داشته باشی.
-                </li>
-                <li data-i18n="dl.web.n2">
-                  اندروید و Chrome/Edge: گزینه <b>Install Lucid</b> رو داخل برنامه یا منوی مرورگر بزن تا
-                  مستقیم روی صفحه اصلی یا دسکتاپ نصب شه.
-                </li>
-                <li data-i18n="dl.web.n3">
-                  ویس کامل، تماشای استریم زنده، چت، ارسال فایل و آپدیت زنده و خودکار همگام با نسخه دسکتاپ
-                  لوسید.
                 </li>
               </ul>
             </article>
@@ -628,15 +582,7 @@
                 <span data-i18n="q6">نسخهٔ مک یا موبایل داره؟</span
                 ><svg class="ic"><use href="#i-chevron" /></svg>
               </summary>
-              <p data-i18n="a6">
-                بله! کاربران آیفون، آیپد، اندروید و مک می‌تونن مستقیم
-                <b
-                  ><a href="/app/"><bdi dir="ltr">lucidapp.ir/app</bdi></a></b
-                >
-                رو توی Safari یا Chrome باز کنن و با <b>Add to Home Screen</b> یا <b>Install Lucid</b> اون رو
-                روی صفحه اصلی به‌عنوان وب‌اپ (PWA) نصب کنن. نسخه‌های بومی دسکتاپ ۶۴ بیتی هم برای ویندوز ۱۰/۱۱
-                و لینوکس در دسترسن.
-              </p>
+              <p data-i18n="a6">فعلاً نسخه‌های دسکتاپ ۶۴ بیتی برای ویندوز ۱۰/۱۱ و لینوکس منتشر شدن.</p>
             </details>
           </div>
         </div>

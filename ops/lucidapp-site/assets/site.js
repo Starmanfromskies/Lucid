@@ -1,5 +1,5 @@
 // Lucid site (lucidapp.ir): language switch (Persian default), hero rotator,
-// OS detection, Web App (PWA) launch/install guidance, and automatic Windows + Linux release sync.
+// OS detection, and automatic Windows + Linux release sync.
 ;(() => {
   const REPO = 'Starmanfromskies/Lucid'
   const API = `https://api.github.com/repos/${REPO}/releases?per_page=100`
@@ -27,17 +27,15 @@
   const en = {
     'meta.title': 'Lucid — Your squad’s cozy gaming hub for voice, streams & chat',
     'meta.desc':
-      'Lucid is a featherweight app for Windows, Linux, and the installable Web App (iPhone, Android & Mac): crystal voice with neural keyboard filtering, joinable pop-out game streams with separate audio, smart low-ping relay, and snappy chat.',
+      'Lucid is a featherweight app for Windows and Linux: crystal voice with neural keyboard filtering, joinable pop-out game streams with separate audio, smart low-ping relay, and snappy chat.',
     skip: 'Skip to content',
     'nav.label': 'Sections',
     'nav.features': 'Features',
     'nav.download': 'Download',
     'nav.versions': 'Versions',
     'nav.faq': 'FAQ',
-    'nav.webapp': 'Web App',
     'nav.cta': 'Download',
     'hero.title': 'Your squad’s home for',
-    'hero.webapp': 'Open Web App / iPhone',
     'hero.lead':
       'Mechanical keyboards, PC fans, and background noise stay out of clutch callouts. Lucid brings crystal voice, joinable pop-out gameplay streams with independent audio, smart low-ping relay, and snappy chat into one featherweight app that never touches your FPS.',
     'demo.p1': 'SniperWolf',
@@ -81,9 +79,8 @@
       'Pinned TLS straight to the core plus Ed25519-signed, SHA-256-verified in-app updates for both Windows and Linux — compact delta downloads on Windows and direct signed updates from Lucid’s servers and GitHub on Linux.',
     'dl.title': 'Grab Lucid & drop into voice',
     'dl.lead':
-      'Windows, Linux, and the installable Web App (iPhone, Android & Mac PWA) stay synced with every official release — create your account in seconds with no email or phone required.',
+      'Windows and Linux builds stay synced with every official release — create your account in seconds with no email or phone required.',
     'dl.recommended': 'Recommended for your PC',
-    'dl.recommended.mobile': 'Recommended for your device',
     'dl.win.title': 'Windows',
     'dl.win.req': 'Windows 10 & 11 · 64-bit',
     'dl.win.n1': 'One-click per-user installer — no admin prompt needed.',
@@ -95,15 +92,6 @@
     'dl.linux.req': 'x64 · Debian / Ubuntu or AppImage',
     'dl.linux.n1': 'Ed25519-signed in-app updates work straight from Lucid’s update servers and GitHub.',
     'dl.linux.n2': 'Native PipeWire/Wayland screen sharing, XDG autostart, and system keyring support.',
-    'dl.web.title': 'Web App & iPhone (PWA)',
-    'dl.web.req': 'iPhone, iPad, Android, Mac & modern browsers · No App Store needed',
-    'dl.web.cta': 'Open Lucid Web App',
-    'dl.web.n1':
-      'iPhone & iPad install: open <b><bdi dir="ltr">lucidapp.ir/app</bdi></b> in <b>Safari</b> → tap <b>Share</b> → <b>Add to Home Screen</b> for a full-screen app icon.',
-    'dl.web.n2':
-      'Android & Chrome/Edge: tap <b>Install Lucid</b> inside the app or browser menu to install directly on your home screen or desktop.',
-    'dl.web.n3':
-      'Full voice calls, live stream viewing, chat, attachments, and automatic live updates synced with Lucid desktop.',
     'dl.source': 'Official packages always stay up to date directly from Lucid’s GitHub Releases.',
     'v.title': 'All versions',
     'v.lead':
@@ -121,7 +109,7 @@
     q5: 'Are messages end-to-end encrypted?',
     a5: 'Connections use pinned TLS and voice/streams use WebRTC encryption in transit, while message history and profiles are stored on the private server and accessible to its administrator.',
     q6: 'Is there a Mac or mobile version?',
-    a6: 'Yes! iPhone, iPad, Android, and Mac users can open <b><a href="/app/"><bdi dir="ltr">lucidapp.ir/app</bdi></a></b> right in Safari or Chrome and install Lucid to their Home Screen as a Web App (PWA). Native 64-bit desktop builds are available for Windows 10/11 and Linux.',
+    a6: 'Not yet — 64-bit desktop builds are published for Windows 10/11 and Linux.',
     'foot.tag': 'Your squad’s hub for voice, streams & chat',
     'foot.label': 'Links',
     'foot.releases': 'Releases on GitHub',
@@ -138,27 +126,15 @@
     fa: {
       ctaWindows: 'دانلود برای ویندوز',
       ctaLinux: 'دانلود برای لینوکس',
-      ctaIos: 'باز کردن در آیفون (وب‌اپ)',
-      ctaMobile: 'باز کردن وب‌اپ لوسید',
-      ctaMac: 'باز کردن نسخه وب',
       ctaAny: 'لوسید رو بگیر',
       altWindows: 'لینوکس و نسخه‌های دیگر',
       altLinux: 'ویندوز و نسخه‌های دیگر',
-      altWeb: 'راهنمای نصب و نسخه‌های دسکتاپ',
       altAny: 'همه گزینه‌های دانلود',
       metaWindows: (v, sz) => `نسخه ${v} · ${sz} · ویندوز ۱۰ و ۱۱ (خودکار به‌روز)`,
       metaLinux: (v) => `نسخه ${v} · Debian و Ubuntu یا AppImage (امضاشده)`,
-      metaIos: (v) =>
-        `${v ? `نسخه ${v} · ` : ''}توی Safari باز کن، دکمه Share و بعد Add to Home Screen رو بزن تا تمام‌صفحه نصب شه`,
-      metaMobile: (v) => `${v ? `نسخه ${v} · ` : ''}وب‌اپ رسمی قابل نصب (PWA) · بدون نیاز به اپ‌استور`,
-      metaMac: (v) => `${v ? `نسخه ${v} · ` : ''}وب‌اپ رسمی قابل نصب (PWA) روی Safari، Chrome و Edge`,
-      metaOther: 'لوسید برای ویندوز ۱۰/۱۱، لینوکس ۶۴ بیتی و وب‌اپ (آیفون، اندروید و مک) در دسترسه.',
-      noteIos:
-        'روی آیفون و آیپد، لوسید مستقیم از مرورگر کار می‌کنه! <a href="/app/"><b><bdi dir="ltr">lucidapp.ir/app</bdi></b></a> رو توی <b>Safari</b> باز کن و با <b>Share</b> و بعد <b>Add to Home Screen</b> مثل یه اپلیکیشن تمام‌صفحه نصبش کن.',
-      noteMac:
-        'روی مک می‌تونی همین الان <a href="/app/"><b><bdi dir="ltr">lucidapp.ir/app</bdi></b></a> رو باز کنی و به عنوان وب‌اپ (PWA) نصبش کنی — بسته‌های دسکتاپ زیر هم برای ویندوز و لینوکس ۶۴ بیتی هستن.',
-      noteMobile:
-        'روی موبایل می‌تونی مستقیم <a href="/app/"><b><bdi dir="ltr">lucidapp.ir/app</bdi></b></a> رو باز کنی و با گزینه <b>Install Lucid</b> به‌صورت وب‌اپ تمام‌صفحه (PWA) روی صفحه اصلی نصبش کنی.',
+      metaOther: 'لوسید برای ویندوز ۱۰/۱۱ و لینوکس ۶۴ بیتی منتشر می‌شه.',
+      noteMac: 'لوسید فعلاً نسخه مک نداره. فایل‌های زیر برای ویندوز و لینوکس ۶۴ بیتی هستن.',
+      noteMobile: 'لوسید برنامه دسکتاپه. این صفحه رو روی سیستم ویندوز یا لینوکس باز کن.',
       version: 'نسخه',
       linuxLag: (v) => `نسخه ${v} هنوز بسته لینوکس نداره.`,
       winButton: 'دانلود نصب‌کننده کامل',
@@ -192,30 +168,15 @@
     en: {
       ctaWindows: 'Download for Windows',
       ctaLinux: 'Download for Linux',
-      ctaIos: 'Open on iPhone (Web App)',
-      ctaMobile: 'Open Lucid Web App',
-      ctaMac: 'Open Lucid Web',
       ctaAny: 'Download Lucid',
       altWindows: 'Linux & other downloads',
       altLinux: 'Windows & other downloads',
-      altWeb: 'Install guide & desktop downloads',
       altAny: 'All downloads',
       metaWindows: (v, sz) => `Version ${v} · ${sz} · Windows 10 & 11 (auto-synced)`,
       metaLinux: (v) => `Version ${v} · Debian / Ubuntu or AppImage (signed)`,
-      metaIos: (v) =>
-        `${v ? `Version ${v} · ` : ''}Open in Safari → Share → Add to Home Screen for a full-screen app`,
-      metaMobile: (v) =>
-        `${v ? `Version ${v} · ` : ''}Installable Web App (PWA) · Instant home-screen install`,
-      metaMac: (v) =>
-        `${v ? `Version ${v} · ` : ''}Installable Web App (PWA) · Works in Safari, Chrome & Edge`,
-      metaOther:
-        'Lucid is available for Windows 10/11, Linux 64-bit, and as an installable Web App (iPhone, Android & Mac).',
-      noteIos:
-        'On iPhone & iPad, Lucid runs right in your browser! Open <a href="/app/"><b><bdi dir="ltr">lucidapp.ir/app</bdi></b></a> in <b>Safari</b>, then tap <b>Share → Add to Home Screen</b> to install it as a full-screen app.',
-      noteMac:
-        'On Mac, open <a href="/app/"><b><bdi dir="ltr">lucidapp.ir/app</bdi></b></a> right now and install Lucid as a Web App (PWA) — the native desktop builds below are for 64-bit Windows and Linux.',
-      noteMobile:
-        'On mobile, open <a href="/app/"><b><bdi dir="ltr">lucidapp.ir/app</bdi></b></a> and tap <b>Install Lucid</b> to install the full-screen Web App (PWA) straight to your home screen.',
+      metaOther: 'Lucid is published for Windows 10/11 and Linux 64-bit.',
+      noteMac: 'There is no Mac build yet. The packages below are for Windows and Linux 64-bit.',
+      noteMobile: 'Lucid is a desktop app. Open this page on your Windows or Linux PC.',
       version: 'Version',
       linuxLag: (v) => `Version ${v} does not have a Linux package yet.`,
       winButton: 'Download full installer',
@@ -503,24 +464,13 @@
   function renderHero() {
     const win = newest('setup')
     const lin = newest('deb') || newest('appimage')
-    const latest = releases?.find((r) => !r.pre)
     const cta = $('#hero-cta')
     const label = $('#hero-cta-label')
     const meta = $('#hero-meta')
     const alt = $('#hero-alt')
-    const web = $('#hero-web')
     if (!cta || !label || !meta || !alt) return
-    const ctaUse = $('use', cta)
-    const setCtaIcon = (id) => ctaUse?.setAttribute('href', '#i-' + id)
-    const setWebVisible = (show) => {
-      if (!web) return
-      web.hidden = !show
-      web.style.display = show ? '' : 'none'
-    }
     meta.textContent = ''
     if (os === 'windows') {
-      setCtaIcon('download')
-      setWebVisible(true)
       label.textContent = t('ctaWindows')
       alt.textContent = t('altWindows')
       alt.href = '#download'
@@ -529,25 +479,12 @@
         meta.textContent = t('metaWindows', num(win.version), size(win.files.setup.size))
       }
     } else if (os === 'linux') {
-      setCtaIcon('download')
-      setWebVisible(true)
       label.textContent = t('ctaLinux')
       cta.href = lin?.files.deb?.url || lin?.files.appimage?.url || '#download'
       alt.textContent = t('altLinux')
       alt.href = '#download'
       if (lin) meta.textContent = t('metaLinux', num(lin.version))
-    } else if (os === 'mobile' || os === 'mac') {
-      setCtaIcon('smartphone')
-      setWebVisible(false)
-      label.textContent = os === 'mac' ? t('ctaMac') : isIos ? t('ctaIos') : t('ctaMobile')
-      cta.href = '/app/'
-      alt.textContent = t('altWeb')
-      alt.href = '#download'
-      const v = latest ? num(latest.version) : ''
-      meta.textContent = os === 'mac' ? t('metaMac', v) : isIos ? t('metaIos', v) : t('metaMobile', v)
     } else {
-      setCtaIcon('download')
-      setWebVisible(true)
       label.textContent = t('ctaAny')
       cta.href = '#download'
       alt.textContent = t('altAny')
@@ -599,41 +536,11 @@
   }
 
   function renderDownloads() {
-    const isWebPreferred = os === 'mobile' || os === 'mac'
-    for (const card of $$('.dl-card')) {
-      const picked = card.id === 'dl-web' ? isWebPreferred : card.dataset.os === os
-      card.classList.toggle('is-pick', picked)
-    }
+    for (const card of $$('.dl-card')) card.classList.toggle('is-pick', card.dataset.os === os)
     const note = $('#platform-note')
     if (note) {
-      note.hidden = !isWebPreferred
-      note.style.display = isWebPreferred ? '' : 'none'
-      note.innerHTML =
-        os === 'mac' ? t('noteMac') : os === 'mobile' ? t(isIos ? 'noteIos' : 'noteMobile') : ''
-    }
-
-    const latest = releases?.find((r) => !r.pre)
-    const webCard = $('#dl-web')
-    if (webCard) {
-      webCard.style.order = isWebPreferred ? '-1' : ''
-      const webBtn = $('[data-slot="buttons"] a', webCard)
-      if (webBtn) {
-        const webPrimary = os !== 'windows' && os !== 'linux'
-        webBtn.classList.toggle('btn-primary', webPrimary)
-        webBtn.classList.toggle('btn-ghost', !webPrimary)
-      }
-      const verSlot = $('[data-slot="version"]', webCard)
-      if (verSlot) {
-        if (latest) {
-          verSlot.replaceChildren(
-            ...versionLine(latest),
-            ' · ',
-            h('bdi', { dir: 'ltr', text: 'lucidapp.ir/app' }),
-          )
-        } else {
-          verSlot.replaceChildren(h('bdi', { dir: 'ltr', text: 'lucidapp.ir/app' }))
-        }
-      }
+      note.hidden = os !== 'mac' && os !== 'mobile'
+      note.textContent = os === 'mac' ? t('noteMac') : os === 'mobile' ? t('noteMobile') : ''
     }
 
     if (!releases) {

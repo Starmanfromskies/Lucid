@@ -31,11 +31,11 @@ This directory is the complete, independent Driftcall Git checkout. Opening the 
 | Owner panel and call routing | [admin](admin/package.json), [APP control](admin/ui/AppControl.tsx), [owner commands](server/admin.mjs), [feature registry](server/features.mjs), [entitlements](server/entitlements.mjs), [role badges](src/RoleBadge.tsx), [feature gates](src/FeatureGate.tsx), [routing](server/fleet.mjs), [media gateway](server/node.mjs), [node discovery](desktop/network.cjs), [operations](ops/README.md#lucid-admin-and-call-servers) |
 | Lucid Portal (live zero-update content) | [src/portal.ts](src/portal.ts), [src/portalModel.ts](src/portalModel.ts), [src/cosmetics/portalRenderers.tsx](src/cosmetics/portalRenderers.tsx), [src/cosmetics/portal.css](src/cosmetics/portal.css), [src/launchPhrases.ts](src/launchPhrases.ts), [tests/portal.test.mjs](tests/portal.test.mjs) |
 | Installer and in-app updates | [desktop/update.cjs](desktop/update.cjs), [build/installer.nsh](build/installer.nsh), [ops/delta.cjs](ops/delta.cjs), [ops/Update.cs](ops/Update.cs), [ops/release.cjs](ops/release.cjs), [ops/publish.cjs](ops/publish.cjs), [ops/verify-update.cjs](ops/verify-update.cjs) |
-| Lucid web version | [browser bridge](src/webBridge.ts), [web gateway](web/server.mjs), [web build mode](vite.config.mjs), [web package](ops/web-package.cjs), [gateway test](tests/web.test.mjs), [operations](ops/README.md#lucid-web) |
+| Website lucidapp.ir | [page](ops/lucidapp-site/index.html), [script](ops/lucidapp-site/assets/site.js), [server](ops/lucidapp-site/serve.mjs), [site test](tests/site.test.mjs), [operations](ops/README.md#website) |
 
 ## Mandatory Lucid Portal-First Delivery Rule
 
-Lucid includes **Lucid Portal** (`GET /portal/manifest` & `/portal/asset/<id>` on Core, live WebSocket `portal` push events, and the **Lucid Admin Portal tab** / `/api/admin` `portal*` operations) so content, cosmetics, and UX polish reach every Desktop and Web user **instantly with zero binary update** and an automatic **`NEW` badge** (`isNew: true`).
+Lucid includes **Lucid Portal** (`GET /portal/manifest` & `/portal/asset/<id>` on Core, live WebSocket `portal` push events, and the **Lucid Admin Portal tab** / `/api/admin` `portal*` operations) so content, cosmetics, and UX polish reach every user **instantly with zero binary update** and an automatic **`NEW` badge** (`isNew: true`).
 
 ### Portal-managed content areas
 
@@ -52,9 +52,9 @@ Lucid includes **Lucid Portal** (`GET /portal/manifest` & `/portal/asset/<id>` o
 
 ### Explicit directive for all future agents and chats
 
-> **Whenever a requested change can be delivered through Lucid Portal, DO NOT rebuild or release new desktop/web client binaries — publish or update the content via Lucid Portal (Admin Portal tab or `/api/admin` `portal*` ops) with `isNew: true` so every client updates live with a `NEW` badge and zero binary update.**
+> **Whenever a requested change can be delivered through Lucid Portal, DO NOT rebuild or release new desktop client binaries — publish or update the content via Lucid Portal (Admin Portal tab or `/api/admin` `portal*` ops) with `isNew: true` so every client updates live with a `NEW` badge and zero binary update.**
 >
-> Only bump the app version and release new Desktop/Web binaries when changing client code, native Electron features, security/network transport, or adding new Portal renderer templates/capabilities.
+> Only bump the app version and release new desktop binaries when changing client code, native Electron features, security/network transport, or adding new Portal renderer templates/capabilities.
 
 ## Mandatory Lucid Admin Synchronization (APP Feature Registry)
 
@@ -78,7 +78,7 @@ Every coding agent and developer adding, renaming, or changing **any** user-faci
 
 ### Standing release preference
 
-For completed client changes, the owner authorizes publishing the next tested version to GitHub Releases, the signed in-app update channel and the Lucid web version by default. Do not ask the owner to choose the release destination again. Unless the owner gives different instructions, increment the patch version, validate and build on Windows, push the reviewed changes and version tag, publish the GitHub assets, the signed host update and the web package, and verify the downloads as described in [operations](ops/README.md#desktop-updates) and [Lucid web](ops/README.md#lucid-web). Leave installation and restart on the owner's PC to the owner. If a server login is needed, let the owner enter credentials directly in the SSH prompt. Never request credentials in chat.
+For completed client changes, the owner authorizes publishing the next tested version to GitHub Releases and the signed in-app update channel by default. Do not ask the owner to choose the release destination again. Unless the owner gives different instructions, increment the patch version, validate and build on Windows, push the reviewed changes and version tag, publish the GitHub assets and the signed host update, and verify the downloads as described in [operations](ops/README.md#desktop-updates). Leave installation and restart on the owner's PC to the owner. If a server login is needed, let the owner enter credentials directly in the SSH prompt. Never request credentials in chat.
 
 On Windows x64 the toolchain is Node.js 24, npm and Git for Windows. The root lockfile includes the dependencies used by the local server tests. The production server has its own [package lock](server/package-lock.json).
 
@@ -91,20 +91,12 @@ On Windows x64 the toolchain is Node.js 24, npm and Git for Windows. The root lo
 | `npm.cmd run dev` | Builds the renderer and starts Electron against the configured application host. |
 | `npm.cmd run build` | Produces the Windows x64 installer locally in `release/`. |
 | `node ops/verify-update.cjs` | Checks the live signed manifest against the checkout version without starting the installer. |
-| `npm.cmd run web` | Builds the web version into `dist-web/` and serves it at http://localhost:4380 through the pinned gateway. |
-| `npm.cmd run package:web` | Builds the web version and writes `release/web/Lucid-Web-<version>.zip` with its SHA-256 file. |
 
 `src/`, `desktop/`, `public/` and `build/` supply the client source and assets. Vite generates `dist/`. Packaging generates `release/`, which also holds local previews and earlier installers on the development PC. The installed application, user profiles, update signing key and live chat database have separate storage. They are unnecessary for local type checking and standard tests.
 
-## Lucid web version in every update
+## No web version
 
-From Lucid 1.0.34 the web version is part of every Lucid update, beside the Windows and Linux desktop packages. Apply these rules to every client release and every change to `src/`:
-
-1. **Ship it with each version.** The web build uses the same `src/` and the version in [package.json](package.json). Run `npm.cmd run package:web` after the desktop build. Attach `release/web/Lucid-Web-<version>.zip` and its `.sha256` file to the same GitHub release. When a public web host is configured, deploy the same archive there as described in [Lucid web](ops/README.md#lucid-web). Until then, record that the web package was published to GitHub only.
-2. **Preview on localhost first.** Run `npm.cmd run web` and open http://localhost:4380. Confirm the sign-in screen, `/health` and the `/ws` socket through the gateway before publishing. Never sign in with the owner's account for this check. Use the disposable local core from [tests/web.test.mjs](tests/web.test.mjs) or let the owner sign in.
-3. **Keep the bridge complete.** Every `window.drift` method added to [desktop/preload.cjs](desktop/preload.cjs) and [src/env.d.ts](src/env.d.ts) needs a browser implementation or a safe no-op in [src/webBridge.ts](src/webBridge.ts). Hide desktop-only UI (tray, startup, game detection, Tenor, window controls, installers) with `window.drift.platform === 'web'`. The desktop bundle must not contain the web bridge.
-4. **Keep the gateway pinned.** [web/server.mjs](web/server.mjs) forwards only `/api/*`, `/ws`, `/health`, `/routes` and LiveKit `/rtc` paths. It checks the exact core fingerprint from `desktop/host.json` and each media gateway certificate from `/routes`, like [desktop/network.cjs](desktop/network.cjs). Update both together when hosts, ports or certificate rules change. The gateway holds no accounts, tokens or chat data.
-5. **Test it.** `npm.cmd test` includes the gateway test. Run `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run test:ui` and `npm.cmd run package:web` before publishing a release.
+The owner retired the Lucid web version after 1.0.48. Lucid runs on Windows and Linux only. Do not build, package or publish a web client, and do not add browser branches to `src/`. The website lucidapp.ir stays. It offers the desktop downloads and follows `main` by itself, so a pushed change to its [page or script](ops/lucidapp-site) is live within minutes. The last web code is in the tag `v1.0.49`.
 
 ## Relay routing
 
@@ -158,5 +150,5 @@ For every desktop version include both Linux x64 packages, their SHA256SUMS file
 - **Multi-GPU hardware encoding (AMD, NVIDIA, Intel):**
   - [desktop/main.cjs](desktop/main.cjs) enables `AcceleratedVideoEncoder,PlatformH264CbpEncoding,MediaFoundationH264CbpEncoding` on Windows and `AcceleratedVideoEncoder,VaapiVideoEncoder,VaapiVideoDecoder,VaapiOnNvidiaGPUs,VaapiIgnoreDriverChecks,PlatformH264CbpEncoding` on Linux.
   - [src/streamQuality.ts](src/streamQuality.ts) `chooseScreenCodec` probes `H.264`, `VP9`, and `AV1` in parallel via `MediaCapabilities.encodingInfo` in [src/Voice.tsx](src/Voice.tsx) and prefers HW H.264 → HW VP9 → HW AV1 (`>=1080p`, for RTX 40/50, RX 7000/9000, Intel Arc) → VP9 SW fallback (`>=1080p`, avoiding CPU OpenH264 collapse) → H.264/VP8.
-  - `window.drift.gpuInfo()` reports detected GPU vendor/model/driver and Chromium `video_encode`/`video_decode` status to Lucid Diagnostic (`env.gpu`). Keep [desktop/main.cjs](desktop/main.cjs), [desktop/preload.cjs](desktop/preload.cjs), [src/env.d.ts](src/env.d.ts), and [src/webBridge.ts](src/webBridge.ts) in sync.
+  - `window.drift.gpuInfo()` reports detected GPU vendor/model/driver and Chromium `video_encode`/`video_decode` status to Lucid Diagnostic (`env.gpu`). Keep [desktop/main.cjs](desktop/main.cjs), [desktop/preload.cjs](desktop/preload.cjs) and [src/env.d.ts](src/env.d.ts) in sync.
 - **Restricted read-only SSH diagnostic CLI:** Never request root SSH passwords in chat. Use `node ops/diag-fetch.cjs setup` to generate `release/register-diag-reader.sh` (DPAPI-protected key under `%LOCALAPPDATA%\LucidDiagnosticReader`, exact SSH host fingerprint from `%APPDATA%\Lucid Admin\ssh-hosts.json`, forced read-only command `/opt/driftcall/read-diagnostics.mjs`). Once the owner registers it once, future chats can inspect live server reports via `node ops/diag-fetch.cjs list [--category app|network|hardware]`, `summary`, and `get <id>`.

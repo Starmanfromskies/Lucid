@@ -54,8 +54,7 @@ import { useAppearance } from './Appearance'
 import { useLasting, usePresence } from './presence'
 import { StatusLine, type StatusLineState } from './StatusLine'
 import { Slot } from './Slot'
-import { checkMobileWebNow, useLongPress, useMobileWeb } from './useMobileWeb'
-import { currentWebEnv, forgetWatchedStreams, supportsScreenShare } from './webMedia'
+import { forgetWatchedStreams } from './watchedStreams'
 import './dock.css'
 import core from '../desktop/host.json'
 import { api, ws } from './api'
@@ -185,24 +184,10 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     }
   }, [invitation])
   const previousVolume = useRef<Record<string, number>>({})
-  const isMobileWeb = useMobileWeb()
-  const canShareScreen = supportsScreenShare(currentWebEnv())
-  // The member panel floats over the chat and starts closed. On mobile web, rooms also start closed.
+  // The member panel floats over the chat and starts closed.
   const [dockRoster, showDockRoster] = useState(false)
-  const [roomsOpen, showRooms] = useState(() => !checkMobileWebNow())
-  const toggleRooms = useCallback(() => {
-    showRooms((open) => {
-      const next = !open
-      if (next && checkMobileWebNow()) showDockRoster(false)
-      return next
-    })
-  }, [])
-  useEffect(() => {
-    if (isMobileWeb) {
-      showRooms(false)
-      showDockRoster(false)
-    }
-  }, [isMobileWeb])
+  const [roomsOpen, showRooms] = useState(true)
+  const toggleRooms = useCallback(() => showRooms((open) => !open), [])
   const [started, setStarted] = useState(false)
   const [state, setState] = useState<State>(),
     [error, fail] = useState(''),
@@ -263,13 +248,8 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   }, [])
   const rosterOpen = dockRoster
   const toggleRoster = useCallback(() => {
-    showDockRoster((open) => {
-      const next = !open
-      if (next && checkMobileWebNow()) showRooms(false)
-      return next
-    })
+    showDockRoster((open) => !open)
   }, [])
-  const openChatMobile = useCallback(() => setChatOpen(true), [])
   const closeChat = useCallback(() => setChatOpen(false), [])
   const [chatOpen, setChatOpen] = useState(() => localStorage.getItem('chatOpen') !== 'false')
   useEffect(() => localStorage.setItem('chatOpen', String(chatOpen)), [chatOpen])
@@ -1054,11 +1034,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       })
       if (!reconnect) {
         focusCall(true)
-        if (checkMobileWebNow()) {
-          setChatOpen(false)
-          showRooms(false)
-          showDockRoster(false)
-        }
       }
       fail('')
     } catch (e) {
@@ -1081,10 +1056,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     switchServer(sid)
     switchChannel(cid)
     if (cid !== undefined || sid === 0) setChatOpen(true)
-    if (checkMobileWebNow()) {
-      showRooms(false)
-      showDockRoster(false)
-    }
     joinSeq.current++
     connecting(false)
     focusCall(false)
@@ -1231,11 +1202,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   const openMenuAtRef = useRef<
     (target: Element, clientX: number, clientY: number, keyboard?: boolean) => boolean | undefined
   >(() => false)
-  const workspaceLongPress = useLongPress(({ target, clientX, clientY }) => {
-    if (!(target instanceof Element)) return
-    if (target.closest('[data-message-id]')) return
-    openMenuAtRef.current(target, clientX, clientY, false)
-  }, isMobileWeb)
   const diagEnabled = isFeatureEnabled(state?.features, 'app.diagnostics')
   useEffect(() => {
     if (!state || !me) {
@@ -1263,7 +1229,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             <button className="primary" onClick={refresh}>
               Retry
             </button>
-            {window.drift.platform !== 'web' && window.drift.recoverLaunch && (
+            {window.drift.recoverLaunch && (
               <button onClick={() => void window.drift.recoverLaunch?.('clear-cache')}>Clear cache</button>
             )}
             <button onClick={logout}>Sign out</button>
@@ -1465,7 +1431,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       key={call.token}
       master={volumes['c' + call.channel.id] ?? 100}
       toggleMembers={server ? toggleRoster : undefined}
-      onOpenChat={isMobileWeb ? openChatMobile : undefined}
       volumes={volumes}
       onVolume={volumeFor}
       users={callUsers}
@@ -1484,7 +1449,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       onStatus={updateVoiceStatus}
       onPing={updatePing}
       onReconnect={handleReconnect}
-      hidden={isMobileWeb && chatOpen}
     />
   )
   const conversation = active ? (
@@ -1500,7 +1464,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       onMembers={toggleRoster}
       onInvite={openInvite}
       onCall={callActiveChannel}
-      onClose={isMobileWeb && !call ? undefined : closeChat}
+      onClose={closeChat}
       onTyping={sendTyping}
     />
   ) : (
@@ -1516,7 +1480,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           className="tool"
           title="Close"
           aria-label="Close friends"
-          onClick={() => (isMobileWeb ? showRooms(true) : setChatOpen(false))}
+          onClick={() => setChatOpen(false)}
         >
           <X />
         </button>
@@ -1543,7 +1507,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
         onKeyDown={(e) => {
           if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) showMenu(e)
         }}
-        {...workspaceLongPress}
       >
         <nav className="spaces" aria-label="Servers">
           <button
@@ -1599,16 +1562,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             <Plus />
           </button>
         </nav>
-        {isMobileWeb && (roomsOpen || dockRoster) && (
-          <div
-            className="mobile-scrim"
-            aria-hidden
-            onClick={() => {
-              showRooms(false)
-              showDockRoster(false)
-            }}
-          />
-        )}
         {roomsPane.mounted && (
           <aside className="sidebar" data-leaving={roomsPane.leaving || undefined}>
             <SidebarGrip />
@@ -1623,7 +1576,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                   title="Server settings"
                   aria-label="Server settings"
                   onClick={() => {
-                    if (isMobileWeb) showRooms(false)
                     setEditingId(server.id)
                     open('editServer')
                   }}
@@ -1634,24 +1586,10 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
               <button
                 className="tool"
                 title={server ? 'Invite friends' : 'Add a friend'}
-                onClick={() => {
-                  if (isMobileWeb) showRooms(false)
-                  open(server ? 'invite' : 'friend')
-                }}
+                onClick={() => open(server ? 'invite' : 'friend')}
               >
                 <UserPlus />
               </button>
-              {isMobileWeb && (
-                <button
-                  type="button"
-                  className="tool mobile-drawer-close"
-                  title="Close rooms"
-                  aria-label="Close rooms"
-                  onClick={() => showRooms(false)}
-                >
-                  <X />
-                </button>
-              )}
             </div>
             <div className="channels" key={server?.id ?? 0}>
               {server ? (
@@ -1849,7 +1787,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
               <section
                 className="ld-pane ld-stage-pane"
                 data-leaving={stagePane.leaving || undefined}
-                data-mobile-hidden={isMobileWeb && chatOpen ? 'true' : undefined}
                 aria-label="Call stage"
               >
                 {call ? stageView : <div className="ld-ended">Call ended</div>}
@@ -1928,17 +1865,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           <aside className="roster" data-leaving={rosterPane.leaving || undefined}>
             <div className="sidehead">
               <span>Members · {server.members.length}</span>
-              {isMobileWeb && (
-                <button
-                  type="button"
-                  className="tool mobile-drawer-close"
-                  title="Close members"
-                  aria-label="Close members"
-                  onClick={() => showDockRoster(false)}
-                >
-                  <X />
-                </button>
-              )}
             </div>
             {[true, false].map((flag) => {
               const users = server.members.map((m) => user(m.userId)).filter((u) => u.online === flag)
@@ -1975,39 +1901,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           </aside>
         )}
         <footer className="ld-dock" aria-label="Your status and call" data-line={lineState}>
-          <StatusLine state={lineState} radius={isMobileWeb ? 20 : 22} />
-          <Slot open={isMobileWeb && !!call} axis="y" className="ld-call-slot">
-            <div className="ld-call-bar">
-              <button
-                type="button"
-                className="ld-room"
-                title={chatOpen ? 'Focus the call' : 'Show the chat'}
-                onClick={() => setChatOpen(!chatOpen)}
-              >
-                <Clearwave indicator speaking={localSpeaking} muted={status.muted} />
-                <span>{liveChannel?.name}</span>
-                <small>
-                  {status.connected && ping !== null ? ping + ' ms' : status.connected ? 'Live' : '…'}
-                </small>
-              </button>
-              <button
-                type="button"
-                className="ld-view-switch"
-                onClick={() => setChatOpen(!chatOpen)}
-                aria-label={chatOpen ? 'Show call stage' : 'Show chat'}
-              >
-                {chatOpen ? (
-                  <>
-                    <Volume2 size={14} /> Stage
-                  </>
-                ) : (
-                  <>
-                    <MessageCircle size={14} /> Chat
-                  </>
-                )}
-              </button>
-            </div>
-          </Slot>
+          <StatusLine state={lineState} radius={22} />
           <div className="ld-self">
             <Person user={self} speaking={isSpeaking(self)} click={openSelfProfile} />
           </div>
@@ -2015,7 +1909,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             <Slot open={!call} className="ld-idle-slot">
               <span className="ld-idle">Not in a voice room</span>
             </Slot>
-            <Slot open={!!call && !isMobileWeb} className="ld-room-slot">
+            <Slot open={!!call} className="ld-room-slot">
               {call && (
                 <button
                   type="button"
@@ -2068,7 +1962,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             </button>
             <Slot open={!!call} className="ld-keys-slot">
               <>
-                {canShareScreen && screenShareState !== 'hidden' && (
+                {screenShareState !== 'hidden' && (
                   <button
                     type="button"
                     className={'ld-key' + (status.sharing ? ' on' : '')}

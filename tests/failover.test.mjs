@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import {
   createHash,
   generateKeyPairSync,
@@ -17,12 +17,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { request as httpRequest } from 'node:http'
 import { createServer as createHttps } from 'node:https'
 import { createServer as createNet } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { WebSocket, WebSocketServer } from 'ws'
 import transport from '../desktop/transport.cjs'
 import publishTool from '../ops/publish.cjs'
 import publisherTool from '../ops/publisher.cjs'
@@ -108,52 +106,6 @@ function loadDesktopModules(t, hostDir) {
     else process.env.LUCID_HOST_DIR = prev
   })
   return { network, updates }
-}
-
-function httpGet(port, path, { method = 'GET', headers = {}, body } = {}) {
-  return new Promise((resolve, reject) => {
-    const req = httpRequest({ host: '127.0.0.1', port, path, method, headers }, (res) => {
-      let raw = ''
-      res.setEncoding('utf8')
-      res.on('data', (chunk) => (raw += chunk))
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: raw }))
-    })
-    req.on('error', reject)
-    req.end(body)
-  })
-}
-
-async function startWebGateway(root, hostDir) {
-  const port = await freePort('127.0.0.1')
-  const child = spawn(process.execPath, ['web/server.mjs'], {
-    env: {
-      ...process.env,
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      LUCID_WEB_ROOT: root,
-      LUCID_HOST_DIR: hostDir,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  let output = ''
-  let stderr = ''
-  child.stdout.setEncoding('utf8')
-  child.stderr.setEncoding('utf8')
-  child.stdout.on('data', (chunk) => (output += chunk))
-  child.stderr.on('data', (chunk) => (stderr += chunk))
-  while (!output.includes('Lucid web on')) {
-    if (child.exitCode !== null) throw Error('Gateway exited: ' + stderr)
-    await new Promise((r) => setTimeout(r, 40))
-  }
-  return {
-    port,
-    stop: async () => {
-      if (child.exitCode === null) {
-        child.kill()
-        await once(child, 'exit').catch(() => {})
-      }
-    },
-  }
 }
 
 test('desktop/transport.cjs signedDirectoryV2 validates v2, multi-CA trust, rejects tampering and falls back to v1', (t) => {
@@ -512,157 +464,6 @@ test('desktop/network.cjs origins() orders Preferred Update Server -> Active Cor
     sidecar.map((o) => o.host),
     ['127.0.0.2', '127.0.0.1', '127.0.0.3', '127.0.0.4', '127.0.0.5'],
   )
-})
-
-test('web/server.mjs fails over HTTP and WebSocket traffic to Secondary Core when Primary Core goes down', { timeout: 30000 }, async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'lucid-web-failover-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const siteDir = join(dir, 'site')
-  const hostDir = join(dir, 'host')
-  mkdirSync(siteDir)
-  mkdirSync(hostDir)
-  writeFileSync(join(siteDir, 'index.html'), '<!doctype html><title>Lucid Web</title>')
-
-  const primaryTls = makeCert(dir, 'primary', '127.0.0.1')
-  const secondaryTls = makeCert(dir, 'secondary', '127.0.0.2')
-
-  const secondaryCore = createHttps({ key: secondaryTls.key, cert: secondaryTls.cert }, (req, res) => {
-    res.setHeader('Content-Type', 'application/json')
-    if (req.url === '/health') return res.end(JSON.stringify({ ok: true, server: 'secondary' }))
-    if (req.url === '/routes') {
-      return res.end(
-        JSON.stringify({
-          nodes: [],
-          cores: [
-            {
-              host: '127.0.0.2',
-              port: secondaryCore.address().port,
-              cert: secondaryTls.cert,
-              name: 'Secondary',
-              priority: 10,
-            },
-          ],
-        }),
-      )
-    }
-    if (req.url === '/api/state') {
-      let body = ''
-      req.setEncoding('utf8')
-      req.on('data', (c) => (body += c))
-      req.on('end', () => res.end(JSON.stringify({ server: 'secondary', body })))
-      return
-    }
-    res.writeHead(404).end()
-  })
-  const secWss = new WebSocketServer({ server: secondaryCore })
-  secWss.on('connection', (ws) => ws.on('message', (msg) => ws.send('secondary:' + msg)))
-  secondaryCore.listen(0, '127.0.0.2')
-  await once(secondaryCore, 'listening')
-  t.after(() => {
-    for (const ws of secWss.clients) ws.terminate()
-    secondaryCore.close()
-  })
-  const secPort = secondaryCore.address().port
-
-  const primaryCore = createHttps({ key: primaryTls.key, cert: primaryTls.cert }, (req, res) => {
-    res.setHeader('Content-Type', 'application/json')
-    if (req.url === '/health') return res.end(JSON.stringify({ ok: true, server: 'primary' }))
-    if (req.url === '/routes') {
-      return res.end(
-        JSON.stringify({
-          nodes: [],
-          cores: [
-            {
-              host: '127.0.0.1',
-              port: primaryCore.address().port,
-              cert: primaryTls.cert,
-              name: 'Primary',
-              priority: 0,
-              primary: true,
-            },
-            {
-              host: '127.0.0.2',
-              port: secPort,
-              cert: secondaryTls.cert,
-              name: 'Secondary',
-              priority: 10,
-              primary: false,
-            },
-          ],
-        }),
-      )
-    }
-    if (req.url === '/api/state') {
-      let body = ''
-      req.setEncoding('utf8')
-      req.on('data', (c) => (body += c))
-      req.on('end', () => res.end(JSON.stringify({ server: 'primary', body })))
-      return
-    }
-    res.writeHead(404).end()
-  })
-  const priWss = new WebSocketServer({ server: primaryCore })
-  priWss.on('connection', (ws) => ws.on('message', (msg) => ws.send('primary:' + msg)))
-  primaryCore.listen(0, '127.0.0.1')
-  await once(primaryCore, 'listening')
-  t.after(() => {
-    for (const ws of priWss.clients) ws.terminate()
-    if (primaryCore.listening) primaryCore.close()
-  })
-  const priPort = primaryCore.address().port
-
-  writeFileSync(
-    join(hostDir, 'host.json'),
-    JSON.stringify({
-      host: '127.0.0.1',
-      port: priPort,
-      pin: primaryTls.pin,
-      cores: [
-        {
-          host: '127.0.0.2',
-          port: secPort,
-          cert: secondaryTls.cert,
-          pin: secondaryTls.pin,
-          name: 'Secondary',
-          priority: 10,
-        },
-      ],
-    }),
-  )
-  writeFileSync(join(hostDir, 'server.crt'), primaryTls.cert)
-
-  const gw = await startWebGateway(siteDir, hostDir)
-  t.after(() => gw.stop())
-
-  // 1. Primary Core handles requests initially
-  const h1 = await httpGet(gw.port, '/health')
-  assert.equal(h1.status, 200)
-  assert.equal(JSON.parse(h1.body).server, 'primary')
-
-  // 2. Shut down Primary Core -> web gateway automatically fails over HTTP & WS to Secondary Core!
-  for (const ws of priWss.clients) ws.terminate()
-  primaryCore.close()
-  await once(primaryCore, 'close')
-
-  const h2 = await httpGet(gw.port, '/health')
-  assert.equal(h2.status, 200)
-  assert.equal(JSON.parse(h2.body).server, 'secondary')
-
-  const stateRes = await httpGet(gw.port, '/api/state', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{"ping":1}',
-  })
-  assert.equal(stateRes.status, 200)
-  assert.deepEqual(JSON.parse(stateRes.body), { server: 'secondary', body: '{"ping":1}' })
-
-  const ws = new WebSocket('ws://127.0.0.1:' + gw.port + '/ws')
-  await once(ws, 'open')
-  ws.send('hello')
-  const [reply] = await once(ws, 'message')
-  assert.equal(String(reply), 'secondary:hello')
-  ws.close()
-  await once(ws, 'close')
 })
 
 test('ops/publish.cjs and ops/publisher.cjs parse --host and --core flags safely', async () => {

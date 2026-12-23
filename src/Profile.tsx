@@ -28,7 +28,6 @@ import { RoleBadge } from './RoleBadge'
 import { FeatureGuard, FeatureNotice, optionLabel, useFeature } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
 import { stopPreviewSound } from './soundPlayer'
-import { useMobileWeb } from './useMobileWeb'
 import './profile.css'
 
 type Scope = 'global' | 'server'
@@ -356,8 +355,6 @@ export default function Profile({
   const [error, warn] = useState('')
   const [drafts, setDrafts] = useState<Partial<Record<Scope, Look>>>({})
   const [edit, editing] = useState(own && !!startEditing)
-  const [mobilePreview, setMobilePreview] = useState(false)
-  const isMobileWeb = useMobileWeb()
   const [tab, go] = useState<(typeof tabs)[number][0]>('Details')
   const avatarState = useFeature('profile.avatar')
   const gifState = useFeature('profile.animatedMedia')
@@ -397,7 +394,6 @@ export default function Profile({
   function toggleEdit(next: boolean) {
     warn('')
     editing(next)
-    setMobilePreview(false)
     go('Details')
     if (!next) setDrafts({})
   }
@@ -492,7 +488,6 @@ export default function Profile({
       {edit ? (
         <form
           className="pc-editor"
-          data-mobile-preview={isMobileWeb && mobilePreview ? 'true' : undefined}
           style={scheme(look)}
           onSubmit={(e) => {
             e.preventDefault()
@@ -501,16 +496,6 @@ export default function Profile({
         >
           <header>
             <h2>Edit profile</h2>
-            {isMobileWeb && (
-              <button
-                type="button"
-                className="pc-preview-toggle"
-                aria-pressed={mobilePreview}
-                onClick={() => setMobilePreview((v) => !v)}
-              >
-                {mobilePreview ? 'Edit' : 'Preview'}
-              </button>
-            )}
             {scopePicker}
             {close}
           </header>

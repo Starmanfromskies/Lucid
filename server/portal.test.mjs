@@ -179,7 +179,7 @@ test('DEFAULT_LAUNCH_PHRASES matches the 53 built-in phrases and sanitizeSvg str
   }
 })
 
-test('Lucid Portal full HTTPS, WebSocket live push, customization VIP, assets, and web gateway integration', { timeout: 60000 }, async (t) => {
+test('Lucid Portal full HTTPS, WebSocket live push, customization VIP and assets integration', { timeout: 60000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lucid-portal-test-'))
   const servers = []
   const sockets = new Set()
@@ -626,64 +626,10 @@ test('Lucid Portal full HTTPS, WebSocket live push, customization VIP, assets, a
   assert.ok(dash.log.some((entry) => entry.operation === 'portalItemSave'))
   assert.ok(dash.log.some((entry) => entry.operation === 'portalAssetUpload'))
 
-  // 6. Web gateway (`web/server.mjs`) proxies /portal/manifest and /portal/asset/:id (preserving SVG sandbox CSP!)
-  const webRoot = join(dir, 'web-root')
-  const hostDir = join(dir, 'web-host')
-  mkdirSync(webRoot)
-  mkdirSync(hostDir)
-  writeFileSync(join(webRoot, 'index.html'), '<!doctype html><title>Lucid</title>')
-  writeFileSync(join(hostDir, 'host.json'), JSON.stringify({ host: '127.0.0.1', port, pin: tls.pin }))
-  writeFileSync(join(hostDir, 'server.crt'), tls.cert)
-
-  const gwPort = await freePort()
-  const gw = spawn(process.execPath, ['web/server.mjs'], {
-    env: {
-      ...process.env,
-      PORT: String(gwPort),
-      HOST: '127.0.0.1',
-      LUCID_WEB_ROOT: webRoot,
-      LUCID_HOST_DIR: hostDir,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  children.push(gw)
-  let gwOut = ''
-  gw.stdout.setEncoding('utf8')
-  gw.stdout.on('data', (c) => (gwOut += c))
-  while (!gwOut.includes('Lucid web on')) {
-    if (gw.exitCode !== null) throw new Error('Web gateway exited prematurely')
-    await new Promise((r) => setTimeout(r, 40))
-  }
-
-  const gwManifest = await httpFetch(gwPort, '/portal/manifest')
-  assert.equal(gwManifest.status, 200)
-  assert.equal(gwManifest.headers['cache-control'], 'no-cache')
-  assert.ok(gwManifest.headers.etag?.startsWith('"portal-'))
-  assert.equal(JSON.parse(gwManifest.text).frames.some((f) => f.id === freeFrameId), true)
-
-  const gwManifest304 = await httpFetch(gwPort, '/portal/manifest', {
-    headers: { 'If-None-Match': gwManifest.headers.etag },
-  })
-  assert.equal(gwManifest304.status, 304)
-
-  const gwPng = await httpFetch(gwPort, pngAsset.assetUrl)
-  assert.equal(gwPng.status, 200)
-  assert.equal(gwPng.headers['content-type'], 'image/png')
-  assert.deepEqual(gwPng.body, pngBytes)
-
-  const gwSvg = await httpFetch(gwPort, svgAsset2.assetUrl)
-  assert.equal(gwSvg.status, 200)
-  assert.equal(gwSvg.headers['content-type'], 'image/svg+xml')
-  assert.match(gwSvg.headers['content-security-policy'], /\bsandbox\b/)
-  assert.match(gwSvg.headers['content-security-policy'], /frame-ancestors 'none'/)
-
-  // Invalid portal subpath is NOT proxied and returns 404
-  assert.equal((await httpFetch(gwPort, '/portal/unknown')).status, 404)
-
-  // 7. Persistence across server restart (no re-seeding or revision reset)
-  const revBeforeRestart = JSON.parse(gwManifest.text).revision
+  // 6. Persistence across server restart (no re-seeding or revision reset)
+  const beforeRestart = await httpsFetch(port, tls.cert, '/portal/manifest')
+  const revBeforeRestart = JSON.parse(beforeRestart.text).revision
   ws.terminate()
-  gw.kill()
   await closeServer(app)
 
   app = start(config)

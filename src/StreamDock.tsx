@@ -40,9 +40,6 @@ export type StreamDockProps = {
   popoutState?: 'enabled' | 'locked' | 'disabled' | 'hidden'
   canPopout?: boolean
   onPopout?: () => void
-  /** Native browser / iOS Safari Picture-in-Picture support */
-  onPiP?: () => void
-  inPiP?: boolean
   /** Called from the non-expanded Audience Tools prompt to enter fullscreen or pop-out with tools ready */
   onExpandForAudience?: (mode: 'fullscreen' | 'popout') => void
   /** Pin / Focus toggle (non-fullscreen stage only) */
@@ -83,8 +80,6 @@ export function StreamDock({
   popoutState = 'enabled',
   canPopout,
   onPopout,
-  onPiP,
-  inPiP = false,
   onExpandForAudience,
   focused = false,
   onPin,
@@ -367,22 +362,6 @@ export function StreamDock({
         )}
 
         <span className="sd-sep" aria-hidden="true" />
-
-        {onPiP && !isFullscreen && (
-          <button
-            type="button"
-            className={'sd-btn sd-icon-btn' + (inPiP ? ' sd-active' : '')}
-            title={inPiP ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}
-            aria-label={inPiP ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}
-            aria-pressed={inPiP}
-            onClick={(e) => {
-              e.stopPropagation()
-              onPiP()
-            }}
-          >
-            <PictureInPicture2 size={15} />
-          </button>
-        )}
 
         {popoutState !== 'hidden' && onPopout && !isFullscreen && (
           <button

@@ -1,5 +1,3 @@
-// The web build installs its browser bridge here, before any module reads window.drift.
-import { isWeb } from './webBridge'
 import { Clearwave } from './Clearwave'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
@@ -15,23 +13,13 @@ import {
   Eye,
   EyeOff,
   LockKeyhole,
-  Share,
-  Smartphone,
 } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 // Rubik covers Persian and Arabic text. Latin text stays in Inter.
 import '@fontsource-variable/rubik/index.css'
 import './app.css'
 import './settings.css'
-import './pwaMobile.css'
 import './cosmetics/portal.css'
-import {
-  dismissInstallBanner,
-  getBrowserPwaState,
-  isInstallBannerDismissed,
-  subscribeInstallPrompt,
-  triggerNativeInstall,
-} from './pwaInstall'
 import { applyTextScale } from './scale'
 import { api, setToken } from './api'
 import { clearAttachments } from './attachments'
@@ -50,7 +38,6 @@ import Workspace from './Workspace'
 import { Launch, useLaunchReady } from './Launch'
 import { refreshPortal } from './portal'
 const bridge = window.drift
-const isWebPlatform = isWeb || bridge?.platform === 'web'
 diagnostics.setUploader((report) => api('diagReport', report))
 
 const seenIncidentIds = new Set<string>()
@@ -295,9 +282,7 @@ function TitleUpdate() {
         <Download size={14} />
         {progress >= 0
           ? progress + '%'
-          : isWebPlatform
-            ? 'Reload for ' + available.version
-            : 'Install ' + available.version + ' & restart · ' + megabytes(available.size)}
+          : 'Install ' + available.version + ' & restart · ' + megabytes(available.size)}
       </button>
       {message && <small>{message}</small>}
       {confirming &&
@@ -315,12 +300,9 @@ function TitleUpdate() {
               cancel()
             }}
           >
-            <b id="update-confirm-title">
-              {isWebPlatform ? 'Load' : 'Install'} {available.version} now?
-            </b>
+            <b id="update-confirm-title">Install {available.version} now?</b>
             <p id="update-confirm-text">
-              {(isWebPlatform ? 'Lucid reloads this page' : 'Lucid restarts') +
-                (inCall ? ' to finish the update, which ends your current call.' : ' to finish the update.')}
+              {'Lucid restarts to finish the update' + (inCall ? ', which ends your current call.' : '.')}
             </p>
             <div>
               <button type="button" onClick={cancel}>
@@ -334,13 +316,7 @@ function TitleUpdate() {
                   void installUpdate()
                 }}
               >
-                {isWebPlatform
-                  ? inCall
-                    ? 'End call and reload'
-                    : 'Reload now'
-                  : inCall
-                    ? 'End call and install'
-                    : 'Install and restart'}
+                {inCall ? 'End call and install' : 'Install and restart'}
               </button>
             </div>
           </div>,
@@ -376,75 +352,6 @@ function RouteStatus() {
       <Route size={13} />
       Relayed via {path.via} → Iran{path.ms ? ' · ' + path.ms + ' ms' : ''}
     </span>
-  )
-}
-function PwaInstallBanner() {
-  const [pwa, setPwa] = useState(() => getBrowserPwaState())
-  const [dismissed, setDismissed] = useState(() => isInstallBannerDismissed())
-  const [busy, setBusy] = useState(false)
-  useEffect(() => subscribeInstallPrompt(() => setPwa(getBrowserPwaState())), [])
-  if (dismissed || pwa.isStandalone || (!pwa.isMobile && !pwa.hasInstallPrompt)) return null
-  const promptReady = pwa.hasInstallPrompt
-  return (
-    <div className="pwa-banner" role="region" aria-label="Install Lucid app">
-      <span className="pwa-banner-icon" aria-hidden>
-        {promptReady ? (
-          <Download size={14} />
-        ) : pwa.isIosSafari ? (
-          <Share size={14} />
-        ) : (
-          <Smartphone size={14} />
-        )}
-      </span>
-      <span className="pwa-banner-text">
-        {promptReady ? (
-          <>
-            <strong>Install Lucid</strong> for a full-screen app experience
-          </>
-        ) : pwa.isIosSafari ? (
-          <>
-            <strong>Install Lucid on iPhone:</strong> Tap Share → Add to Home Screen
-          </>
-        ) : pwa.isIosOtherBrowser ? (
-          <>
-            <strong>Install Lucid on iPhone:</strong> Open in Safari → Share → Add to Home Screen
-          </>
-        ) : (
-          <>
-            <strong>Install Lucid:</strong> Open browser menu → Add to Home Screen
-          </>
-        )}
-      </span>
-      {promptReady && (
-        <button
-          type="button"
-          className="pwa-banner-action"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            try {
-              await triggerNativeInstall()
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          {busy ? 'Opening…' : 'Install'}
-        </button>
-      )}
-      <button
-        type="button"
-        className="pwa-banner-close"
-        aria-label="Dismiss install banner"
-        title="Dismiss"
-        onClick={() => {
-          dismissInstallBanner()
-          setDismissed(true)
-        }}
-      >
-        <X size={15} />
-      </button>
-    </div>
   )
 }
 export function App() {
@@ -527,8 +434,7 @@ export function App() {
         <span className="stretch" />
         <RouteStatus />
         <TitleUpdate />
-        {/* A browser tab keeps its own window controls. */}
-        {(isWebPlatform ? [] : ['min', 'max', 'close']).map((a, i) => (
+        {['min', 'max', 'close'].map((a, i) => (
           <button
             key={a}
             title={['Minimize', 'Maximize', closeToTray ? 'Hide in system tray' : 'Close Lucid'][i]}
@@ -538,7 +444,6 @@ export function App() {
           </button>
         ))}
       </header>
-      {isWebPlatform && <PwaInstallBanner />}
       {initFailed && (
         <div className="loading">
           Could not open Lucid.
@@ -593,14 +498,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
         <button className="primary" onClick={() => location.reload()}>
           Reload
         </button>
-        {!isWebPlatform && bridge?.recoverLaunch && (
+        {bridge?.recoverLaunch && (
           <button onClick={() => void bridge.recoverLaunch?.('clear-cache')}>Clear cache &amp; reload</button>
         )}
       </div>
     )
   }
 }
-if (isWeb) document.documentElement.dataset.web = 'true'
 applyTextScale()
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>

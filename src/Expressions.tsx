@@ -456,7 +456,7 @@ export function Expressions({
       aria-label="Expression library"
     >
       <div className="dc-expression-tabs">
-        {tenorState !== 'hidden' && window.drift.platform !== 'web' && (
+        {tenorState !== 'hidden' && (
           <button
             type="button"
             disabled={busy || tenorState !== 'enabled'}
