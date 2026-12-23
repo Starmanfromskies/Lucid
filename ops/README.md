@@ -98,9 +98,9 @@ Versions 1.0.34 to 1.0.48 also ran in a browser at https://lucidapp.ir/app/. The
 
 On a website host it consists of `lucid-web.service` on 127.0.0.1:4380, `lucid-web-sync.timer`, /opt/lucid-web and the proxy rules in the old `serve.mjs`. Look first, then take it offline:
 
-```sh
-ssh root@<website host> 'bash -s -- --check' < ops/retire-lucid-web.sh
-ssh root@<website host> 'bash -s' < ops/retire-lucid-web.sh
+```powershell
+ssh root@<website host> "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/retire-lucid-web.sh | bash -s -- --check"
+ssh root@<website host> "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/retire-lucid-web.sh | bash"
 ```
 
 [retire-lucid-web.sh](retire-lucid-web.sh) copies the old server to /var/backups/lucid-web-retired-*, installs the current [serve.mjs](lucidapp-site/serve.mjs) from `main` and stops both web units. It restores the old server if the website does not answer. It erases nothing and prints the command that brings the web version back. Run it on every host that serves lucidapp.ir.

@@ -2,8 +2,8 @@
 # Takes the retired web version offline on a website host and keeps lucidapp.ir running.
 # Nothing is erased: the old site server is copied to /var/backups and /opt/lucid-web stays in place.
 #
-#   ssh root@<website host> 'bash -s' < ops/retire-lucid-web.sh             changes the host
-#   ssh root@<website host> 'bash -s -- --check' < ops/retire-lucid-web.sh  only reports
+#   ssh root@<website host> "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/retire-lucid-web.sh | bash -s -- --check"  only reports
+#   ssh root@<website host> "curl -fsSL https://raw.githubusercontent.com/Starmanfromskies/Lucid/main/ops/retire-lucid-web.sh | bash"                changes the host
 set -euo pipefail
 
 SITE_DIR="${SITE_DIR:-/opt/lucid-site}"
