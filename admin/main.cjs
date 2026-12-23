@@ -124,6 +124,7 @@ function rememberCoresFromDashboard(dash) {
 
 const BUNDLED_CORE_FILES = [
   'admin.mjs',
+  'callGuard.mts',
   'customization.mjs',
   'diagnostics.mjs',
   'entitlements.mts',
@@ -132,9 +133,11 @@ const BUNDLED_CORE_FILES = [
   'index.mjs',
   'livekit.mjs',
   'node.mjs',
+  'pictures.mts',
   'portal.mjs',
   'relay.mjs',
   'store.mjs',
+  'subscriptions.mts',
   'traffic.mjs',
   'updateSync.mjs',
   'version.mjs',

@@ -462,7 +462,7 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
   }, 20000)
   probeTimer.unref()
 
-  function attach(socket, secret, access) {
+  function attach(socket, secret, access, streamStopped) {
     const row = get('SELECT id FROM nodes WHERE secret=? AND enabled=1', secret)
     if (!row) return socket.close(4003)
     const nid = row.id
@@ -510,7 +510,10 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
           }
           socket.send(JSON.stringify({ type: 'ack', relay: 1 }))
         } else if (m.type === 'access' && Number.isSafeInteger(m.uid) && Number.isSafeInteger(m.cid)) {
-          socket.send(JSON.stringify({ request: m.request, allowed: !!access(m.uid, m.cid, nid) }))
+          const answer = access(m.uid, m.cid, nid)
+          socket.send(JSON.stringify({ request: m.request, allowed: !!answer, grant: answer?.grant }))
+        } else if (m.type === 'streamStopped' && access(m.uid, m.cid, nid)) {
+          streamStopped?.(m.uid, m.cid, { height: Number(m.height) || 0, mbps: Number(m.mbps) || 0 })
         }
       } catch {
         socket.close(1007)
@@ -529,6 +532,10 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
   function command(nid, data) {
     const socket = peers.get(nid)?.socket
     if (socket?.readyState === 1) socket.send(JSON.stringify(data))
+  }
+  // Gateways before 1.0.50 ignore this and apply a change when the member joins again.
+  function refreshAccess() {
+    for (const nid of peers.keys()) command(nid, { type: 'refresh' })
   }
   function moderate(uid, ids) {
     for (const cid of ids) {
@@ -1013,6 +1020,7 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
     release,
     assigned,
     command,
+    refreshAccess,
     moderate,
     attach,
     acceptRelay,

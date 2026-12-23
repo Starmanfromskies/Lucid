@@ -1,7 +1,26 @@
+import { firstFrame, moves } from './pictures.mts'
+
 const day = 86400000
+// A friend can try VIP once in this period. Taking a pass back within an hour does not count.
+const PASS_REST = 90 * day
+const PASS_UNDO = 3600000
 const premium = { decoration: 'royal', effect: 'eclipse', nameStyle: 'prism' }
 const cosmeticFields = ['decoration', 'scene', 'nameStyle', 'effect']
 const media = ['avatar', 'banner', 'background']
+// The feature behind each visible part of a profile.
+const lookFeature = {
+  decoration: 'profile.frames',
+  scene: 'profile.scenes',
+  nameStyle: 'profile.nameStyles',
+  effect: 'profile.effects',
+  accent: 'profile.colors',
+  color: 'profile.colors',
+  avatar: 'profile.avatar',
+  banner: 'profile.banner',
+  background: 'profile.background',
+}
+// Added to a picture ID in place of an animation its owner may not show.
+const STILL = '.still'
 // Per member: unsaved uploads and the decoded size of every stored image.
 const UNSAVED_PICTURES = 12
 const UNSAVED_GRACE = 10 * 60000
@@ -21,6 +40,10 @@ CREATE TABLE IF NOT EXISTS people (
 CREATE TABLE IF NOT EXISTS passes (
  sender INTEGER REFERENCES users, userId INTEGER PRIMARY KEY REFERENCES users, expires INTEGER
 );
+CREATE TABLE IF NOT EXISTS pass_history (
+ userId INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE, last INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO pass_history SELECT userId,expires-${14 * day} FROM passes;
 CREATE TABLE IF NOT EXISTS boosts (
  id INTEGER PRIMARY KEY, serverId INTEGER REFERENCES servers, userId INTEGER REFERENCES users,
  FOREIGN KEY(serverId,userId) REFERENCES members(serverId,userId) ON DELETE CASCADE
@@ -46,6 +69,27 @@ export function customization({
     const look = JSON.parse(data || '{}')
     if (!isVip) for (const k of cosmeticFields) if (isPremiumCosmetic(k, look[k])) look[k] = ''
     return look
+  }
+  // Pictures never change under their ID, so one look at the first bytes is enough.
+  const motion = new Map()
+  function animated(key) {
+    if (!motion.has(key)) {
+      const head = get('SELECT substr(data,1,90000) AS head FROM pictures WHERE id=?', key)?.head ?? ''
+      motion.set(key, moves(Buffer.from(head.slice(head.indexOf(',') + 1), 'base64')))
+    }
+    return motion.get(key)
+  }
+  // What others see. A locked choice is hidden here and stays saved, so it returns with the access.
+  function shownLook(look, features) {
+    if (!features) return look
+    const out = { ...look }
+    for (const [k, feature] of Object.entries(lookFeature))
+      if (out[k] && features[feature] !== 'enabled') out[k] = ''
+    if (features['profile.vipCosmetics'] !== 'enabled')
+      for (const k of cosmeticFields) if (isPremiumCosmetic(k, out[k])) out[k] = ''
+    if (features['profile.animatedMedia'] !== 'enabled')
+      for (const k of media) if (out[k] && animated(out[k])) out[k] += STILL
+    return out
   }
   const ownerId = () => get("SELECT userId FROM members WHERE role='owner' ORDER BY serverId LIMIT 1")?.userId
   const permanent = (uid) => uid === ownerId() || !!get('SELECT vip FROM people WHERE userId=?', uid)?.vip
@@ -75,7 +119,8 @@ export function customization({
     for (const u of state.users) {
       const meta = get('SELECT joined FROM people WHERE userId=?', u.id)
       if (meta?.joined) u.joined = meta.joined
-      u.vip = vip(u.id)
+      const features = entitlements?.featuresFor(u.id)
+      u.vip = features ? features['profile.vipCosmetics'] === 'enabled' : vip(u.id)
       if (entitlements) u.role = entitlements.roleBadge(entitlements.userRole(u.id))
       if (u.id === me) {
         state.canShare = permanent(me) && (!entitlements || entitlements.allowed(me, 'app.friendPasses'))
@@ -86,9 +131,9 @@ export function customization({
         )?.expires
       }
       for (const p of all('SELECT serverId,data FROM profiles WHERE userId=?', u.id)) {
-        const look = publicLook(p.data, u.vip)
+        const look = features ? shownLook(JSON.parse(p.data || '{}'), features) : publicLook(p.data, u.vip)
         if (!p.serverId) Object.assign(u, look)
-        else {
+        else if (!features || features['profile.serverProfiles'] === 'enabled') {
           const m = scopes.get(p.serverId + '/' + u.id)
           if (m) m.look = look
         }
@@ -112,7 +157,7 @@ export function customization({
     const encoded = data.slice(match[0].length)
     const bytes = Buffer.from(encoded, 'base64')
     const fmt = match[1].toLowerCase()
-    if (entitlements && fmt === 'gif') entitlements.enforce(me, 'profile.animatedMedia')
+    if (entitlements && moves(bytes)) entitlements.enforce(me, 'profile.animatedMedia')
     const signature = { gif: '47494638', png: '89504e470d0a1a0a', jpeg: 'ffd8ff', webp: '52494646' }[fmt]
     requireValue(
       bytes.length <= 8388608 &&
@@ -146,7 +191,9 @@ export function customization({
     return { id: key }
   }
   function picture(me, body) {
-    const key = text(body.id, 32)
+    const asked = text(body.id, 32)
+    const still = asked.endsWith(STILL)
+    const key = still ? asked.slice(0, -STILL.length) : asked
     const owner = get('SELECT userId FROM pictures WHERE id=?', key)?.userId
     if (owner !== me) {
       const linked = all('SELECT serverId,data FROM profiles WHERE userId=?', owner || 0).some((p) => {
@@ -169,7 +216,12 @@ export function customization({
       })
       requireValue(linked, 'Image unavailable.', 404)
     }
-    return get('SELECT data FROM pictures WHERE id=?', key)
+    const stored = get('SELECT data FROM pictures WHERE id=?', key)
+    if (!still || !stored) return stored
+    const comma = stored.data.indexOf(',')
+    const frame = firstFrame(Buffer.from(stored.data.slice(comma + 1), 'base64'))
+    requireValue(frame, 'Image unavailable.', 404)
+    return { data: stored.data.slice(0, comma + 1) + frame.toString('base64') }
   }
   function update(me, body, internal = false) {
     // Older clients sent the current serverId even for a global status edit.
@@ -180,10 +232,12 @@ export function customization({
       return
     }
     if (!internal && entitlements && sid) entitlements.enforce(me, 'profile.serverProfiles')
-    const look = publicLook(
-      get('SELECT data FROM profiles WHERE userId=? AND serverId=?', me, sid)?.data,
-      vip(me),
-    )
+    const saved = get('SELECT data FROM profiles WHERE userId=? AND serverId=?', me, sid)?.data
+    const look = entitlements ? JSON.parse(saved || '{}') : publicLook(saved, vip(me))
+    const seen = shownLook(look, entitlements?.featuresFor(me))
+    // Clients send the whole profile. A value the member did not touch keeps what is saved,
+    // also when a lock hides it at the moment.
+    const same = (k, value) => value === (seen[k] ?? '') || value === (look[k] ?? '')
     const fieldFeature = {
       bio: 'profile.bioAndPronouns',
       pronouns: 'profile.bioAndPronouns',
@@ -204,7 +258,8 @@ export function customization({
     })) {
       if (body[k] === undefined) continue
       const value = text(body[k], max, 0)
-      if (!internal && value && value !== (look[k] ?? '')) {
+      if (same(k, value)) continue
+      if (!internal && value) {
         if (entitlements) {
           entitlements.enforce(me, fieldFeature[k])
           if (isPremiumCosmetic(k, value)) entitlements.enforce(me, 'profile.vipCosmetics')
@@ -217,7 +272,8 @@ export function customization({
     for (const k of ['accent', 'color'])
       if (body[k] !== undefined) {
         requireValue(typeof body[k] === 'string' && /^(#[0-9a-f]{6})?$/i.test(body[k]), 'Invalid color.')
-        if (!internal && entitlements && body[k] && body[k] !== (look[k] ?? '')) {
+        if (same(k, body[k])) continue
+        if (!internal && entitlements && body[k]) {
           entitlements.enforce(me, 'profile.colors')
         }
         look[k] = body[k]
@@ -225,12 +281,13 @@ export function customization({
     for (const k of media)
       if (body[k] !== undefined) {
         const key = text(body[k], 32, 0)
+        if (same(k, key)) continue
         if (key) {
-          const pic = get('SELECT data FROM pictures WHERE id=? AND userId=?', key, me)
-          requireValue(pic, 'Upload your own image first.', 403)
-          if (!internal && entitlements && key !== (look[k] ?? '')) {
+          const own = get('SELECT 1 FROM pictures WHERE id=? AND userId=?', key, me)
+          requireValue(own, 'Upload your own image first.', 403)
+          if (!internal && entitlements) {
             entitlements.enforce(me, 'profile.' + k)
-            if (/^data:image\/gif;/i.test(pic.data || '')) entitlements.enforce(me, 'profile.animatedMedia')
+            if (animated(key)) entitlements.enforce(me, 'profile.animatedMedia')
           }
         }
         look[k] = key
@@ -294,7 +351,8 @@ export function customization({
     const uid = id(body.userId)
     requireValue(permanent(me), 'Only permanent VIP members can share passes.', 403)
     if (body.revoke) {
-      run('DELETE FROM passes WHERE sender=? AND userId=?', me, uid)
+      if (run('DELETE FROM passes WHERE sender=? AND userId=?', me, uid).changes)
+        run('DELETE FROM pass_history WHERE userId=? AND last>?', uid, Date.now() - PASS_UNDO)
       revokeStyle(uid)
       return
     }
@@ -313,7 +371,13 @@ export function customization({
       get('SELECT count(*) n FROM passes WHERE sender=?', me).n < 3,
       'All three friend passes are in use.',
     )
+    const next = (get('SELECT last FROM pass_history WHERE userId=?', uid)?.last ?? 0) + PASS_REST
+    requireValue(
+      next <= Date.now(),
+      `Your friend already tried VIP. They can get another pass from ${new Date(next).toISOString().slice(0, 10)}.`,
+    )
     run('INSERT INTO passes VALUES(?,?,?)', me, uid, Date.now() + 14 * day)
+    run('INSERT OR REPLACE INTO pass_history VALUES(?,?)', uid, Date.now())
   }
   function boost(me, body, internal = false) {
     const sid = id(body.serverId)

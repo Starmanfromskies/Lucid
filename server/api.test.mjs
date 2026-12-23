@@ -52,6 +52,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     INVITE: random(),
     LK_KEY: random(),
     LK_SECRET: random(),
+    CALL_CHECK_MS: 150,
   }
   const exe = join(dir, 'Setup-1.0.exe')
   const manifest = join(dir, 'latest.json')
@@ -82,14 +83,18 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
   const ca = readFileSync(config.TLS_CERT)
   // Records LiveKit room service calls such as RemoveParticipant and DeleteRoom.
   const roomCalls = []
+  // What LiveKit reports about the people in a room.
+  let inRoom = []
   const upstream = createServer((req, res) => {
     if (req.url.startsWith('/rtc')) return res.end('valid')
     let body = ''
     req.setEncoding('utf8')
     req.on('data', (chunk) => (body += chunk))
     req.on('end', () => {
-      roomCalls.push({ method: req.url.split('/').pop(), ...JSON.parse(body || '{}') })
-      res.writeHead(200, { 'content-type': 'application/json' }).end('{}')
+      const method = req.url.split('/').pop()
+      roomCalls.push({ method, ...JSON.parse(body || '{}') })
+      const answer = method === 'ListParticipants' ? { participants: inRoom } : {}
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer))
     })
   })
   const media = new WebSocketServer({ server: upstream })
@@ -190,6 +195,10 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
   const upload = (data, token, status, meta) =>
     fetch('/api/upload', data, token, status, meta).then((body) => JSON.parse(body))
   const voiceOf = async (viewer, uid) => (await viewer('state')).users.find((u) => u.id === uid)?.voiceId
+  const uhdScreen = (uid) => ({
+    identity: String(uid),
+    tracks: [{ sid: 'TR_screen', type: 'VIDEO', source: 'SCREEN_SHARE', width: 3840, height: 2160 }],
+  })
   function waitEvent(ws, type) {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(Error('No ' + type + ' event')), 2000)
@@ -1162,6 +1171,21 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
         remote.send('call')
         assert.equal(String((await echo)[0]), 'call')
         remote.close()
+        // The gateway has no accounts. It gets the limits from the core and reports back to it.
+        await admin('userFeatureOverride', { userId: k, feature: 'stream.uhd4k', state: 'locked' })
+        const own = await client('voice', { channelId, pings: { 0: 1, [nodeId]: 30 } })
+        const limited = new WebSocket(
+          'wss://127.0.0.1:' + node.address().port + '/rtc?access_token=' + own.token,
+          { ca },
+        )
+        sockets.push(limited)
+        await once(limited, 'open')
+        const stopped = waitEvent(peer, 'streamStopped')
+        inRoom = [uhdScreen(k)]
+        assert.deepEqual(await stopped, { type: 'streamStopped', channelId, height: 1440, mbps: 0 })
+        inRoom = []
+        limited.close()
+        await admin('userFeatureReset', { userId: k })
         const got = waitEvent(viaWs, 'messages')
         await ada('send', { channelId, text: 'direct to edge' })
         await got
@@ -1303,6 +1327,111 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
       assert.equal(afterDelete.users.find((u) => u.id === k).roleId, 'user')
     },
   )
+  await t.test('activation codes, timed access, locked calls and hidden paid looks', async () => {
+    const panel = call((await anon('adminLogin', { username: 'ada', password })).token)
+    const admin = (op, b = {}, status = 200) => panel('admin', { op, ...b }, status)
+    const kaiToken = (await anon('login', { username: 'kai', password })).token
+    const buyer = call(kaiToken)
+    const socket = await connect(kaiToken)
+    const seen = async () => (await ada('state')).users.find((u) => u.id === k)
+    const own = async () => (await buyer('state')).users.find((u) => u.id === k)
+    const channelId = (await buyer('state')).servers[0].channels.find((c) => c.type === 'voice').id
+    const joinRtc = (token) => open('/rtc?access_token=' + token)
+    const sources = async () =>
+      (
+        await new TokenVerifier(config.LK_KEY, config.LK_SECRET).verify(
+          (await buyer('voice', { channelId })).token,
+        )
+      ).video.canPublishSources
+    const updates = () =>
+      roomCalls.filter((c) => c.method === 'UpdateParticipant' && c.identity === String(k))
+
+    // Two frames of one pixel.
+    const frame = '21f904010a0000002c0000000001000100000202440100'
+    const head = '47494638396101000100800000ffffff000000'
+    const gif = 'data:image/gif;base64,' + Buffer.from(head + frame + frame + '3b', 'hex').toString('base64')
+    const { id: avatar } = await buyer('uploadPicture', { data: gif })
+    await buyer('profile', { avatar, decoration: 'orbit', bio: 'Hello' })
+    assert.equal(await sources(), undefined)
+    const before = (await buyer('voice', { channelId })).token
+
+    const { roles } = await admin('dashboard')
+    const free = roles.find((r) => r.id === 'user')
+    await admin('roleUpdate', {
+      roleId: 'user',
+      features: {
+        'stream.screenShare': 'locked',
+        'stream.uhd4k': 'locked',
+        'profile.frames': 'locked',
+        'profile.animatedMedia': 'locked',
+      },
+    })
+    const plain = await seen()
+    assert.equal(plain.decoration, '')
+    assert.equal(plain.avatar, avatar + '.still')
+    assert.equal(
+      Buffer.from((await ada('picture', { id: plain.avatar })).data.split(',')[1], 'base64').toString('hex'),
+      head + frame + '3b',
+    )
+    // Saving the profile with what the member sees now keeps the hidden choices.
+    const visible = await own()
+    await buyer('profile', { avatar: visible.avatar, decoration: visible.decoration, bio: 'Still here' })
+    await buyer('profile', { decoration: 'halo' }, 403)
+    await buyer('uploadPicture', { data: gif }, 403)
+
+    assert.deepEqual(await sources(), ['microphone', 'camera'])
+    await assert.rejects(joinRtc(before), /403/)
+    const signal = await joinRtc((await buyer('voice', { channelId })).token)
+
+    // Only the owner panel makes codes. The answer to the panel is the only place that shows them.
+    await buyer('admin', { op: 'codesCreate', roleId: 'pro', days: 30 }, 403)
+    const { codes } = await admin('codesCreate', { roleId: 'pro', days: 30, count: 2, note: 'Test' })
+    const known = JSON.stringify([await admin('codesList'), await admin('dashboard')])
+    for (const code of codes) assert.ok(!known.includes(code.slice(6)))
+    assert.match(known, /2 × Pro, 30 days/)
+
+    roomCalls.length = 0
+    const result = await buyer('redeem', { code: codes[0] })
+    assert.equal(result.role.id, 'pro')
+    await eventually(() => updates().length, 'unlocked sources')
+    assert.deepEqual(updates()[0].permission.canPublishSources ?? [], [])
+    const paid = await buyer('state')
+    assert.equal(paid.features['stream.screenShare'], 'enabled')
+    assert.equal(paid.subscriptions[0].role.id, 'pro')
+    assert.ok(paid.subscriptions[0].expires > Date.now() + 29.9 * 86400000)
+    assert.equal((await ada('state')).subscriptions.length, 0)
+    const full = await seen()
+    assert.equal(full.decoration, 'orbit')
+    assert.equal(full.avatar, avatar)
+    assert.equal(full.bio, 'Still here')
+    assert.equal(full.role.id, 'pro')
+    await buyer('redeem', { code: codes[0] }, 409)
+
+    // The end of a subscription needs no request. The heartbeat only announces it.
+    inspect('UPDATE subscriptions SET expires=? WHERE userId=?', Date.now() - 1, k)
+    assert.equal((await buyer('state')).features['stream.screenShare'], 'locked')
+    assert.equal((await seen()).decoration, '')
+    await eventually(() => updates().length > 1, 'locked sources')
+    assert.deepEqual(updates().at(-1).permission.canPublishSources, ['MICROPHONE', 'CAMERA'])
+    const account = (await admin('dashboard')).users.find((u) => u.id === k)
+    assert.equal(account.roleId, 'user')
+    assert.equal(account.subscriptions[0].roleId, 'pro')
+
+    // A client that ignores the lock on 4K is stopped by the server.
+    await admin('userFeatureOverride', { userId: k, feature: 'stream.screenShare', state: 'enabled' })
+    const stopped = waitEvent(socket, 'streamStopped')
+    inRoom = [uhdScreen(k)]
+    assert.equal((await stopped).height, 1440)
+    assert.ok(!updates().at(-1).permission.canPublishSources.includes('SCREEN_SHARE'))
+    inRoom = []
+
+    for (let i = 0; i < 9; i++) await buyer('redeem', { code: 'LUCID-' + i }, 400)
+    assert.match((await buyer('redeem', { code: codes[1] }, 429)).error, /Too many wrong codes/)
+    signal.close()
+    await admin('userFeatureReset', { userId: k })
+    await admin('roleUpdate', { roleId: 'user', features: free.features })
+  })
+
   await t.test('diagnostics engine submission, feature gating, owner inspection and clearing', async () => {
     const panel = call((await anon('adminLogin', { username: 'ada', password })).token)
     const admin = (op, b = {}, status = 200) => panel('admin', { op, ...b }, status)

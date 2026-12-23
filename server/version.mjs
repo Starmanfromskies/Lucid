@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 export const CORE_FILES = [
   'admin.mjs',
+  'callGuard.mts',
   'customization.mjs',
   'diagnostics.mjs',
   'entitlements.mts',
@@ -12,9 +13,11 @@ export const CORE_FILES = [
   'index.mjs',
   'livekit.mjs',
   'node.mjs',
+  'pictures.mts',
   'portal.mjs',
   'relay.mjs',
   'store.mjs',
+  'subscriptions.mts',
   'traffic.mjs',
   'updateSync.mjs',
   'version.mjs',

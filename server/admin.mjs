@@ -13,6 +13,7 @@ export function administration({
   fleet,
   diagnostics,
   entitlements,
+  subscriptions,
   portal,
   traffic,
   id,
@@ -92,6 +93,7 @@ export function administration({
       ).map((r) => [r.userId, r.bytes]),
     )
     const overrides = entitlements ? entitlements.allUserOverrides() : new Map()
+    const paid = subscriptions.byUser()
     for (const user of users) {
       const role = entitlements ? entitlements.userRole(user.id) : null
       Object.assign(user, events.presence(user.id), {
@@ -99,6 +101,7 @@ export function administration({
         roleId: role?.id ?? 'user',
         role: entitlements ? entitlements.roleBadge(role) : null,
         featureOverrides: overrides.get(user.id) ?? {},
+        subscriptions: paid.get(user.id) ?? [],
       })
     }
     const servers = all(
@@ -138,6 +141,8 @@ export function administration({
       coreName: fleet.coreName(),
       coreSync: events.coreSync?.() ?? null,
       roles: entitlements ? entitlements.listRoles() : [],
+      // Tells the panel that this core has subscriptions and activation codes.
+      subscriptions: true,
       diagnostics: diagnostics ? diagnostics.list(40) : [],
       log: all('SELECT * FROM admin_log ORDER BY id DESC LIMIT 100'),
     }
@@ -172,6 +177,7 @@ export function administration({
       )
       return { sync: sync || events.coreSync?.() || null }
     }
+    if (op === 'codesList') return { codes: subscriptions.listCodes() }
     if (op === 'diagnosticsList') return { reports: diagnostics ? diagnostics.list(b.limit) : [] }
     if (op === 'diagnosticsGet') {
       check(diagnostics, 'Diagnostics unavailable.', 501)
@@ -347,6 +353,7 @@ export function administration({
     if (sid != null) check(server, 'Community not found.')
     if (uid != null) check(user, 'Account not found.')
     let extraTarget = ''
+    let result = {}
     if (
       [
         'nodeAdd',
@@ -379,6 +386,13 @@ export function administration({
     } else if (op === 'roleRestoreDefaults') {
       entitlements.restoreDefaultRoles()
       extraTarget = 'Default roles'
+    } else if (op === 'codesCreate') {
+      const created = subscriptions.createCodes(b)
+      result = { codes: created.codes }
+      extraTarget = created.summary
+    } else if (op === 'codeRevoke') {
+      subscriptions.revokeCode(b)
+      extraTarget = 'Code ' + b.codeId
     } else if (op === 'password' || op === 'create') {
       check(
         typeof b.password === 'string' && b.password.length >= 8 && b.password.length <= 256,
@@ -466,6 +480,12 @@ export function administration({
           extraTarget = 'Reset overrides'
           looks.revokeStyle(uid)
           break
+        case 'subscriptionGrant':
+          extraTarget = subscriptions.grant(uid, b)
+          break
+        case 'subscriptionEnd':
+          extraTarget = subscriptions.end(uid, b)
+          break
         case 'pass':
           check(
             uid !== owner() && !get('SELECT 1 FROM people WHERE userId=? AND vip=1', uid),
@@ -523,7 +543,8 @@ export function administration({
       target,
     )
     events.changed()
-    return {}
+    events.accessChanged?.()
+    return result
   }
   return { owner, admin }
 }

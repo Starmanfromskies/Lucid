@@ -132,6 +132,10 @@ export function startNode(config) {
           ws.send(JSON.stringify({ type: 'access', uid, cid, request }))
         })
       },
+      streamStopped(uid, cid, { height, mbps }) {
+        if (ws?.readyState === 1)
+          ws.send(JSON.stringify({ type: 'streamStopped', uid, cid, height, mbps }))
+      },
     },
     (rx, tx) => nodeTraffic.record('media', rx, tx),
   )
@@ -248,7 +252,8 @@ export function startNode(config) {
           updateFallbacks(m.cores)
         } else if (m.type === 'kick') rtc.kick(m.uid, [m.cid])
         else if (m.type === 'close') rtc.closeRoom(m.cid)
-        else pending.get(m.request)?.(m.allowed === true)
+        else if (m.type === 'refresh') void rtc.refresh()
+        else pending.get(m.request)?.(m.allowed === true && { grant: m.grant })
       } catch {
         socket.terminate()
       }
@@ -315,6 +320,7 @@ export function startNode(config) {
   const origClose = server.close.bind(server)
   server.close = (cb) => {
     closed = true
+    rtc.stop()
     updateSync.stop()
     nodeTraffic.stop()
     relay.stop()
@@ -325,6 +331,7 @@ export function startNode(config) {
   }
   server.on('close', () => {
     closed = true
+    rtc.stop()
     updateSync.stop()
     nodeTraffic.stop()
     relay.stop()

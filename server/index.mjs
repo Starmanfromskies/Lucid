@@ -234,6 +234,8 @@ export function start(config) {
       store.fleet.moderate(null, channelIds)
       for (const cid of channelIds) rtc.closeRoom(cid)
     },
+    // A role, a subscription or a lock changed. Calls in progress follow at once.
+    accessChanged,
     coreVersion: () => version,
     coreHash: () => bundleHash,
     coreSync: () => updateSync?.status() ?? null,
@@ -255,10 +257,23 @@ export function start(config) {
     onTraffic: (rx, tx) => store.traffic.record('updates', rx, tx, null),
   })
   updateSync.start()
-  const access = (uid, cid, nid) => store.voiceAccess(uid, cid) && store.fleet.allowed(uid, cid, nid)
-  const rtc = livekit(config, { voiceAccess: (uid, cid) => access(uid, cid, 0) }, (rx, tx, uid) =>
-    store.traffic.record('media', rx, tx, uid),
+  const access = (uid, cid, nid) =>
+    store.voiceAccess(uid, cid) && store.fleet.allowed(uid, cid, nid) && { grant: store.callGrant(uid) }
+  // Tells the member why their picture stopped.
+  function streamStopped(uid, cid, grant) {
+    const event = { type: 'streamStopped', channelId: cid, height: grant.height, mbps: grant.mbps }
+    for (const ws of wss.clients)
+      if (ws.session?.userId === uid && ws.readyState === WebSocket.OPEN) sendWs(ws, event)
+  }
+  const rtc = livekit(
+    config,
+    { voiceAccess: (uid, cid) => access(uid, cid, 0), streamStopped },
+    (rx, tx, uid) => store.traffic.record('media', rx, tx, uid),
   )
+  function accessChanged() {
+    void rtc.refresh()
+    store.fleet.refreshAccess()
+  }
   const attempts = new Map()
   const heartbeat = setInterval(() => {
     const now = Date.now()
@@ -269,6 +284,11 @@ export function start(config) {
         ws.alive = false
         ws.ping()
       }
+    }
+    // Time ran out or a waiting subscription began.
+    if (store.subscriptions.turned(now)) {
+      changed()
+      accessChanged()
     }
     for (const [ip, record] of attempts) if (record.until <= now) attempts.delete(ip)
     for (const [uid, last] of lastVoice) if (now - last.at >= voiceReturnMs) lastVoice.delete(uid)
@@ -631,7 +651,7 @@ export function start(config) {
       if (!secret) return socket.destroy()
       agents.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate())
-        store.fleet.attach(ws, secret, access)
+        store.fleet.attach(ws, secret, access, streamStopped)
       })
     } else if (path === '/ws') wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws))
     else if (/^\/rtc(?:\/v1)?$/.test(path)) rtc.upgrade(req, socket, head).catch(() => socket.destroy())
@@ -652,6 +672,7 @@ export function start(config) {
     for (const ws of wss.clients) ws.terminate()
     for (const ws of agents.clients) ws.terminate()
     clearInterval(heartbeat)
+    rtc.stop()
     clearTimeout(stateTimer)
     stateTimer = null
     stateDirty = false

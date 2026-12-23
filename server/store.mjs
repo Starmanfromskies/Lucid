@@ -7,6 +7,8 @@ import { AccessToken } from 'livekit-server-sdk'
 import { customization } from './customization.mjs'
 import { createDiagnostics } from './diagnostics.mjs'
 import { createEntitlements } from './entitlements.mts'
+import { createSubscriptions } from './subscriptions.mts'
+import { grantFor, tokenSources } from './callGuard.mts'
 import { createPortal } from './portal.mjs'
 import { createCoreTraffic } from './traffic.mjs'
 import { mkdir, statfs, unlink } from 'node:fs/promises'
@@ -137,7 +139,10 @@ export function createStore(config, events) {
   const get = (sql, ...args) => statement(sql).get(...args)
   const all = (sql, ...args) => statement(sql).all(...args)
   const run = (sql, ...args) => statement(sql).run(...args)
-  const entitlements = createEntitlements({ db, get, all, run, transaction, id, text, requireValue })
+  const helpers = { db, get, all, run, transaction, id, text, requireValue }
+  const entitlements = createEntitlements(helpers)
+  const subscriptions = createSubscriptions(helpers, entitlements)
+  const callGrant = (uid) => grantFor(entitlements.featuresFor(uid))
   const portal = createPortal({
     db,
     run,
@@ -201,7 +206,7 @@ export function createStore(config, events) {
   // Password checks per username, whether or not the account exists. An attempt
   // counts before hashing so parallel guesses cannot pass the limit together.
   const failures = new Map()
-  function attempt(username) {
+  function attempt(username, problem = 'Too many failed sign-in attempts for this username.') {
     const key = username.toLowerCase()
     const now = Date.now()
     let record = failures.get(key)
@@ -214,10 +219,7 @@ export function createStore(config, events) {
     }
     if (record.count >= MAX_FAILURES) {
       const minutes = Math.ceil((record.until - now) / 60000)
-      throw new RequestError(
-        `Too many failed sign-in attempts for this username. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
-        429,
-      )
+      throw new RequestError(`${problem} Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`, 429)
     }
     record.count++
     return () => failures.delete(key)
@@ -236,6 +238,7 @@ export function createStore(config, events) {
     events,
     looks,
     entitlements,
+    subscriptions,
     portal,
     id,
     text,
@@ -447,6 +450,7 @@ export function createStore(config, events) {
       outgoing,
       blocked: blocks,
       nodes: fleet.publicNodes(),
+      subscriptions: subscriptions.mine(me),
     })
   }
 
@@ -707,9 +711,18 @@ export function createStore(config, events) {
         break
       case 'vip':
         looks.grant(me, body)
+        events.accessChanged?.()
         break
+      case 'redeem': {
+        const accepted = attempt('redeem:' + me, 'Too many wrong codes.')
+        result = subscriptions.redeem(me, body.code)
+        accepted()
+        events.accessChanged?.()
+        break
+      }
       case 'pass':
         looks.pass(me, body)
+        events.accessChanged?.()
         break
       case 'boost':
         looks.boost(me, body)
@@ -1007,7 +1020,13 @@ export function createStore(config, events) {
           name: displayName,
           ttl: '5m',
         })
-        token.addGrant({ roomJoin: true, room: `channel-${c.id}`, canPublish: true, canSubscribe: true })
+        token.addGrant({
+          roomJoin: true,
+          room: `channel-${c.id}`,
+          canPublish: true,
+          canSubscribe: true,
+          ...tokenSources(callGrant(me)),
+        })
         return { token: await token.toJwt(), host: route.host, nodeId: route.node, turn: route.turn }
       }
       default:
@@ -1028,6 +1047,8 @@ export function createStore(config, events) {
   return {
     fleet,
     entitlements,
+    subscriptions,
+    callGrant,
     traffic,
     portal,
     login,

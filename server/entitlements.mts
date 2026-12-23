@@ -144,7 +144,8 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     return parseRole(row)
   }
 
-  function effectiveRoleId(uid: number): string {
+  /** The role an account keeps without a subscription. */
+  function permanentRoleId(uid: number): string {
     const explicit = get('SELECT roleId FROM user_roles WHERE userId=?', uid)?.roleId
     if (explicit && get('SELECT 1 FROM app_roles WHERE id=?', explicit)) return explicit
     if (uid === ownerId() && get('SELECT 1 FROM app_roles WHERE id=?', FOUNDER_ROLE_ID))
@@ -155,6 +156,22 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     )
       return VIP_ROLE_ID
     return DEFAULT_ROLE_ID
+  }
+
+  /** A running subscription applies while its role has the higher priority. */
+  function effectiveRoleId(uid: number): string {
+    const permanent = permanentRoleId(uid)
+    const now = Date.now()
+    const paid = get(
+      `SELECT r.id,r.priority FROM subscriptions s JOIN app_roles r ON r.id=s.roleId
+       WHERE s.userId=? AND s.starts<=? AND s.expires>? ORDER BY r.priority DESC LIMIT 1`,
+      uid,
+      now,
+      now,
+    )
+    if (!paid) return permanent
+    const held = get('SELECT priority FROM app_roles WHERE id=?', permanent)?.priority ?? 0
+    return paid.priority > held ? paid.id : permanent
   }
 
   function userRole(uid: number) {
@@ -342,8 +359,19 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
       !existing.isDefault && roleId !== DEFAULT_ROLE_ID,
       'The default User role cannot be deleted.',
     )
+    requireValue(
+      !get('SELECT 1 FROM subscriptions WHERE roleId=? AND expires>?', roleId, Date.now()),
+      'End the subscriptions that use this role first.',
+      409,
+    )
+    requireValue(
+      !get('SELECT 1 FROM activation_codes WHERE roleId=? AND usedAt IS NULL AND revokedAt IS NULL', roleId),
+      'Cancel the unused activation codes for this role first.',
+      409,
+    )
     transaction(() => {
       run('UPDATE user_roles SET roleId=? WHERE roleId=?', DEFAULT_ROLE_ID, roleId)
+      run('DELETE FROM subscriptions WHERE roleId=?', roleId)
       run('DELETE FROM app_roles WHERE id=?', roleId)
     })
     return existing.name
@@ -415,6 +443,7 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
   return {
     listRoles,
     getRole,
+    permanentRoleId,
     effectiveRoleId,
     userRole,
     roleBadge,
