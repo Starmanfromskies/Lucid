@@ -16,6 +16,8 @@ cmp "$base/server/package-lock.json" server/package-lock.json
 test -f server/package.json
 "$base/runtime/bin/node" -e "JSON.parse(require('node:fs').readFileSync('server/package.json','utf8'))"
 for file in server/*.mjs; do "$base/runtime/bin/node" --check "$file"; done
+# node --check accepts broken .mts files, so strip the types instead.
+"$base/runtime/bin/node" --no-warnings -e "const strip=require('node:module').stripTypeScriptTypes;for(const f of process.argv.slice(1))strip(require('node:fs').readFileSync(f,'utf8'))" server/*.mts
 # Never replace newer modules with the older ones from an outdated panel.
 have=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' "$base/server/package.json" 2>/dev/null | head -n 1 || true)
 ship=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' server/package.json | head -n 1)
@@ -70,7 +72,9 @@ rollback(){
 trap rollback ERR HUP INT TERM
 stage=upgrade
 echo LUCID_STEP upgrade >&2
-install -m 0644 server/*.mjs server/package.json "$base/server/"
+install -m 0644 server/*.mjs server/*.mts server/package.json "$base/server/"
+# Replaced by entitlements.mts. The rollback copy still has it.
+rm -f -- "$base/server/entitlements.mjs"
 install -m 0755 lucid-turn "$base/lucid-turn"
 install -m 0600 turn.env "$base/turn.env"
 install -m 0644 lucid-turn.service "$unit"

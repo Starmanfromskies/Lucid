@@ -157,14 +157,13 @@ async function freeNodePort(host = '127.0.0.1', startPort = 21100) {
   throw Error('No free media node port available')
 }
 
-test('server/version.mjs lists all 15 server modules sorted and hashes CRLF identically to LF', (t) => {
-  assert.equal(CORE_FILES.length, 15)
+test('server/version.mjs lists every server module sorted and hashes CRLF identically to LF', (t) => {
   assert.deepEqual(CORE_FILES, [...CORE_FILES].sort())
   const expectedPkgVersion = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')).version
   assert.equal(coreVersion(), expectedPkgVersion)
 
   const actualServerModules = readdirSync(import.meta.dirname)
-    .filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs'))
+    .filter((f) => /\.m[jt]s$/.test(f) && !/\.(test|d)\.m[jt]s$/.test(f))
     .sort()
   assert.deepEqual(CORE_FILES, actualServerModules)
 

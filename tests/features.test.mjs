@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { stripTypeScriptTypes } from 'node:module'
 import {
   BADGE_PLACEMENTS,
   BADGE_SIZES,
@@ -15,6 +16,7 @@ import {
   featureMessage,
   resolveFeatures,
 } from '../server/features.mjs'
+import { CORE_FILES } from '../server/version.mjs'
 
 test('default roles cover Founder, Co-Founder, VIP, Pro, Plus, Beta-Tester and default User', () => {
   const names = DEFAULT_ROLES.map((r) => r.name)
@@ -63,8 +65,24 @@ test('feature registry stays synchronized with TypeScript declarations and Admin
   }
   const remote = readFileSync(resolve('admin/remote.cjs'), 'utf8')
   assert.match(remote, /server\/features\.mjs/)
-  assert.match(remote, /server\/entitlements\.mjs/)
+  assert.match(remote, /server\/entitlements\.mts/)
   assert.match(remote, /server\/diagnostics\.mjs/)
+})
+
+test('every server module is hashed, deployed and packaged, in JavaScript or TypeScript', () => {
+  const modules = readdirSync('server')
+    .filter((f) => /\.m[jt]s$/.test(f) && !/\.(test|d)\.m[jt]s$/.test(f))
+    .sort()
+  assert.deepEqual([...CORE_FILES].sort(), modules)
+  const names = (file, pattern) => [...readFileSync(file, 'utf8').matchAll(pattern)].map((m) => m[1]).sort()
+  assert.deepEqual(names('admin/remote.cjs', /'server\/([\w-]+\.m[jt]s)'/g), modules)
+  assert.deepEqual(names('admin/verify-build.cjs', /'server\/([\w-]+\.m[jt]s)'/g), modules)
+  const main = readFileSync('admin/main.cjs', 'utf8')
+  const bundled = main.slice(main.indexOf('BUNDLED_CORE_FILES = ['), main.indexOf('function computeCoreHash'))
+  assert.deepEqual([...bundled.matchAll(/'([\w-]+\.m[jt]s)'/g)].map((m) => m[1]).sort(), modules)
+  // Node strips the types at run time, so syntax that needs a compiler (enum, namespace) cannot be used.
+  for (const file of modules.filter((f) => f.endsWith('.mts')))
+    assert.doesNotThrow(() => stripTypeScriptTypes(readFileSync('server/' + file, 'utf8')), file)
 })
 
 test('feature resolution honors role defaults, per-user overrides and unavailable/locked messages', () => {

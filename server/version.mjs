@@ -6,7 +6,7 @@ export const CORE_FILES = [
   'admin.mjs',
   'customization.mjs',
   'diagnostics.mjs',
-  'entitlements.mjs',
+  'entitlements.mts',
   'features.mjs',
   'fleet.mjs',
   'index.mjs',

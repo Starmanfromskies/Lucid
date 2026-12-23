@@ -61,6 +61,8 @@ export PATH="$PWD/bundle/runtime/bin:$PATH"
 step dependencies
 (cd server && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --cache "$work/npm-cache")
 for file in server/*.mjs; do node --check "$file"; done
+# node --check accepts broken .mts files, so strip the types instead.
+node --no-warnings -e "const strip=require('node:module').stripTypeScriptTypes;for(const f of process.argv.slice(1))strip(require('node:fs').readFileSync(f,'utf8'))" server/*.mts
 mv server bundle/server
 chmod -R a+rX bundle/server bundle/runtime
 install -m 0644 core.crt bundle/core.crt

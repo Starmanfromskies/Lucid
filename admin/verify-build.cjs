@@ -51,7 +51,7 @@ function verifyPackaged(unpackedDir = path.resolve(__dirname, '../release/admin/
     'server/customization.mjs',
     'server/diagnostics.mjs',
     'server/features.mjs',
-    'server/entitlements.mjs',
+    'server/entitlements.mts',
     'server/portal.mjs',
     'server/traffic.mjs',
     'server/updateSync.mjs',

@@ -13,6 +13,16 @@ import {
   normalizeRoleFeatures,
   resolveFeatures,
 } from './features.mjs'
+import type {
+  AppRole,
+  BadgePlacement,
+  BadgeSize,
+  FeatureKey,
+  FeatureMap,
+  FeatureState,
+  RoleBadgeInfo,
+} from './features.mjs'
+import type { FeatureStates, Row, StoreContext } from './types.d.mts'
 
 const schema = `
 CREATE TABLE IF NOT EXISTS app_meta (
@@ -45,7 +55,7 @@ CREATE TABLE IF NOT EXISTS user_feature_overrides (
 );
 `
 
-function slugify(name) {
+function slugify(name: string) {
   return name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -53,10 +63,12 @@ function slugify(name) {
     .slice(0, 32)
 }
 
-export function createEntitlements({ db, get, all, run, transaction, text, requireValue, id }) {
+export type Entitlements = ReturnType<typeof createEntitlements>
+
+export function createEntitlements({ db, get, all, run, transaction, text, requireValue, id }: StoreContext) {
   db.exec(schema)
 
-  function insertRole(role, now = Date.now()) {
+  function insertRole(role: AppRole, now = Date.now()) {
     run(
       `INSERT OR IGNORE INTO app_roles(
         id,name,description,priority,isDefault,badgeStyle,badgeEmoji,badgeText,badgePlacement,badgeSize,features,updatedAt
@@ -93,9 +105,10 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
 
   seedDefaults(false)
 
-  const ownerId = () => get("SELECT userId FROM members WHERE role='owner' ORDER BY serverId LIMIT 1")?.userId
+  const ownerId = (): number | undefined =>
+    get("SELECT userId FROM members WHERE role='owner' ORDER BY serverId LIMIT 1")?.userId
 
-  function parseRole(row) {
+  function parseRole(row: Row | undefined): AppRole | null {
     if (!row) return null
     return {
       id: row.id,
@@ -113,7 +126,7 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     }
   }
 
-  function roleBadge(role) {
+  function roleBadge(role: AppRole | null | undefined): RoleBadgeInfo | null {
     if (!role) return null
     return {
       id: role.id,
@@ -126,12 +139,12 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     }
   }
 
-  function getRole(roleId) {
+  function getRole(roleId: string) {
     const row = get('SELECT * FROM app_roles WHERE id=?', roleId)
     return parseRole(row)
   }
 
-  function effectiveRoleId(uid) {
+  function effectiveRoleId(uid: number): string {
     const explicit = get('SELECT roleId FROM user_roles WHERE userId=?', uid)?.roleId
     if (explicit && get('SELECT 1 FROM app_roles WHERE id=?', explicit)) return explicit
     if (uid === ownerId() && get('SELECT 1 FROM app_roles WHERE id=?', FOUNDER_ROLE_ID))
@@ -144,49 +157,50 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     return DEFAULT_ROLE_ID
   }
 
-  function userRole(uid) {
+  function userRole(uid: number) {
     return getRole(effectiveRoleId(uid)) ?? getRole(DEFAULT_ROLE_ID)
   }
 
-  function hasActivePass(uid) {
+  function hasActivePass(uid: number) {
     return !!get('SELECT 1 FROM passes WHERE userId=? AND expires>?', uid, Date.now())
   }
 
-  function userOverrides(uid) {
-    const out = {}
+  function userOverrides(uid: number) {
+    const out: FeatureStates = {}
     for (const row of all('SELECT feature,state FROM user_feature_overrides WHERE userId=?', uid)) {
-      if (FEATURE_MAP[row.feature] && FEATURE_STATES.includes(row.state)) out[row.feature] = row.state
+      if (FEATURE_MAP[row.feature as FeatureKey] && FEATURE_STATES.includes(row.state))
+        out[row.feature as FeatureKey] = row.state
     }
     return out
   }
 
   function allUserOverrides() {
-    const map = new Map()
+    const map = new Map<number, FeatureStates>()
     for (const row of all('SELECT userId,feature,state FROM user_feature_overrides')) {
-      if (!FEATURE_MAP[row.feature] || !FEATURE_STATES.includes(row.state)) continue
+      if (!FEATURE_MAP[row.feature as FeatureKey] || !FEATURE_STATES.includes(row.state)) continue
       if (!map.has(row.userId)) map.set(row.userId, {})
-      map.get(row.userId)[row.feature] = row.state
+      map.get(row.userId)![row.feature as FeatureKey] = row.state
     }
     return map
   }
 
-  function featuresFor(uid) {
+  function featuresFor(uid: number): FeatureMap {
     const role = userRole(uid)
     const overrides = userOverrides(uid)
-    const extra = hasActivePass(uid) ? ['profile.vipCosmetics'] : []
+    const extra: FeatureKey[] = hasActivePass(uid) ? ['profile.vipCosmetics'] : []
     return resolveFeatures(role?.features, overrides, extra)
   }
 
-  function stateOf(uid, key) {
+  function stateOf(uid: number, key: FeatureKey): FeatureState {
     if (!FEATURE_MAP[key]) return 'enabled'
     return featuresFor(uid)[key] ?? 'enabled'
   }
 
-  function allowed(uid, key) {
+  function allowed(uid: number, key: FeatureKey) {
     return stateOf(uid, key) === 'enabled'
   }
 
-  function enforce(uid, key) {
+  function enforce(uid: number, key: FeatureKey) {
     const state = stateOf(uid, key)
     if (state !== 'enabled') {
       requireValue(false, featureMessage(state, FEATURE_MAP[key]?.label), 403)
@@ -196,20 +210,20 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
   function listRoles() {
     const rows = all('SELECT * FROM app_roles ORDER BY priority DESC, isDefault ASC, name COLLATE NOCASE ASC')
     const users = all('SELECT id FROM users')
-    const counts = new Map()
+    const counts = new Map<string, number>()
     for (const u of users) {
       const rid = effectiveRoleId(u.id)
       counts.set(rid, (counts.get(rid) ?? 0) + 1)
     }
     return rows.map((row) => {
-      const role = parseRole(row)
+      const role = parseRole(row)!
       role.memberCount = counts.get(role.id) ?? 0
       return role
     })
   }
 
-  function validateRolePayload(body, existing = null) {
-    const name = body.name !== undefined ? text(body.name, 32, 1) : existing?.name
+  function validateRolePayload(body: Row, existing: AppRole | null = null) {
+    const name = body.name !== undefined ? text(body.name, 32, 1) : existing?.name!
     requireValue(name, 'Enter a role name.')
     const description =
       body.description !== undefined ? text(body.description, 180, 0) : (existing?.description ?? '')
@@ -226,22 +240,24 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
       body.badgeText !== undefined ? text(String(body.badgeText), 28, 0) : (existing?.badgeText ?? name)
     const badgePlacement =
       body.badgePlacement !== undefined
-        ? String(body.badgePlacement)
+        ? (String(body.badgePlacement) as BadgePlacement)
         : (existing?.badgePlacement ?? 'profile')
     requireValue(BADGE_PLACEMENTS.includes(badgePlacement), 'Choose a valid badge placement.')
     const badgeSize =
-      body.badgeSize !== undefined ? String(body.badgeSize) : (existing?.badgeSize ?? 'standard')
+      body.badgeSize !== undefined
+        ? (String(body.badgeSize) as BadgeSize)
+        : (existing?.badgeSize ?? 'standard')
     requireValue(BADGE_SIZES.includes(badgeSize), 'Choose a valid badge size.')
-    let features = existing ? { ...existing.features } : normalizeRoleFeatures(null, 'custom')
+    const features = existing ? { ...existing.features } : normalizeRoleFeatures(null, 'custom')
     if (body.features !== undefined) {
       requireValue(
         body.features && typeof body.features === 'object' && !Array.isArray(body.features),
         'Invalid feature settings.',
       )
       for (const [k, v] of Object.entries(body.features)) {
-        if (!FEATURE_MAP[k]) continue
-        requireValue(FEATURE_STATES.includes(v), `Invalid state for ${k}.`)
-        features[k] = v
+        if (!FEATURE_MAP[k as FeatureKey]) continue
+        requireValue(FEATURE_STATES.includes(v as FeatureState), `Invalid state for ${k}.`)
+        features[k as FeatureKey] = v as FeatureState
       }
     }
     return {
@@ -257,7 +273,7 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     }
   }
 
-  function createRole(body) {
+  function createRole(body: Row) {
     const data = validateRolePayload(body)
     let roleId = body.id ? slugify(String(body.id)) : slugify(data.name)
     if (!roleId) roleId = 'role-' + Date.now().toString(36)
@@ -292,9 +308,9 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     return getRole(roleId)
   }
 
-  function updateRole(body) {
+  function updateRole(body: Row) {
     const roleId = text(body.roleId, 48, 1)
-    const existing = getRole(roleId)
+    const existing = getRole(roleId)!
     requireValue(existing, 'Role not found.', 404)
     const data = validateRolePayload(body, existing)
     const dup = get('SELECT id FROM app_roles WHERE lower(name)=lower(?) AND id!=?', data.name, roleId)
@@ -318,9 +334,9 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     return getRole(roleId)
   }
 
-  function deleteRole(body) {
+  function deleteRole(body: Row) {
     const roleId = text(body.roleId, 48, 1)
-    const existing = getRole(roleId)
+    const existing = getRole(roleId)!
     requireValue(existing, 'Role not found.', 404)
     requireValue(
       !existing.isDefault && roleId !== DEFAULT_ROLE_ID,
@@ -333,7 +349,7 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     return existing.name
   }
 
-  function assignRole(userId, roleId) {
+  function assignRole(userId: unknown, roleId: unknown) {
     const uid = id(userId)
     requireValue(get('SELECT 1 FROM users WHERE id=?', uid), 'Account not found.', 404)
     const rid = text(roleId, 48, 1)
@@ -350,7 +366,7 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     return rid
   }
 
-  function syncLegacyVip(userId, isVip) {
+  function syncLegacyVip(userId: number, isVip: boolean) {
     const current = get('SELECT roleId FROM user_roles WHERE userId=?', userId)?.roleId
     if (isVip) {
       if (!current || current === DEFAULT_ROLE_ID) {
@@ -362,10 +378,10 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     }
   }
 
-  function setUserOverrides(userId, body) {
+  function setUserOverrides(userId: unknown, body: Row) {
     const uid = id(userId)
     requireValue(get('SELECT 1 FROM users WHERE id=?', uid), 'Account not found.', 404)
-    const entries =
+    const entries: [string, any][] | null =
       body.overrides && typeof body.overrides === 'object' && !Array.isArray(body.overrides)
         ? Object.entries(body.overrides)
         : body.feature
@@ -373,8 +389,8 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
           : null
     requireValue(entries && entries.length > 0, 'Specify at least one feature override.')
     transaction(() => {
-      for (const [feature, state] of entries) {
-        requireValue(FEATURE_MAP[feature], `Unknown feature: ${feature}`)
+      for (const [feature, state] of entries!) {
+        requireValue(FEATURE_MAP[feature as FeatureKey], `Unknown feature: ${feature}`)
         if (state === null || state === '' || state === 'inherit') {
           run('DELETE FROM user_feature_overrides WHERE userId=? AND feature=?', uid, feature)
         } else {
@@ -390,7 +406,7 @@ export function createEntitlements({ db, get, all, run, transaction, text, requi
     })
   }
 
-  function resetUserOverrides(userId) {
+  function resetUserOverrides(userId: unknown) {
     const uid = id(userId)
     requireValue(get('SELECT 1 FROM users WHERE id=?', uid), 'Account not found.', 404)
     run('DELETE FROM user_feature_overrides WHERE userId=?', uid)

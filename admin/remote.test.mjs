@@ -23,6 +23,8 @@ test('host validation and generated Bash syntax for every mode', () => {
       assert.match(input, /> server\/traffic\.mjs/)
       assert.match(input, /> server\/updateSync\.mjs/)
       assert.match(input, /> server\/version\.mjs/)
+      assert.match(input, /> server\/entitlements\.mts/)
+      assert.match(input, /stripTypeScriptTypes/)
       assert.match(input, /> server\/package\.json/)
       assert.match(input, /> server\/node\.mjs/)
       assert.match(input, /node"? --check/)
@@ -30,12 +32,12 @@ test('host validation and generated Bash syntax for every mode', () => {
     }
     if (mode === 'upgrade') {
       assert.match(input, /SKIP_PRIMARY_PIN=1/)
-      assert.match(input, /install -o root -g root -m 0644 server\/\*\.mjs server\/package\.json \/opt\/driftcall\/server\//)
+      assert.match(input, /install -o root -g root -m 0644 server\/\*\.mjs server\/\*\.mts server\/package\.json \/opt\/driftcall\/server\//)
       assert.match(input, /drift-media\.service\.d\/traffic\.conf/)
       assert.match(input, /systemctl set-property drift-media\.service IPAccounting=yes/)
     }
     if (mode === 'gateway') {
-      assert.match(input, /install -m 0644 server\/\*\.mjs server\/package\.json "\$base\/server\/"/)
+      assert.match(input, /install -m 0644 server\/\*\.mjs server\/\*\.mts server\/package\.json "\$base\/server\/"/)
       assert.match(input, /StateDirectory=lucid-media lucid-media\/updates/)
       assert.match(input, /TRAFFIC_STATE_FILE=\/var\/lib\/lucid-media\/traffic-state\.json/)
       assert.match(input, /lucid-livekit\.service\.d\/traffic\.conf/)

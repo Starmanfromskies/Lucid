@@ -36,7 +36,7 @@ module.exports = {
         'icon.png',
       ],
     },
-    { from: '../server', to: 'server', filter: ['*.mjs', '!*.test.mjs', 'package*.json'] },
+    { from: '../server', to: 'server', filter: ['*.mjs', '*.mts', '!*.d.mts', '!*.test.mjs', 'package*.json'] },
     {
       from: '../ops',
       to: 'ops',

@@ -109,7 +109,7 @@ A game frame contains type game, a title in name and previous elapsed seconds in
 
 ## Application roles, badges and feature flags (APP control)
 
-The canonical feature catalog, 7 default roles (`founder`, `co-founder`, `vip`, `pro`, `plus`, `beta-tester`, `user`), and 20 animated badge styles live in [features.mjs](features.mjs) and are persisted by [entitlements.mjs](entitlements.mjs) in `app_roles`, `user_roles`, and `user_feature_overrides`.
+The canonical feature catalog, 7 default roles (`founder`, `co-founder`, `vip`, `pro`, `plus`, `beta-tester`, `user`), and 20 animated badge styles live in [features.mjs](features.mjs) and are persisted by [entitlements.mts](entitlements.mts) in `app_roles`, `user_roles`, and `user_feature_overrides`.
 
 - Newly registered accounts without an assigned role resolve to the default `user` role. The first community owner defaults to `founder`, and legacy permanent VIP accounts resolve to `vip`.
 - Each feature resolves to one of four states: `enabled`, `locked`, `disabled`, or `hidden`.

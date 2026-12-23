@@ -10,7 +10,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "dev": "vite build && electron .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json",
     "test:ui": "node tests/ui/run.mjs && node tests/ui/chat.mjs && node tests/ui/gifs.mjs && node tests/ui/themes.mjs && node tests/ui/motion.mjs",
     "test": "node --test server/*.test.mjs tests/*.test.mjs",
     "format": "prettier --write src server desktop ops tests vite.config.mjs",

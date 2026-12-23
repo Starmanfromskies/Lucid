@@ -19,6 +19,8 @@ export PATH=/opt/driftcall/runtime/bin:$PATH
 test -f server/package.json
 node -e "JSON.parse(require('node:fs').readFileSync('server/package.json','utf8'))"
 for file in server/*.mjs; do node --check "$file"; done
+# node --check accepts broken .mts files, so strip the types instead.
+node --no-warnings -e "const strip=require('node:module').stripTypeScriptTypes;for(const f of process.argv.slice(1))strip(require('node:fs').readFileSync(f,'utf8'))" server/*.mts
 # Never replace newer modules with the older ones from an outdated panel.
 have=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' /opt/driftcall/server/package.json 2>/dev/null | head -n 1 || true)
 ship=$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' server/package.json | head -n 1)
@@ -48,7 +50,9 @@ cp -a "$(dirname "$db")" "$save/data"
 node backup.mjs --db "$db" --dir "$save/checked" --keep 1
 stage=upgrade
 echo "LUCID_STEP upgrade" >&2
-install -o root -g root -m 0644 server/*.mjs server/package.json /opt/driftcall/server/
+install -o root -g root -m 0644 server/*.mjs server/*.mts server/package.json /opt/driftcall/server/
+# Replaced by entitlements.mts. The rollback copy still has it.
+rm -f -- /opt/driftcall/server/entitlements.mjs
 mkdir -p /etc/systemd/system/drift-media.service.d
 printf '[Service]\nIPAccounting=yes\n' >/etc/systemd/system/drift-media.service.d/traffic.conf
 systemctl daemon-reload
