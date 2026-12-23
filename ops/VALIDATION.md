@@ -1,3 +1,12 @@
+# Lucid 1.0.50 and Admin 1.0.12
+
+- 236 Node tests passed with one platform skip, and both browser suites passed, including the subscription card, the notice after a stopped stream and the Admin code screens. The packaged audio check passed on Windows.
+- The 1.0.47 modules created a database. The new modules opened it with the same state and messages. After a rollback the messages were intact and the buyer was a normal User. After a second upgrade the subscription was back.
+- The still picture of an animated GIF, PNG and WebP was checked with ffmpeg: one frame with the pixels of the original's first frame.
+- The Windows update rebuilt the full installer from 1.0.49, and the Admin update from 1.0.9 to 1.0.11. Older clients download the full installer.
+- Not tested: ending a share or changing the allowed sources in a call on a real LiveKit server. The tests use a stand-in that records the requests. With the default features no account has a limit, and voice tokens are the same as before.
+- The server cannot see the frame rate of a stream. The bitrate and the camera size are what the client announces.
+
 # Lucid 1.0.49
 
 - The Windows client ran against a disposable local core with two accounts. Photos sent by one account opened in the other's conversation without a download step. The full-window viewer opened, and a mouse click on its button switched to full screen. Windows reported its buttons as ordinary clickable area although they lie over the title bar.
