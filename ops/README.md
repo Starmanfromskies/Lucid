@@ -88,7 +88,7 @@ On Windows x64, `npm run release:windows` builds the complete installer and bloc
 
 lucidapp.ir offers the Windows and Linux downloads. `lucid-site.service` runs [serve.mjs](lucidapp-site/serve.mjs) from /opt/lucid-site on Node 24, with `PORT=8080 HOST=0.0.0.0 SITE_CACHE=1`, behind ArvanCloud.
 
-- `lucid-site-sync.timer` fetches `index.html` and `assets/site.js` from `main` and the release list from GitHub every five minutes. [deploy-lucidapp-site.sh](deploy-lucidapp-site.sh) installs it. A push to `main` therefore changes the live page. The sync keeps the old file when `index.html` has no `data-i18n=` or `site.js` has no repository name.
+- `lucid-site-sync.timer` fetches `index.html` and `assets/site.js` from `main` and the release list from GitHub every five minutes. [deploy-lucidapp-site.sh](deploy-lucidapp-site.sh) installs it. A push to `main` therefore changes the live page. Raise the `?v=` number of `site.js` in `index.html` with every change to the script, because the CDN and browsers keep the old address for an hour. The sync keeps the old file when `index.html` has no `data-i18n=` or `site.js` has no repository name.
 - The sync leaves `serve.mjs` alone. Copy that file yourself after a change and restart the service.
 - [tests/site.test.mjs](../tests/site.test.mjs) checks both files, the translations and the server.
 
