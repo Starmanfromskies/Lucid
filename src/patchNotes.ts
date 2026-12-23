@@ -14,6 +14,25 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.50',
+    date: '2026-12-24',
+    title: 'Subscriptions and Activation Codes',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Settings, My account has a Subscription card. Enter an activation code there and see until when your role is active.',
+      },
+      {
+        kind: 'improved',
+        text: 'If your stream goes above what your role allows, Lucid now tells you the limit instead of just stopping.',
+      },
+      {
+        kind: 'improved',
+        text: 'A friend can get one VIP pass every 90 days. Taking a pass back within an hour does not count.',
+      },
+    ],
+  },
+  {
     version: '1.0.49',
     date: '2026-12-24',
     title: 'Photos Open in the Chat, a New Look and Built-in GIFs',

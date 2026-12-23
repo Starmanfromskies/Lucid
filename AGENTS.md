@@ -29,6 +29,7 @@ This directory is the complete, independent Driftcall Git checkout. Opening the 
 | Color themes | [src/themes.ts](src/themes.ts), [src/Appearance.tsx](src/Appearance.tsx), [src/appearance.css](src/appearance.css), [tests/themes.test.mjs](tests/themes.test.mjs), [tests/ui/themes.mjs](tests/ui/themes.mjs) |
 | Clearwave and speaking indicators | [src/Clearwave.tsx](src/Clearwave.tsx), [src/wave.ts](src/wave.ts), [src/Appearance.tsx](src/Appearance.tsx), [tests/tray.test.mjs](tests/tray.test.mjs) |
 | Owner panel and call routing | [admin](admin/package.json), [APP control](admin/ui/AppControl.tsx), [owner commands](server/admin.mjs), [feature registry](server/features.mjs), [entitlements](server/entitlements.mts), [role badges](src/RoleBadge.tsx), [feature gates](src/FeatureGate.tsx), [routing](server/fleet.mjs), [media gateway](server/node.mjs), [node discovery](desktop/network.cjs), [operations](ops/README.md#lucid-admin-and-call-servers) |
+| Subscriptions, activation codes and call limits | [subscriptions](server/subscriptions.mts), [call guard](server/callGuard.mts), [still pictures](server/pictures.mts), [subscription card](src/Subscription.tsx), [Admin screens](admin/ui/Subscriptions.tsx), [API](server/API.md#subscriptions-activation-codes-and-call-limits-1050), [tests](server/subscriptions.test.mjs) |
 | Lucid Portal (live zero-update content) | [src/portal.ts](src/portal.ts), [src/portalModel.ts](src/portalModel.ts), [src/cosmetics/portalRenderers.tsx](src/cosmetics/portalRenderers.tsx), [src/cosmetics/portal.css](src/cosmetics/portal.css), [src/launchPhrases.ts](src/launchPhrases.ts), [tests/portal.test.mjs](tests/portal.test.mjs) |
 | Installer and in-app updates | [desktop/update.cjs](desktop/update.cjs), [build/installer.nsh](build/installer.nsh), [ops/delta.cjs](ops/delta.cjs), [ops/Update.cs](ops/Update.cs), [ops/release.cjs](ops/release.cjs), [ops/publish.cjs](ops/publish.cjs), [ops/verify-update.cjs](ops/verify-update.cjs) |
 | Website lucidapp.ir | [page](ops/lucidapp-site/index.html), [script](ops/lucidapp-site/assets/site.js), [server](ops/lucidapp-site/serve.mjs), [site test](tests/site.test.mjs), [operations](ops/README.md#website) |
@@ -74,6 +75,16 @@ Every coding agent and developer adding, renaming, or changing **any** user-faci
    - Always run `npm.cmd --prefix admin run typecheck`, `npm.cmd --prefix admin test`, `npm.cmd --prefix admin run test:ui`, and `node admin/verify-build.cjs` (after building Admin) so missing runtime dependencies (such as `ssh2` transitive deps `asn1`, `bcrypt-pbkdf`, `safer-buffer`, `tweetnacl`) can never prevent `Lucid Admin.exe` from opening.
 5. **Verify sync via tests**: Run `npm.cmd test` (includes [tests/features.test.mjs](tests/features.test.mjs) and [server/api.test.mjs](server/api.test.mjs)) and `npm.cmd run test:ui` before considering any feature complete.
 
+## Language policy
+
+- New server modules: TypeScript (`.mts`), erasable syntax only (no `enum`). Node 24 runs them without a build. Add each one to the deploy lists named above and give it tests. `npm.cmd run typecheck` covers them through [server/tsconfig.json](server/tsconfig.json).
+- `node --check` accepts broken `.mts` files. The upgrade scripts check them with `stripTypeScriptTypes` instead.
+- Existing `.mjs` modules: small fixes stay in place. Convert on a major change, in a separate commit with no behavior change.
+- Client UI: TypeScript/React. Electron shell: CommonJS. Relay: Go.
+- Rust: only for a native module with a measured performance need and the owner's approval.
+- Paid features: decided and enforced on the server, in any language. A lock in the client is a courtesy to the member, never the protection.
+- Never rewrite a working part only to change its language.
+
 ## Working from this folder
 
 ### Standing release preference
@@ -107,6 +118,10 @@ For every desktop version include both Linux x64 packages, their SHA256SUMS file
 
 ## Behavior worth preserving
 
+- A role comes from the permanent assignment or from a running subscription, whichever has the higher priority. Ask `entitlements` for the result and never read `user_roles` directly. The end date is checked on every read, so nothing has to run when a subscription ends. The heartbeat only announces it.
+- Activation codes are stored as SHA-256 digests. The answer to `codesCreate` is the only place that shows them. Keep them out of logs and the dashboard.
+- [server/callGuard.mts](server/callGuard.mts) puts the allowed sources into every voice token and follows changes during a call. LiveKit measures the picture size of a screen share itself. The bitrate and the camera size are what the client announces, and the frame rate is not visible to the server. A gateway enforces this only after its own upgrade.
+- A locked look is hidden when others read the profile and stays saved. It returns with the access. Clients send the whole profile, so `update()` keeps every value the member did not change.
 - Lucid 1.0.22 sets a single core-only PAC proxy on startup. Change the destination of new CONNECT sockets without flushing active chat or LiveKit sessions. Scheduled probes require three consecutive misses to abandon a verified path. A failed dial can reroute before delivering any client bytes. A configured HTTPS_PROXY can carry gateway TLS after a direct handshake failure. Preserve both certificate checks and NO_PROXY.
 
 - Linux x64 uses `npm run build:linux` on a Linux host with its own dependencies. [Linux packaging and validation](README.md#linux-x64) covers the AppImage, Debian package, SHA-256 file and Xvfb tests. Publish these to the same GitHub release as Windows. Keep Linux out of the signed Windows executable feed. `desktop/linux.cjs` handles GitHub checks, XDG startup and keyring selection. `desktop/linux-games.cjs` reads same-user executable links and Steam manifests. Keep the Linux desktop entry and WM_CLASS lowercase `lucid`.

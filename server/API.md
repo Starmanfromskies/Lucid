@@ -60,6 +60,20 @@ type State = {me:number,ownerId:number,canShare:boolean,features?:Record<string,
 | react | {messageId,emoji} | Toggle up to 32 UTF-16 code units. An exclamation mark prefix selects a super reaction. A message holds at most 20 different emoji strings, and a super reaction counts separately. Adding a 21st returns 400. Adding or removing an emoji already on the message still works. |
 | voice | {channelId} | {token:string} LiveKit, use same wss host root, identity = String(user.id) |
 
+## Subscriptions, activation codes and call limits (1.0.50)
+
+| Action | Body | Returns |
+|---|---|---|
+| redeem | {code} | {role,days,subscriptions}. 400 for an unknown or cancelled code, 409 for a used one or a role that the permanent role already covers, 429 after 10 wrong codes in 15 minutes. |
+
+- State adds `subscriptions`, for the signed-in account only: `[{role,starts,expires}]` in Unix milliseconds. The first one runs now. A role with a higher priority runs first and the time left on the others continues after it. More time for the same role extends it. The field is missing on older servers.
+- Voice tokens carry `canPublishSources` when the role may not use the camera, screen sharing or system audio. Signaling with a token that allows more than the role does is refused with 403. A change of role or the end of a subscription reaches calls in progress.
+- `{type:"streamStopped",channelId,height,mbps}` tells a member that the server ended their screen share because it stayed above the limit of the role at two checks, eight seconds apart by default. 0 means no limit. Sharing is paused for 60 seconds. Set CALL_CHECK_MS in service.env to change the interval.
+- `profile` may return a picture ID ending in `.still`. `picture` serves the first frame of the animated original for it. Sending that ID back keeps the original.
+- A friend can receive one VIP pass every 90 days. A pass taken back within an hour does not count.
+- `POST /api/admin` adds `codesList`, `codesCreate {roleId,days,count?,note?}`, `codeRevoke {codeId}`, `subscriptionGrant {userId,roleId,days}` and `subscriptionEnd {userId,roleId}`. The dashboard has `subscriptions: true`, and each user has `subscriptions` and `permanentRoleId`. Founder and User cannot be sold. Days are 1 to 3660, and one request makes up to 200 codes.
+- Gateways receive the limits with each access answer and a `refresh` message after a change, and report `streamStopped`. A gateway before 1.0.50 keeps working and ignores both.
+
 ## Owner administration and regional calls (1.0.10)
 
 - POST `/api/adminLogin` with username and password. Only the current owner of the first community receives an eight-hour administrative session. POST `/api/admin` with that bearer and `{"op":"dashboard"}` for account, community, machine and audit data. Regular sessions get 403, including the owner's chat session. The server checks ownership on each command and clears panel grants on an ownership change. Mutations are enumerated in [admin.mjs](admin.mjs). No SSH password or key travels through this API.
