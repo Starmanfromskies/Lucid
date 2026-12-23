@@ -193,6 +193,9 @@ export const webBridge: Window['drift'] = {
   async init() {
     return { version, token: readSession(), invite: '' }
   },
+  async savedSession() {
+    return readSession()
+  },
   async gpuInfo(): Promise<GpuInfo | null> {
     try {
       const canvas = document.createElement('canvas')

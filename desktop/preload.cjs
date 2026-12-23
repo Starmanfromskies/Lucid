@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('drift', {
   ...Object.fromEntries(
     [
       'init',
+      'savedSession',
       'gpuInfo',
       'probeNodes',
       'route',

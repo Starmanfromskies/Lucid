@@ -241,9 +241,14 @@ button svg {
   padding: 36px;
   overflow: auto;
 }
-.access form {
+.access form,
+.keyring {
   width: min(360px, 100%);
   margin: auto;
+}
+.keyring svg:first-child {
+  color: var(--green);
+  margin-bottom: 18px;
 }
 .access h1 {
   font-size: 30px;

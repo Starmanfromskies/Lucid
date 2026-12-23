@@ -1,3 +1,12 @@
+# Lucid 1.0.48
+
+- A GNOME desktop with automatic login left its keyring locked for 1.5 minutes, 71 minutes and 5.5 hours after three starts. Its journal shows the PAM unlock failure, then Lucid 1.0.43 answering nothing until the keyring opened. The same call was still in 1.0.47.
+- [tests/keyring-smoke.sh](../tests/keyring-smoke.sh) reproduces this on Ubuntu 24.04 with a real GNOME keyring and its password prompt. With 1.0.47 the main process stopped for 21.8 seconds, the time the prompt stayed open. With 1.0.48 the longest pause was 0.1 seconds. Entering the password opened the account. Dismissing the prompt opened the sign-in form and kept the saved session.
+- Sessions saved by 1.0.47 open in 1.0.48 and the other way round, so a rollback keeps members signed in.
+- The same test ends the page process three times. Lucid reloads the first two by itself. After the third, 1.0.47 stayed empty when Lucid was opened again and 1.0.48 came back. On a busy Windows PC Electron reported a dead page up to three seconds late, so an attempt within that time can need a second try.
+- 226 Node tests passed with one platform skip. The browser suite, including the new keyring screen, all 21 themes on 32 screens and the motion test passed. The motion test fails on a loaded PC because it measures single frames. Run it alone.
+- Not tested: KWallet, which keeps the earlier storage calls and can still wait for a locked wallet, and the graphics failure that ended the page process on that desktop on December 19.
+
 # Lucid 1.0.22
 
 - Windows and Ubuntu 24.04 under WSL each passed 80 Node tests with one platform skip. The browser suite passed including the Linux in-call install prompt. Packaged audio smoke checks passed 40 rows on each platform. Linux packaged launch and update prompt passed. Windows reconstructed the installer from 1.0.19 through 1.0.21.

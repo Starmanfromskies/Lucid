@@ -22,11 +22,16 @@ jobs:
       - name: Install Linux packaging and Xvfb tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libfuse2t64 rpm fakeroot dpkg squashfs-tools
+          sudo apt-get install -y xvfb libfuse2t64 rpm fakeroot dpkg squashfs-tools gnome-keyring gcr openbox xdotool dbus
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:linux
+      - name: Start the built app against a locked keyring
+        run: |
+          # Ubuntu 24.04 blocks the Chromium sandbox for binaries outside an installed package.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bash tests/keyring-smoke.sh --packaged
       - name: Generate SHA256SUMS
         run: |
           VERSION=$(node -p "require('./package.json').version")

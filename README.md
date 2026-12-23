@@ -27,8 +27,11 @@ Use Node.js 24 and npm on a Linux x64 build host with GTK 3, NSS, ALSA and the E
 ```sh
 xvfb-run -a node_modules/electron/dist/electron tests/linux-smoke.cjs --packaged
 xvfb-run -a node_modules/electron/dist/electron tests/audio-smoke.cjs --packaged
+bash tests/keyring-smoke.sh --packaged
 (cd release && sha256sum Lucid-1.0.26-linux-*.AppImage Lucid-1.0.26-linux-*.deb > Lucid-1.0.26-linux-SHA256SUMS.txt)
 ```
+
+The last test also needs dbus, gnome-keyring, gcr, openbox and xdotool. It starts Lucid with a private GNOME keyring that is locked, answers the password prompt and fails if the main process pauses for three seconds. It also crashes the window and opens Lucid again. The [Linux workflow](.github/workflows/linux-release.yml) runs it on every version tag.
 
 Copy both packages and checksums to the signing workstation's release/ directory. Run `npm run sign:linux` with the release key outside the checkout. Upload all four Linux files including Lucid-1.0.26-linux-update.json to the matching GitHub version tag. Future versions must substitute their own version in every filename. Without a matching manifest the client skips that release. For rollback, quit Lucid and reinstall a previously verified package or restore the earlier AppImage. The Linux profile lives in `$XDG_CONFIG_HOME/lucid` or `~/.config/lucid`. Keep a backup before downgrading.
 

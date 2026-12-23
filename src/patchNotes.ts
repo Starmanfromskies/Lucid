@@ -14,6 +14,25 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.48',
+    date: '2026-12-23',
+    title: 'Lucid Opens Even When Your Linux Keyring Is Locked',
+    changes: [
+      {
+        kind: 'fixed',
+        text: 'On Linux desktops that sign in automatically, Lucid no longer freezes at startup until the system keyring is unlocked. The windows and the tray keep working, a new screen tells you the keyring is locked, and your account opens by itself once you enter the keyring password.',
+      },
+      {
+        kind: 'new',
+        text: 'You can sign in with your password while the keyring is locked. Lucid saves the new sign-in as soon as the keyring opens.',
+      },
+      {
+        kind: 'fixed',
+        text: 'Opening Lucid again after its window crashed reloads the window instead of showing an empty one.',
+      },
+    ],
+  },
+  {
     version: '1.0.47',
     date: '2026-12-23',
     title: 'Twenty New Themes Across the Whole App',

@@ -34,6 +34,7 @@ const {
 } = require('./launch-health.cjs')
 const { normal, minimum, destination, splashOptions } = require('./launch.cjs')
 const network = require('./network.cjs')
+const { createSessionStore } = require('./session-store.cjs')
 const { appId, taskbarDetails, brandWindow } = require('./identity.cjs')
 const linux = process.platform === 'linux' ? require('./linux.cjs') : null
 const reducedMotion = () => systemPreferences.getAnimationSettings?.().prefersReducedMotion ?? false
@@ -104,6 +105,9 @@ function showWindow() {
     return
   }
   if (!win || win.isDestroyed()) return
+  // A crashed page leaves a dead window behind. Opening Lucid again has to bring it back.
+  if (win.webContents.isCrashed())
+    void win.loadFile(path.join(__dirname, '../dist/index.html')).catch(() => {})
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
@@ -169,6 +173,7 @@ async function start() {
     sessionFile = path.join(folder, 'account.bin'),
     inviteFile = path.join(folder, 'owner-invite'),
     settingsFile = path.join(folder, 'settings.json')
+  const sessions = createSessionStore({ file: sessionFile, storage: safeStorage, linux })
   settings = appSettings.load(settingsFile)
   // Not every Linux desktop exposes a tray. Hiding on close is opt-in there.
   if (linux && !fs.existsSync(settingsFile)) settings.closeToTray = false
@@ -606,7 +611,7 @@ async function start() {
           message: 'Signing out and opening login screen…',
           action,
         })
-        fs.rmSync(sessionFile, { force: true })
+        sessions.clear()
         await clearAppCache()
         if (!win.isDestroyed()) {
           void win.loadFile(path.join(__dirname, '../dist/index.html')).catch(() => {})
@@ -907,17 +912,14 @@ async function start() {
       }),
     ])
     health.setStage('init')
-    let invite = '',
-      token = ''
-    try {
-      if (!linux || linux.canSaveSession(safeStorage))
-        token = safeStorage.decryptString(fs.readFileSync(sessionFile))
-    } catch {}
+    const { token, locked } = await sessions.start()
+    let invite = ''
     try {
       invite = fs.readFileSync(inviteFile, 'utf8').trim()
     } catch {}
-    return { version: app.getVersion(), token, invite }
+    return { version: app.getVersion(), token, invite, locked }
   })
+  handle('savedSession', sessions.wait)
   on('launch-stage', (stage) => health.setStage(stage))
   handle('startup-incidents', () => {
     incidentsConsumed = true
@@ -932,7 +934,7 @@ async function start() {
       await clearAppCache()
       if (!win.isDestroyed()) void win.loadFile(path.join(__dirname, '../dist/index.html')).catch(() => {})
     } else if (action === 'reset-session') {
-      fs.rmSync(sessionFile, { force: true })
+      sessions.clear()
       await clearAppCache()
       if (!win.isDestroyed()) void win.loadFile(path.join(__dirname, '../dist/index.html')).catch(() => {})
     } else if (action === 'retry') {
@@ -982,13 +984,9 @@ async function start() {
       return null
     }
   })
-  handle('session', (token) => {
-    if (token) {
-      if (!linux || linux.canSaveSession(safeStorage))
-        fs.writeFileSync(sessionFile, safeStorage.encryptString(token), { mode: 0o600 })
-      else fs.rmSync(sessionFile, { force: true })
-      fs.rmSync(inviteFile, { force: true })
-    } else fs.rmSync(sessionFile, { force: true })
+  handle('session', async (token) => {
+    await sessions.save(token)
+    if (token) fs.rmSync(inviteFile, { force: true })
   })
   handle('copy', (text) => clipboard.writeText(text))
   handle('paste', () => clipboard.readText())

@@ -108,6 +108,23 @@ try {
   await $('.launch[data-phase="ready"]').waitFor({ timeout: 3000 })
   await page.evaluate(() => localStorage.removeItem('chatOpen'))
   console.log('Launch ready with closed chat pane passed')
+  // A locked Linux keyring shows its own screen, then opens the account or the sign-in form.
+  await page.setViewportSize({ width: 1000, height: 660 })
+  await page.goto(url + '?keyring')
+  await page.getByRole('heading', { name: 'Unlock your keyring', exact: true }).waitFor()
+  await shot('keyring-locked')
+  await page.evaluate(() => window.__harness.answerKeyring('a'.repeat(43)))
+  await $('.auth').waitFor({ state: 'detached' })
+  await page.goto(url + '?keyring')
+  await page.waitForFunction(() => window.__harness.answerKeyring)
+  await page.evaluate(() => window.__harness.answerKeyring(''))
+  await page.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor()
+  await page.goto(url + '?keyring')
+  await button('Sign in with password').click()
+  await page.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor()
+  await page.evaluate(() => window.__harness.answerKeyring('a'.repeat(43)))
+  await $('.auth').waitFor({ state: 'detached' })
+  console.log('Locked keyring screen, unlock, dismissal and password sign-in passed')
   await page.setViewportSize({ width: 1000, height: 660 })
   await page.goto(url)
   await $('.dc-row').first().waitFor()
@@ -796,7 +813,9 @@ try {
     })
   }, msgNotes.mention)
   await page.waitForFunction(() => document.querySelector('.dc-header')?.textContent?.includes('clips'))
-  assert.ok(await page.evaluate((id) => window.__harness.dismissedNotifications.includes(id), msgNotes.mention.id))
+  assert.ok(
+    await page.evaluate((id) => window.__harness.dismissedNotifications.includes(id), msgNotes.mention.id),
+  )
   await page.evaluate((note) => {
     window.__harness.notificationAction?.({
       id: note.id,
@@ -831,9 +850,7 @@ try {
       preview: 'New clip posted',
     })
   })
-  await page.waitForFunction(() =>
-    window.__harness.notifications.some((n) => n.id === 'msg:12:903'),
-  )
+  await page.waitForFunction(() => window.__harness.notifications.some((n) => n.id === 'msg:12:903'))
   await $('[data-channel-id="12"]').click()
   await page.waitForFunction(() => window.__harness.dismissedNotifications.includes('msg:12:903'))
   await $('[data-channel-id="10"]').click()
@@ -970,17 +987,20 @@ try {
   // Verify right-click context menus in chat and on messages (including LTR left-aligned items)
   await $('.dc-row').first().click({ button: 'right' })
   await page.locator('.chat-menu[aria-label="Message options"]').waitFor()
-  const menuAlign = await page.locator('.chat-menu button.chat-menu-item').first().evaluate((el) => {
-    const cs = getComputedStyle(el)
-    const btnRect = el.getBoundingClientRect()
-    const iconRect = el.querySelector('svg')?.getBoundingClientRect()
-    return {
-      justifyContent: cs.justifyContent,
-      direction: cs.direction,
-      textAlign: cs.textAlign,
-      iconOffset: iconRect ? Math.round(iconRect.left - btnRect.left) : -1,
-    }
-  })
+  const menuAlign = await page
+    .locator('.chat-menu button.chat-menu-item')
+    .first()
+    .evaluate((el) => {
+      const cs = getComputedStyle(el)
+      const btnRect = el.getBoundingClientRect()
+      const iconRect = el.querySelector('svg')?.getBoundingClientRect()
+      return {
+        justifyContent: cs.justifyContent,
+        direction: cs.direction,
+        textAlign: cs.textAlign,
+        iconOffset: iconRect ? Math.round(iconRect.left - btnRect.left) : -1,
+      }
+    })
   assert.notEqual(menuAlign.justifyContent, 'center', 'Chat menu items must not be centered')
   assert.ok(
     menuAlign.iconOffset >= 6 && menuAlign.iconOffset <= 18,

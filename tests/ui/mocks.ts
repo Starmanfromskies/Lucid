@@ -321,7 +321,11 @@ let settings = { closeToTray: true, openAtLogin: false, startHidden: false }
         }
       : undefined,
   probeNodes: async () => ({ [config.host]: 98, 'media.example.org': 37 }),
-  init: async () => ({ version: '1.0.7', token: 'a'.repeat(43), invite: '' }),
+  init: async () =>
+    location.search === '?keyring'
+      ? { version: '1.0.7', token: '', invite: '', locked: true }
+      : { version: '1.0.7', token: 'a'.repeat(43), invite: '' },
+  savedSession: () => new Promise<string>((resolve) => ((window as any).__harness.answerKeyring = resolve)),
   session: async () => {},
   copy: async (text: string) => {
     ;(window as any).__harness.copied = text

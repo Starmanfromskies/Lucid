@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Eye,
   EyeOff,
+  LockKeyhole,
   Share,
   Smartphone,
 } from 'lucide-react'
@@ -122,8 +123,38 @@ function Art() {
     </section>
   )
 }
-function Auth({ invite, login }: { invite: string; login: (token: string) => Promise<void> }) {
-  const [newUser, mode] = useState(true),
+// The saved sign-in is encrypted with a key from the desktop keyring, and that keyring is still locked.
+function KeyringLocked({ skip }: { skip: () => void }) {
+  return (
+    <main className="auth">
+      <Art />
+      <section className="access">
+        <div className="keyring">
+          <LockKeyhole size={28} aria-hidden />
+          <h1>Unlock your keyring</h1>
+          <p role="status">
+            Your system keyring is locked, and it holds your Lucid sign-in. Enter your keyring password in the
+            system prompt and Lucid opens by itself.
+          </p>
+          <button type="button" className="primary" onClick={skip}>
+            Sign in with password
+            <ArrowRight size={18} />
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}
+function Auth({
+  invite,
+  returning,
+  login,
+}: {
+  invite: string
+  returning: boolean
+  login: (token: string) => Promise<void>
+}) {
+  const [newUser, mode] = useState(!returning),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [show, toggle] = useState(false)
@@ -419,6 +450,7 @@ export function App() {
   const [token, session] = useState(''),
     [version, setVersion] = useState(''),
     [invite, setInvite] = useState('')
+  const [keyring, setKeyring] = useState<'open' | 'locked' | 'skipped'>('open')
   const [closeToTray, setCloseToTray] = useState(true)
   const [initFailed, setInitFailed] = useState(false)
   useLaunchReady(initFailed || (!!version && !token))
@@ -434,6 +466,19 @@ export function App() {
         setInvite(info.invite)
         setToken(info.token)
         session(info.token)
+        if (info.locked && bridge.savedSession) {
+          setKeyring('locked')
+          // Empty after a dismissed prompt, or once someone signed in by hand.
+          void bridge.savedSession().then(
+            (saved) => {
+              setKeyring('skipped')
+              if (!saved) return
+              setToken(saved)
+              session(saved)
+            },
+            () => setKeyring('skipped'),
+          )
+        }
         setVersion(info.version)
         setAppVersion(info.version)
         diagnostics.setVersion(info.version)
@@ -503,9 +548,12 @@ export function App() {
       {version &&
         (token ? (
           <Workspace token={token} logout={clear} />
+        ) : keyring === 'locked' ? (
+          <KeyringLocked skip={() => setKeyring('skipped')} />
         ) : (
           <Auth
             invite={invite}
+            returning={keyring === 'skipped'}
             login={async (t) => {
               await bridge.session(t)
               setToken(t)

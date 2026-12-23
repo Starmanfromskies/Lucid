@@ -149,7 +149,9 @@ interface Window {
     route?(retry?: boolean): Promise<LucidRoute>
     onRoute?(cb: (value: LucidRoute) => void): () => void
     probeNodes?(): Promise<Record<string, number>>
-    init(): Promise<{ version: string; token: string; invite: string }>
+    // `locked` means the desktop keyring still holds the saved session. savedSession() waits for it.
+    init(): Promise<{ version: string; token: string; invite: string; locked?: boolean }>
+    savedSession?(): Promise<string>
     gpuInfo?(): Promise<GpuInfo | null>
     session(token: string): Promise<void>
     copy(text: string): Promise<void>
