@@ -117,7 +117,7 @@ Drag the divider beside the channel list to resize it. Double-click to reset. Th
 
 ## Build and operate
 
-Use Node 24, npm, Git for Windows and a Windows x64 build host. Run `npm ci`, `npm test`, `npm run typecheck`, `npm run format:check`, `npm run test:ui` and `npm run build`. The UI suite starts a local Vite fixture with a simulated desktop bridge and chat service. It uses Chrome or Edge, or the executable selected by `DRIFTCALL_BROWSER`. The output is under `release/`. The frontend runs from local files with an isolated Electron preload bridge. The host, TLS certificate pin and update verification key are in `desktop/`. Only the public certificate and public verification key are in Git.
+Use Node 24, npm, Git for Windows and a Windows x64 build host. Run `npm ci`, `npm test`, `npm run typecheck`, `npm run format:check`, `npm run test:ui` and `npm run build`. The UI suite starts a local Vite fixture with a simulated desktop bridge and chat service. It uses Playwright's headless shell (`npx playwright-core install chromium-headless-shell`), or the executable selected by `DRIFTCALL_BROWSER`. Do not select the installed Chrome or Edge on your own PC: each launch counts as a failed Windows sign-in, and ten within ten minutes lock the account. The output is under `release/`. The frontend runs from local files with an isolated Electron preload bridge. The host, TLS certificate pin and update verification key are in `desktop/`. Only the public certificate and public verification key are in Git.
 
 The server uses Node 24 with SQLite, WebSockets and a private LiveKit signaling endpoint. See [the API](server/API.md) and [deployment notes](ops/README.md). The voice and text data stores are independent of any other application on the host.
 

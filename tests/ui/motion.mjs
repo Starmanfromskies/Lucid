@@ -2,17 +2,11 @@
 // A change between call states must never jump, and every change must take the same time.
 // Also checks that an entrance sound follows a voice entry and never a member who comes online.
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { executablePath } from './browser.mjs'
 
-const executablePath = [
-  process.env.DRIFTCALL_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find((p) => p && existsSync(p))
-if (!executablePath) throw Error('Set DRIFTCALL_BROWSER to your Chromium executable.')
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false, ws: false, watch: null },
   logLevel: 'error',

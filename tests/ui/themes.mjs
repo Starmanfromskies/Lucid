@@ -1,17 +1,11 @@
 // Opens every main screen of the local fixture and repaints it with each app theme. A surface that keeps
 // the default charcoal, an accent that stays lime, or text that loses contrast fails the run.
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { executablePath } from './browser.mjs'
 
-const executablePath = [
-  process.env.DRIFTCALL_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find((p) => p && existsSync(p))
-if (!executablePath) throw Error('Set DRIFTCALL_BROWSER to your Chromium executable.')
 const shots = process.env.DRIFTCALL_SCREENSHOTS
 // Text that is decorative, drawn on artwork or deliberately dimmed while it is unavailable.
 const ignored =

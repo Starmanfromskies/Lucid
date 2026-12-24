@@ -1,14 +1,9 @@
 import { chromium } from 'playwright-core'
-import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { DEFAULT_ROLES } from '../server/features.mjs'
-const executablePath = [
-  process.env.DRIFTCALL_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find((p) => p && existsSync(p))
+import { executablePath } from '../tests/ui/browser.mjs'
 const browser = await chromium.launch({ executablePath, args: ['--allow-file-access-from-files'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 790 } })

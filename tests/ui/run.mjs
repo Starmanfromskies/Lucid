@@ -1,21 +1,16 @@
 // Run against the local Vite fixture only. Neither Electron nor the live chat service is needed.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { PATCH_NOTES } from '../../src/patchNotes.ts'
+import { executablePath } from './browser.mjs'
 
 const { version: pkgVersion } = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 )
 
-const executablePath = [
-  process.env.DRIFTCALL_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find((p) => p && existsSync(p))
-if (!executablePath) throw Error('Set DRIFTCALL_BROWSER to your Chromium executable.')
 const browser = await chromium.launch({
   executablePath,
   headless: true,

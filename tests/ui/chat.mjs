@@ -1,17 +1,12 @@
 // Photos and GIFs in the chat, the full-window viewer, the saved copies on this PC and the message layout.
 // Runs against the local fixture. Set DRIFTCALL_SCREENSHOTS to an existing folder for review sheets.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { executablePath } from './browser.mjs'
 
-const executablePath = [
-  process.env.DRIFTCALL_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find((p) => p && existsSync(p))
-if (!executablePath) throw Error('Set DRIFTCALL_BROWSER to your Chromium executable.')
 const browser = await chromium.launch({ executablePath, headless: true, args: ['--mute-audio'] })
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false, ws: false, watch: null },
