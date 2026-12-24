@@ -52,6 +52,8 @@ function parseGrant(value: any): CallGrant | null {
   }
 }
 
+/** A layer that arrives has an SSRC. Before that its size is only an announcement. */
+type Layer = { bitrate: number; width?: number; height?: number; ssrc?: number }
 type Track = {
   sid: string
   type: number
@@ -59,21 +61,27 @@ type Track = {
   muted: boolean
   width: number
   height: number
-  layers?: { bitrate: number }[]
-  codecs?: { layers?: { bitrate: number }[] }[]
+  layers?: Layer[]
+  codecs?: { layers?: Layer[] }[]
 }
 /**
- * LiveKit reads the size of a screen share from the video itself, so a false announcement does not
- * help there. The bitrate is the one the sender announced. Area allows for ultrawide and 16:10
- * screens. The next higher preset is always outside.
+ * Expects a track from the live call, see `measure`. There LiveKit has replaced the announced size
+ * of a screen share with the one in the video. The size of a camera and every bitrate stay the ones
+ * the sender announced. Area allows for ultrawide and 16:10 screens. The next higher preset is
+ * always outside.
  */
 export function exceeds(track: Track, grant: CallGrant) {
   if (track.type !== VIDEO || track.muted) return false
-  const area = grant.height && grant.height * ((grant.height * 16) / 9) * 1.35
-  if (area && track.width * track.height > area) return true
-  if (!grant.mbps) return false
-  const rates = [track.layers ?? [], ...(track.codecs ?? []).map((c) => c.layers ?? [])]
-  return rates.some((layers) => layers.some((l) => l.bitrate > grant.mbps * 1.1e6))
+  const streams = [track.layers ?? [], ...(track.codecs ?? []).map((c) => c.layers ?? [])]
+  if (grant.height) {
+    const area = grant.height * ((grant.height * 16) / 9) * 1.35
+    const large = (p: { width?: number; height?: number }) => (p.width ?? 0) * (p.height ?? 0) > area
+    if (large(track) || streams.some((layers) => layers.some((l) => l.ssrc && large(l)))) return true
+    // LiveKit corrects the size only when every announced layer arrives, so one that never comes
+    // would hide the rest. Lucid always sends a screen as a single layer.
+    if (track.source === SCREEN_SHARE && streams.some((layers) => layers.length > 1)) return true
+  }
+  return !!grant.mbps && streams.some((layers) => layers.some((l) => l.bitrate > grant.mbps * 1.1e6))
 }
 
 type Options = {
@@ -124,11 +132,26 @@ export function callGuard({ rooms, access, onStopped, intervalMs = 8000, pauseMs
     }
   }
 
+  /**
+   * `listParticipants` and `getParticipant` read a stored copy that keeps the announced size. The
+   * answer to an update comes from the live call, and one without values changes nothing there.
+   */
+  async function liveTracks(m: Member) {
+    try {
+      return (await rooms.updateParticipant(`channel-${m.cid}`, String(m.uid), {})).tracks
+    } catch (e: any) {
+      if (e?.code !== 'not_found' && e?.status !== 404) console.warn('LiveKit call check failed.', e?.code)
+      return []
+    }
+  }
+
   async function measure(cid: number, limited: Member[]) {
     // An empty room is gone for LiveKit.
     const people = await rooms.listParticipants(`channel-${cid}`).catch(() => [])
     for (const m of limited) {
-      const tracks = (people.find((p) => p.identity === String(m.uid))?.tracks ?? []) as unknown as Track[]
+      const listed = people.find((p) => p.identity === String(m.uid))?.tracks ?? []
+      const sending = listed.some((t) => Number(t.type) === VIDEO && !t.muted)
+      const tracks = (sending ? await liveTracks(m) : []) as unknown as Track[]
       const over = tracks.filter((t) => exceeds(t, m.grant))
       const strikes = new Map(over.map((t) => [t.sid, (m.strikes.get(t.sid) ?? 0) + 1]))
       m.strikes = strikes

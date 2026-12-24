@@ -1,10 +1,21 @@
+# Core 1.0.51 and Admin 1.0.13: locks and stream limits on a real LiveKit server
+
+A local core from the checkout, LiveKit 1.14.0 in WSL and two Chrome pages with livekit-client, on 24 December 2026. The core checked the calls every 2 seconds instead of 8.
+
+- A lock on screen sharing ended a running share for the viewer after 0.2 to 0.4 seconds. The call and the microphone went on, and LiveKit refused a client that shared again. An activation code entered during the call allowed sharing after 0.2 seconds without rejoining. Ending the subscription ended the share after 0.2 seconds.
+- **Core 1.0.50 has a defect in the size limit.** It read the announced size. A 1080p share announced as 720p was left alone, and a 1440p monitor sent as 720p was stopped. Nobody was affected, because no resolution is locked. The cause is that `listParticipants` returns a stored copy, see [callGuard.mts](../server/callGuard.mts).
+- After the fix a false announcement was stopped with VP8, H.264, VP9 and AV1, and the scaled 1440p monitor was left alone with all four. A share that hides its large layer behind a second announced one and a 1080p second codec were stopped as well.
+- A 720p share and one of 8 Mbps at their own limits were left alone. 1080p with a 720p limit and 20 Mbps with an 8 Mbps limit were stopped. The member got the notice, could not share for a minute and could share 720p afterwards.
+- 238 Node tests passed with one platform skip, and all browser suites passed in the headless shell of Playwright. They no longer open the installed Chrome: about 20 launches during these call tests had counted as failed Windows sign-ins and locked the account of the owner for ten minutes.
+- Not tested: a call through a media gateway in production, and the limits in the packaged client against a real server. The camera size, every bitrate and the frame rate are still not measured.
+
 # Lucid 1.0.50 and Admin 1.0.12
 
 - 236 Node tests passed with one platform skip, and both browser suites passed, including the subscription card, the notice after a stopped stream and the Admin code screens. The packaged audio check passed on Windows.
 - The 1.0.47 modules created a database. The new modules opened it with the same state and messages. After a rollback the messages were intact and the buyer was a normal User. After a second upgrade the subscription was back.
 - The still picture of an animated GIF, PNG and WebP was checked with ffmpeg: one frame with the pixels of the original's first frame.
 - The Windows update rebuilt the full installer from 1.0.49, and the Admin update from 1.0.9 to 1.0.11. Older clients download the full installer.
-- Not tested: ending a share or changing the allowed sources in a call on a real LiveKit server. The tests use a stand-in that records the requests. With the default features no account has a limit, and voice tokens are the same as before.
+- Not tested at the release: ending a share or changing the allowed sources in a call on a real LiveKit server. The section above has the later result. The tests use a stand-in that records the requests. With the default features no account has a limit, and voice tokens are the same as before.
 - The server cannot see the frame rate of a stream. The bitrate and the camera size are what the client announces.
 
 # Lucid 1.0.49

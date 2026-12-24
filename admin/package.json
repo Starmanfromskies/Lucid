@@ -1,6 +1,6 @@
 {
   "name": "lucid-admin",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "Lucid administration console",
   "author": "Lucid",
   "private": true,

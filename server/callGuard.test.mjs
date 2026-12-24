@@ -64,16 +64,39 @@ test('a limit allows its own preset on every screen shape and refuses the next o
   assert.equal(exceeds({ ...screen(3840, 2160), type: 0 }, limit(720)), false)
 })
 
+test('a second layer or a second codec does not hide the size of a screen share', () => {
+  const limit = { sources: [], height: 720, mbps: 0 }
+  const layer = (width, height, ssrc = 0) => ({ width, height, ssrc, bitrate: 1e6 })
+  const share = (layers, ...codecs) => ({
+    ...screen(1280, 720),
+    layers,
+    codecs: [{ layers }, ...codecs.map((c) => ({ layers: c }))],
+  })
+  assert.equal(exceeds(share([layer(1280, 720, 5)]), limit), false)
+  // The small layer never arrives, so LiveKit keeps the announced size of the other one.
+  assert.equal(exceeds(share([layer(640, 360), layer(1280, 720, 5)]), limit), true)
+  assert.equal(exceeds(share([layer(640, 360, 4), layer(1280, 720, 5)]), { ...limit, height: 0 }), false)
+  assert.equal(exceeds(share([layer(960, 540, 5)], [layer(1920, 1080, 6)]), limit), true)
+  // A spare codec that nobody receives is only announced.
+  assert.equal(exceeds(share([layer(1280, 720, 5)], [layer(2560, 1440)]), limit), false)
+  // A camera has several layers.
+  const camera = { ...share([layer(320, 180, 4), layer(1280, 720, 5)]), source: CAMERA }
+  assert.equal(exceeds(camera, limit), false)
+})
+
+// Like LiveKit 1.14, the list keeps the announced size and only an update answers with the real one.
 function room() {
-  const state = { tracks: [], updates: [], missing: false }
+  const state = { tracks: [], announced: null, updates: [], missing: false }
   const rooms = {
     async listParticipants(name) {
       assert.equal(name, 'channel-9')
-      return [{ identity: '7', tracks: state.tracks }]
+      return [{ identity: '7', tracks: state.announced ?? state.tracks }]
     },
-    async updateParticipant(name, identity, { permission }) {
+    async updateParticipant(name, identity, { permission, ...rest }) {
+      assert.deepEqual(rest, {})
       if (state.missing) throw Object.assign(Error('gone'), { code: 'not_found' })
-      state.updates.push({ name, identity, ...permission })
+      if (permission) state.updates.push({ name, identity, ...permission })
+      return { identity, tracks: state.tracks }
     },
   }
   return { state, rooms }
@@ -121,6 +144,32 @@ test('a stream above the limit stops at the second reading, stays paused and ret
   t.mock.timers.tick(60001)
   await guard.refresh()
   assert.deepEqual(state.updates.at(-1).canPublishSources, [])
+})
+
+test('the size in the video counts and not the announced one', async (t) => {
+  const { state, rooms } = room()
+  const grant = grantFor(
+    features({ 'stream.uhd4k': 'locked', 'stream.qhd1440': 'locked', 'stream.hd1080': 'locked' }),
+  )
+  const stopped = []
+  const guard = callGuard({ rooms, access: () => ({ grant }), onStopped: (uid) => stopped.push(uid) })
+  t.after(guard.stop)
+  guard.enter(7, 9, grant, {})
+  // A large monitor that is sent as 720p is within the limit.
+  state.announced = [screen(2560, 1440)]
+  state.tracks = [screen(1280, 720)]
+  for (let i = 0; i < 3; i++) await guard.refresh()
+  assert.deepEqual(stopped, [])
+  assert.equal(state.updates.length, 0)
+  // Someone who leaves between the two questions is not stopped either.
+  state.tracks = [screen(1920, 1080)]
+  state.missing = true
+  for (let i = 0; i < 3; i++) await guard.refresh()
+  assert.deepEqual(stopped, [])
+  state.missing = false
+  state.announced = [screen(1280, 720)]
+  for (let i = 0; i < 2; i++) await guard.refresh()
+  assert.deepEqual(stopped, [7])
 })
 
 test('a changed lock reaches a call in progress and an unknown answer changes nothing', async (t) => {

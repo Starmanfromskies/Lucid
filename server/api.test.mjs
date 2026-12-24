@@ -83,8 +83,13 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
   const ca = readFileSync(config.TLS_CERT)
   // Records LiveKit room service calls such as RemoveParticipant and DeleteRoom.
   const roomCalls = []
-  // What LiveKit reports about the people in a room.
+  // The people in a room. The list of LiveKit keeps the size that a sender announced, here a small
+  // one. The answer to an update has the size in the video.
   let inRoom = []
+  const announced = (person) => ({
+    ...person,
+    tracks: person.tracks.map((track) => ({ ...track, width: 1280, height: 720 })),
+  })
   const upstream = createServer((req, res) => {
     if (req.url.startsWith('/rtc')) return res.end('valid')
     let body = ''
@@ -92,8 +97,12 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     req.on('data', (chunk) => (body += chunk))
     req.on('end', () => {
       const method = req.url.split('/').pop()
-      roomCalls.push({ method, ...JSON.parse(body || '{}') })
-      const answer = method === 'ListParticipants' ? { participants: inRoom } : {}
+      const sent = JSON.parse(body || '{}')
+      roomCalls.push({ method, ...sent })
+      const answer =
+        method === 'ListParticipants'
+          ? { participants: inRoom.map(announced) }
+          : (method === 'UpdateParticipant' && inRoom.find((p) => p.identity === sent.identity)) || {}
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer))
     })
   })
@@ -1344,7 +1353,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
         )
       ).video.canPublishSources
     const updates = () =>
-      roomCalls.filter((c) => c.method === 'UpdateParticipant' && c.identity === String(k))
+      roomCalls.filter((c) => c.method === 'UpdateParticipant' && c.permission && c.identity === String(k))
 
     // Two frames of one pixel.
     const frame = '21f904010a0000002c0000000001000100000202440100'

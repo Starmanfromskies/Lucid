@@ -38,6 +38,8 @@ Needs core 1.0.50 and Lucid Admin 1.0.12. All of this is in the APP section.
 3. The member enters the code in Lucid under Settings, My account. To add time without a code use **Per-User Access & Overrides**.
 4. Upgrade each gateway with **Upgrade relay** as well. Until then it follows the sources in the voice token but does not check the stream quality or apply changes to a running call.
 
+Lock 4K, 1440p or 1080p only when the core and every gateway run 1.0.51 or later. Version 1.0.50 trusts the size a client announces and can stop a member whose monitor is larger than the picture they send. See [validation](VALIDATION.md).
+
 A role with active subscriptions or unused codes cannot be deleted. The tables are `subscriptions`, `activation_codes` and `pass_history` in the chat database, so the regular backup includes them. An older core ignores them after a rollback, and members fall back to their permanent role until the core is upgraded again.
 
 ### Recovery
