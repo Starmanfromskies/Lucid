@@ -19,6 +19,7 @@ Percent of one core, renderer and graphics process, with the real frames on a 30
 - The first version drew a picture that never moved: Chromium moves an SVG picture on only while the page shows it. The new check in [motion.mjs](../tests/ui/motion.mjs) found that before the release. One invisible pixel of each file now stays in the page while somebody draws it. The table was measured again with 22 different drawings a second, and one drawing at rest.
 - With the animations of the files held at one moment, old and new pictures show the same shapes, colors and glow. A small frame moved by about half a pixel and is now centered on the face.
 - Portal frames in chat rows keep moving without the pointer, as before. The built-in frames rest there.
+- Installed on the owner's PC, same window, same chat and same GIF on screen, another program in front: 17 + 31 with 1.0.56 and 1.4 + 7 with 1.0.57. The dock with the frame did not change in 12 pictures. Minimized: 0.2 + 0. Not measured there: Lucid in front, and a call.
 - An animated GIF or WebP as a profile picture still moves in the background. It took about 5 + 6 in the same test. No style can pause it either.
 
 # Lucid 1.0.56: the real focus of the window (December 29, 2026)
