@@ -6,7 +6,18 @@ Measured on Windows:
 - `node tests/ui/addons.mjs`: installing, the four feature states, the owner's setup, live songs, and real playback of a generated song. The song stayed within 0.6 seconds of the shared clock after a start, a jump, a pause and at its end.
 - The Spotify bridge in Electron opened the sign-in address, took the loopback answer and reported the real refusal of Spotify's token service for an unknown Client ID.
 
+Released on December 28, 2026 for Windows, with Lucid Admin 1.0.14 and core 1.0.52. The live database kept its 7 users, 6 servers and 147 messages through the upgrade. The backup is /var/backups/lucid-upgrade-dcp1DWhU.
+
+The new release flow was measured with this version:
+
+- With the new packaging, a small code change made an update of 0.47 MB. It was 29 MB before.
+- GitHub built the full installer from 1.0.50 and the small update in 39 seconds. Its SHA-256 equals the local build.
+- On a fresh Windows machine at GitHub, 1.0.50 was installed and updated with the small update in the new packaging. All 83 files matched the build and Lucid started.
+- The live 1.0.52 update was made with the old builder and starts from 1.0.48 to 1.0.50. Older versions download the full installer once more. The next update covers every version since 1.0.6.
+
 Still to verify:
+
+- Publishing to the core without the full installer. It needs the new receiver there, see [Restricted publisher](README.md#restricted-publisher-on-windows).
 
 - A sign-in with a real Client ID, live songs and listening together with two Premium accounts.
 - The Music bot in a real call with two PCs, including the distance between them, and on a slow connection.
