@@ -98,6 +98,8 @@ If validation fails before rollout, stop driftcall, restore the previous server 
 
 ### Release a Windows version
 
+The owner calls this method **Portal Update** («آپدیت پورتال»). It is separate from Lucid Portal, which delivers live content without a new version.
+
 The building PC sends the small update only. The update host and GitHub build the full installer from the previous one, so nobody uploads 150 MB.
 
 1. Raise the version, write `release/notes-<version>.md` and run the tests.

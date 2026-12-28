@@ -9,6 +9,17 @@ This directory is the complete, independent Driftcall Git checkout. Opening the 
 - [ops/LINUX-PENDING.md](ops/LINUX-PENDING.md) lists what Linux members do not have yet, what to check, and the steps for catching up. Add a section there after every Windows release.
 - When the owner asks to commit, build or publish the Linux version, start with that file. Compare the code with `v1.0.50`, build what Linux lacks, test it on Linux, and only then publish.
 
+## Portal Update: how every Windows version is published (owner's decision, December 28, 2026)
+
+The owner calls this method **Portal Update** (Persian: «آپدیت پورتال»). Use it for every Windows release of Lucid, without asking first. Only the small update leaves this PC, and the core and GitHub build the full installer themselves.
+
+1. Raise the version, write `release/notes-<version>.md` and the patch notes, run the tests.
+2. `npm.cmd run release:windows`
+3. Commit, push `main`, push the tag `v<version>`. Check that the tag is on GitHub before the next step.
+4. `npm.cmd run ship:windows`, then `node ops/verify-update.cjs`.
+
+Never upload the full installer by hand. Details are in [Release a Windows version](ops/README.md#release-a-windows-version). A Portal Update is a new app version. **Lucid Portal** below is something else: live content that needs no version at all, and it still comes first whenever it can deliver the change.
+
 ## Starting points
 
 - [README](README.md) covers the English interface, features and Windows build. [package.json](package.json) defines the client version, scripts and installer contents. `git status -sb`, `git log -1 --oneline` and `git describe --tags --abbrev=0` show the current checkout and latest reachable release tag.
