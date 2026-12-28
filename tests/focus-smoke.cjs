@@ -26,7 +26,29 @@ app
   .whenReady()
   .then(async () => {
     const win = new BrowserWindow({ x: 60, y: 60, width: 500, height: 400, show: false, frame: false })
+    // The messages between two steps, for the day Windows changes their order.
+    let seen = []
+    const names = {
+      0x06: 'ACTIVATE',
+      0x07: 'SETFOCUS',
+      0x08: 'KILLFOCUS',
+      0x1c: 'ACTIVATEAPP',
+      0x21: 'MOUSEACTIVATE',
+      0x86: 'NCACTIVATE',
+      0x201: 'LBUTTONDOWN',
+      0x210: 'PARENTNOTIFY',
+      0x246: 'POINTERDOWN',
+    }
+    const hook = win.hookWindowMessage.bind(win)
+    const handlers = new Map()
+    win.hookWindowMessage = (id, run) => handlers.set(id, run)
     const focused = trackFocus(win)
+    for (const [id, name] of Object.entries(names))
+      hook(+id, (wParam, lParam) => {
+        seen.push(name + ' ' + wParam.readUInt32LE(0))
+        handlers.get(+id)?.(wParam, lParam)
+      })
+    win.webContents.on('input-event', (_, { type }) => type !== 'mouseMove' && seen.push('page ' + type))
     await win.loadURL('data:text/html,Lucid')
     const handle = String(win.getNativeWindowHandle().readUInt32LE(0))
     const check = async (step) => {
@@ -35,6 +57,8 @@ app
       const right = focused() === real
       failed ||= !right
       console.log(right ? 'ok   ' : 'WRONG', step, { real, lucid: focused(), electron: win.isFocused() })
+      console.log('      ' + seen.join(', '))
+      seen = []
     }
     win.show()
     win.focus()

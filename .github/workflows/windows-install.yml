@@ -21,10 +21,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build
       # Needs a desktop where it may take the foreground and click.
-      - run: node_modules/electron/dist/electron.exe tests/focus-smoke.cjs --clicks | Out-Host; exit $LASTEXITCODE
-        timeout-minutes: 2
+      - name: Focus of the window
+        timeout-minutes: 3
+        run: |
+          node node_modules/electron/install.js
+          node_modules/electron/dist/electron.exe tests/focus-smoke.cjs --clicks | Out-Host
+          exit $LASTEXITCODE
+      - run: npm run build
       - run: node ops/install-check.cjs
         env:
           GH_TOKEN: ${{ github.token }}
