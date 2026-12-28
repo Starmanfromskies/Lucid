@@ -7,6 +7,8 @@ The installed 1.0.55 still took 18 to 25% of one core in the renderer and 31 to 
 - Decorations kept moving, and a new message in the open channel made no sound and no notification.
 - [focus.cjs](../desktop/focus.cjs) reads the difference from the window messages: Windows asks for an active title bar only when the window is really in front.
 - [focus-smoke.cjs](../tests/focus-smoke.cjs) compares it with `GetForegroundWindow`. On a separate Windows desktop, where no window can be in front, Electron said focused and the module did not. The [install check](../.github/workflows/windows-install.yml) runs it with real clicks.
+- That check found a mistake before the release: a click on a refused window sends no new activation, only an active title bar. The first version would have rested for good. A title that stays active for 1.5 seconds now counts. The blinking taskbar button changes it about twice a second, seven times, and ends inactive.
+- Installed 1.0.55, minimized: 2% in the renderer and 0% in the graphics process.
 
 # Lucid 1.0.55: lighter animations and GIFs (December 29, 2026)
 
