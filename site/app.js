@@ -9,6 +9,22 @@
   // AUTO-FALLBACK-START
   const FALLBACK_RELEASES = [
     {
+      "tag_name": "v1.0.52",
+      "published_at": "2026-12-28T16:00:28Z",
+      "assets": [
+        {
+          "name": "Lucid-Setup-1.0.52.exe",
+          "size": 150957604,
+          "browser_download_url": "https://github.com/Starmanfromskies/Lucid/releases/download/v1.0.52/Lucid-Setup-1.0.52.exe"
+        },
+        {
+          "name": "Lucid-Update-1.0.52.exe",
+          "size": 28801024,
+          "browser_download_url": "https://github.com/Starmanfromskies/Lucid/releases/download/v1.0.52/Lucid-Update-1.0.52.exe"
+        }
+      ]
+    },
+    {
       "tag_name": "v1.0.50",
       "published_at": "2026-12-23T22:37:18Z",
       "assets": [
