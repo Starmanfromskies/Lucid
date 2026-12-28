@@ -22,6 +22,8 @@ Choose one package from [GitHub Releases](https://github.com/Starmanfromskies/Lu
 
 ### Build and test on Linux
 
+Linux releases are on hold. The last published version is 1.0.50. See [what is pending](ops/LINUX-PENDING.md).
+
 Use Node.js 24 and npm on a Linux x64 build host with GTK 3, NSS, ALSA and the Electron runtime libraries. Install dependencies in that checkout using `npm ci`. Keep Windows and Linux dependency directories separate. Run `npm test` and `npm run build:linux`. AppImage and Debian packages are written to `release/`. From the repository root, run the following with Xvfb and xauth installed.
 
 ```sh

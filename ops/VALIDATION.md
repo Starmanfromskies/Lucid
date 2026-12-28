@@ -10,7 +10,7 @@ Still to verify:
 
 - A sign-in with a real Client ID, live songs and listening together with two Premium accounts.
 - The Music bot in a real call with two PCs, including the distance between them, and on a slow connection.
-- The new Linux packages.
+- The Linux packages. They are on hold, see [LINUX-PENDING.md](LINUX-PENDING.md).
 
 # Core 1.0.51 and Admin 1.0.13: locks and stream limits on a real LiveKit server
 

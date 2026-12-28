@@ -2,6 +2,13 @@
 
 This directory is the complete, independent Driftcall Git checkout. Opening the folder containing this file gives a chat the Windows client, server, media assets, tests and packaging tools. The desktop shortcut launches the installed client. It runs separately from the source here.
 
+## Linux releases are on hold (owner's decision, December 28, 2026)
+
+**Publish Windows only.** This overrides every rule below that asks for Linux packages with a release. The last published Linux version is 1.0.50. Keep the shared code working on Linux, but publish no Linux package or feed until the owner asks for it.
+
+- [ops/LINUX-PENDING.md](ops/LINUX-PENDING.md) lists what Linux members do not have yet, what to check, and the steps for catching up. Add a section there after every Windows release.
+- When the owner asks to commit, build or publish the Linux version, start with that file. Compare the code with `v1.0.50`, build what Linux lacks, test it on Linux, and only then publish.
+
 ## Starting points
 
 - [README](README.md) covers the English interface, features and Windows build. [package.json](package.json) defines the client version, scripts and installer contents. `git status -sb`, `git log -1 --oneline` and `git describe --tags --abbrev=0` show the current checkout and latest reachable release tag.
@@ -115,7 +122,7 @@ The owner retired the Lucid web version after 1.0.48. Lucid runs on Windows and 
 - Lucid 1.0.21 and Admin 1.0.2 add pre-login relay selection in [desktop/network.cjs](desktop/network.cjs), [the TLS transport](desktop/transport.cjs), [the ingress handler](server/relay.mjs) and [the restricted TURN service](server/turn/main.go). Read [rollout and tests](ops/README.md#relay-rollout) first. Preserve the core TLS pin and the new signature over the public directory. The mirror workflow writes only public host information to the separate lucid-routes branch.
 - Before building Admin, run `bash admin/build-turn.sh` from the root on a Linux host with Go 1.24+ and the pinned module files. Keep the two generated Admin inputs local. Deploy the core first. Existing Admin-managed gateways need one explicit upgrade. New installations include relay support. Avoid starting simultaneous upgrades.
 
-For every desktop version include both Linux x64 packages, their SHA256SUMS file and the matching signed Linux update JSON on GitHub. Run `npm run sign:linux` after copying the built packages into release/ on the signing workstation. Verify both signatures and digests before publishing. See [Linux updates](desktop/linux-update.cjs) and [Linux packaging](README.md#build-and-test-on-linux).
+While [Linux releases are on hold](ops/LINUX-PENDING.md), skip this paragraph. For every desktop version include both Linux x64 packages, their SHA256SUMS file and the matching signed Linux update JSON on GitHub. Run `npm run sign:linux` after copying the built packages into release/ on the signing workstation. Verify both signatures and digests before publishing. See [Linux updates](desktop/linux-update.cjs) and [Linux packaging](README.md#build-and-test-on-linux).
 
 ## Behavior worth preserving
 

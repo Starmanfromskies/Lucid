@@ -1,0 +1,40 @@
+# Linux releases on hold
+
+The owner decided on December 28, 2026 not to publish Linux for now. Only Windows and Lucid Admin are released until the owner asks for Linux. Read this file before any release, and before any work on Linux.
+
+| | Version |
+| --- | --- |
+| Last published Linux version | 1.0.50 |
+| Newest Windows version when this was written | 1.0.52 |
+| Core | 1.0.52 |
+
+## While the hold lasts
+
+- Do not attach Linux files to a GitHub release, do not run `npm run sign:linux` or `npm run publish:linux`, and leave `linux-latest.json` on the core at the last published Linux version.
+- Pushing a version tag still starts the [Linux workflow](../.github/workflows/linux-release.yml). It builds and tests, and publishes nothing. Its packages are kept as a run artifact for a limited time. A failure there is worth a line below.
+- Linux 1.0.50 keeps working with the newer core. The Linux client skips a GitHub release without `Lucid-<version>-linux-update.json`, and the website keeps offering the newest release that has Linux packages.
+- **After every Windows release, add a section under "Missing on Linux".** Write what is new, what has to be checked on Linux, and every place where the code treats Linux differently.
+
+## Missing on Linux
+
+### 1.0.52 (December 28, 2026)
+
+New for members: server add-ons, the Music bot, Spotify with listening together, and the live song in profiles and member lists. A member on Linux 1.0.50 has no Add-ons section, does not hear the Music bot and sees no live songs.
+
+The code is shared and has no separate Linux part, so nothing is known to be missing in the source. None of this has been tried in a Linux app with a person in front of it. Check:
+
+- The keyring. The Spotify connection is saved in `spotify.bin` through the same [session store](../desktop/session-store.cjs) as the Lucid session. With a locked GNOME keyring the start must not freeze, and the connection must return after unlocking.
+- The Spotify sign-in from both packages. The system browser has to open, and `http://127.0.0.1:43817/callback` has to reach Lucid.
+- Playback of MP3, M4A, OGG, Opus, FLAC, WAV and WebM on the chosen output with PipeWire and with PulseAudio, and the distance to a Windows member in the same room.
+- Closing the window during a song, with and without a tray.
+
+Older differences, not new in 1.0.52: Linux shares no system audio with a screen share, see `setDisplayMediaRequestHandler` and the picker in [desktop/main.cjs](../desktop/main.cjs).
+
+## When the owner asks for the Linux release
+
+1. Compare with the last published Linux version: `git log --oneline v1.0.50..HEAD` and `git diff --stat v1.0.50..HEAD -- desktop src package.json`. Read every section above. The list may be incomplete, so trust the diff.
+2. Find what lacks a Linux part, starting with `git grep -n -i "linux\|win32" -- desktop src`. Build the missing parts and add tests.
+3. Run the checks from [Linux packaging](../README.md#build-and-test-on-linux), including the smoke tests for the packaged app, the audio and the locked keyring.
+4. Build Linux from the same version as the newest Windows release if its code is unchanged since the tag. Otherwise raise the version for both. A Linux member on 1.0.50 updates directly to it, so its notes have to cover every version in between.
+5. Copy the packages into `release/`, run `npm run sign:linux`, verify both signatures and digests, attach all four Linux files to the matching GitHub release and run `npm run publish:linux -- --core`.
+6. Check with `node ops/verify-linux-update.cjs`, then change this file and the notice in [AGENTS.md](../AGENTS.md) to say that the hold is over.
