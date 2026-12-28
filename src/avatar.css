@@ -302,7 +302,8 @@ html[data-art-paused] body {
 
 [data-art-paused],
 [data-inactive] [data-cosmetic],
-.dc-row:not(:hover, :focus-within) [data-cosmetic] {
+/* Portal frames, drawn on a canvas, keep moving in the chat as they always did. */
+.dc-row:not(:hover, :focus-within) [data-cosmetic]:not(canvas) {
   &,
   & *,
   &::before,

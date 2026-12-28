@@ -1,3 +1,26 @@
+# Lucid 1.0.57: Portal frames on the motion clock (December 29, 2026)
+
+Client only. The core stays at 1.0.52. Released for Windows only.
+
+The installed 1.0.56 knew that another program was in front and its Status Line rested, but it still took 17 to 21% of one core in the renderer and 31 to 36% in the graphics process. Minimized it took 0.7% and 0%. Pictures of the window showed what still moved: one GIF and the frame of the owner, twice.
+
+All ten Portal frames are SVG files with CSS animations inside, shown by an `<img>`. Chromium redraws such a picture at its own pace. Neither the motion clock nor `animation-play-state` reaches it. [MovingDrawing.tsx](../src/cosmetics/MovingDrawing.tsx) now draws the same file on a canvas, at the rate of the clock and only while the styles let it run.
+
+Percent of one core, renderer and graphics process, with the real frames on a 300 Hz display:
+
+| Case | 1.0.56 | 1.0.57 |
+| --- | --- | --- |
+| One frame in two places, focused | 13 + 29 | 10 + 8 |
+| One frame in two places, another program in front | 10 + 23 | 0.1 + 0 |
+| Chat with 16 frames on screen, focused | 36 + 119 | 29 + 18 |
+| The same chat, another program in front | 30 + 108 | 1.3 + 0.1 |
+
+- The same chat without any moving frame takes 7 + 6. Canvases on the graphics card cost three times as much there as canvases in plain memory, so the drawings use `willReadFrequently`.
+- The first version drew a picture that never moved: Chromium moves an SVG picture on only while the page shows it. The new check in [motion.mjs](../tests/ui/motion.mjs) found that before the release. One invisible pixel of each file now stays in the page while somebody draws it. The table was measured again with 22 different drawings a second, and one drawing at rest.
+- With the animations of the files held at one moment, old and new pictures show the same shapes, colors and glow. A small frame moved by about half a pixel and is now centered on the face.
+- Portal frames in chat rows keep moving without the pointer, as before. The built-in frames rest there.
+- An animated GIF or WebP as a profile picture still moves in the background. It took about 5 + 6 in the same test. No style can pause it either.
+
 # Lucid 1.0.56: the real focus of the window (December 29, 2026)
 
 Client only. The core stays at 1.0.52. Released for Windows only.

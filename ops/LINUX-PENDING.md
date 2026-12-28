@@ -5,7 +5,7 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | | Version |
 | --- | --- |
 | Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.56 |
+| Newest Windows version when this was written | 1.0.57 |
 | Core | 1.0.52 |
 
 ## While the hold lasts
@@ -16,6 +16,12 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 - **After every Windows release, add a section under "Missing on Linux".** Write what is new, what has to be checked on Linux, and every place where the code treats Linux differently.
 
 ## Missing on Linux
+
+### 1.0.57 (December 29, 2026)
+
+Animated Portal frames are drawn on a canvas by the motion clock. No separate Linux part. Check:
+
+- The processor time of a chat with several Portal frames, and that the frames are sharp with a display scale of 125% and 150%.
 
 ### 1.0.56 (December 29, 2026)
 

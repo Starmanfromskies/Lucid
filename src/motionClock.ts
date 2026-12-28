@@ -15,6 +15,8 @@ const REST = 250
 const paces = new WeakMap<Animation, number>()
 // Every endless animation with the length of its cycle and the live style of the element it belongs to.
 const owned = new Map<CSSAnimation, { cycle: number; style: CSSStyleDeclaration }>()
+// Pictures that move by being drawn again, with the live style that lets them run.
+const drawn = new Map<Element, { draw: (now: number) => void; style: CSSStyleDeclaration }>()
 let fresh = false
 let resting = true
 let timer: number | undefined
@@ -26,6 +28,13 @@ let owed = 0
 export function setPace(animation: Animation, pace: number) {
   paces.set(animation, pace)
   wakeMotion()
+}
+
+/** Calls `draw` at the calm rate for as long as the styles of the element let its animations run. */
+export function drive(element: Element, draw: (now: number) => void) {
+  drawn.set(element, { draw, style: getComputedStyle(element) })
+  wakeMotion()
+  return () => void drawn.delete(element)
 }
 
 // The clock holds every animation paused and moves it by hand. A paused animation keeps its exact time and asks
@@ -86,9 +95,16 @@ function step() {
     const time = fast ? passed : due ? owed : 0
     if (time > 0) moves.push([animation, Number(animation.currentTime ?? 0) + time * pace])
   }
+  const draws: ((now: number) => void)[] = []
+  for (const { draw, style } of drawn.values()) {
+    if (style.animationPlayState !== 'running') continue
+    resting = false
+    if (due) draws.push(draw)
+  }
   for (const [animation, time] of moves) animation.currentTime = time
+  for (const draw of draws) draw(now)
   if (due) owed = 0
-  if (!owned.size) return
+  if (!owned.size && !drawn.size) return
   const wait = resting ? REST : quick ? QUICK : CALM
   timer = window.setTimeout(step, Math.max(4, wait - (performance.now() - now)))
 }

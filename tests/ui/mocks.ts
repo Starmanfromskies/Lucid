@@ -239,6 +239,8 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   let result: any = {}
   if (action === 'state') result = state
   else if (action === '/portal/manifest') result = JSON.parse(localStorage.fixturePortal || '{}')
+  else if (action.startsWith('/portal/asset/') && localStorage.fixtureDrawing)
+    return new Response(new Blob([localStorage.fixtureDrawing], { type: 'image/svg+xml' }))
   else if (action === 'messages') {
     if (location.search === '?intro') {
       await new Promise((resolve) => ((window as any).__harness.showMessages = resolve))

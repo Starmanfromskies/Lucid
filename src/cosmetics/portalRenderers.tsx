@@ -2,7 +2,9 @@ import { memo, useId, type CSSProperties, type ReactNode } from 'react'
 import { pauseOffscreen } from './motion'
 import { Pair, Repeat, Spark } from './framesKit'
 import { Glow, kit, time } from './scenesKit'
+import { MovingDrawing } from './MovingDrawing'
 import {
+  isPortalDrawing,
   safePortalColor,
   safePortalNumber,
   safePortalSpeed,
@@ -430,6 +432,8 @@ export const PortalAvatarFrame = memo(function PortalAvatarFrame({
   if (item.assetUrl) {
     if (!blobUrl) return null
     const scale = safePortalNumber(cfg.scale, 1, 1.5, 1.32)
+    if (isPortalDrawing(item.assetUrl))
+      return <MovingDrawing src={blobUrl} id={item.id} compact={compact} scale={compact ? scale * 0.94 : scale} />
     const insetPct = -((scale - 1) * 50)
     return (
       <img

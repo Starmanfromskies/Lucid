@@ -95,6 +95,87 @@ try {
   assert.equal(clock.resting.steps, 1, 'an unfocused window rests')
   assert.ok(clock.resumed.steps > 3 && clock.jump < 450, `resumes after ${clock.jump} ms without a jump`)
 
+  // An animated Portal frame follows the same clock. As an <img> nothing could slow it down or pause it.
+  const frame = await page.evaluate(async () => {
+    const item = {
+      id: 'spin',
+      section: 'frame',
+      label: 'Spin',
+      group: 'Test',
+      config: { mode: 'asset', scale: 1.5 },
+    }
+    localStorage.fixtureDrawing =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" width="150" height="150"><style>@keyframes spin{to{transform:rotate(360deg)}}#a{transform-origin:75px 75px;animation:spin 1.7s linear infinite}</style><rect id="a" x="65" y="2" width="20" height="30" fill="#f00"/></svg>'
+    localStorage.fixturePortal = JSON.stringify({
+      revision: 1,
+      updatedAt: Date.now(),
+      frames: [
+        {
+          ...item,
+          assetId: 'pa_1',
+          assetUrl: '/portal/asset/pa_1',
+          sortOrder: 1,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+    })
+    const { refreshPortal } = await import('/src/portal.ts')
+    await refreshPortal(true)
+    const { state, emit } = window.__harness
+    const before = state.users[0].decoration
+    state.users[0].decoration = 'spin'
+    emit({ type: 'state' })
+    const root = document.documentElement
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+    const find = () => document.querySelector('canvas[data-portal-frame="spin"]')
+    for (let i = 0; i < 100 && !find(); i++) await pause(50)
+    const canvas = find()
+    const look = () => canvas.toDataURL()
+    const count = async (ms) => {
+      const seen = new Set()
+      for (const start = performance.now(); performance.now() - start < ms;)
+        seen.add(await new Promise((resolve) => requestAnimationFrame(() => resolve(look()))))
+      return seen.size
+    }
+    await pause(300)
+    const running = await count(1000)
+    root.setAttribute('data-inactive', '')
+    await pause(100)
+    const resting = await count(400)
+    // A frame that appears while everything rests is still drawn.
+    state.users[0].decoration = before
+    emit({ type: 'state' })
+    await pause(300)
+    state.users[0].decoration = 'spin'
+    emit({ type: 'state' })
+    for (let i = 0; i < 100 && !find(); i++) await pause(50)
+    await pause(300)
+    const late = find()
+    const pixels = late.getContext('2d').getImageData(0, 0, late.width, late.width).data
+    const drawn = pixels.some((value) => value > 0)
+    const sharp = late.width === Math.round(late.clientWidth * devicePixelRatio)
+    root.removeAttribute('data-inactive')
+    state.users[0].decoration = before
+    delete localStorage.fixturePortal
+    delete localStorage.fixtureDrawing
+    emit({ type: 'state' })
+    return {
+      running,
+      resting,
+      drawn,
+      sharp,
+      images: document.querySelectorAll('img.af-portal-img').length,
+    }
+  })
+  assert.ok(
+    frame.running > 12 && frame.running < 36,
+    `a Portal frame was drawn ${frame.running} times a second`,
+  )
+  assert.equal(frame.resting, 1, 'a Portal frame rests without the focus')
+  assert.ok(frame.drawn, 'a Portal frame that appears at rest is drawn')
+  assert.ok(frame.sharp && frame.images === 0, 'a Portal frame has the pixels of the display')
+
   // The line itself. The pulse speed differs by state, so only sudden steps count.
   const line = await page.evaluate(async () => {
     const svg = document.querySelector('.status-line')

@@ -52,14 +52,14 @@
 }
 
 /* Portal avatar frame image overlay (loaded via blob: URL for CSP compliance). */
-.dc-avatar-face > img.af-portal-img {
+.dc-avatar-face > .af-portal-img {
   position: absolute;
   display: block;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
 }
-.af-portal-img[data-compact='true'] {
+img.af-portal-img[data-compact='true'] {
   scale: 0.94;
 }
 .dc-avatar-face.speaking .af-portal-img {
@@ -67,6 +67,27 @@
 }
 .dc-avatar-face.speaking .af-portal-img[data-compact='true'] {
   opacity: 0.38;
+}
+
+/* Keeps an animated drawing moving. See MovingDrawing.tsx. */
+.drawing-source {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.drawing-source[hidden] {
+  display: none;
+}
+
+/* The drawing itself stands still then, so there is nothing to draw again. */
+@media (prefers-reduced-motion: reduce) {
+  canvas.af-portal-img {
+    animation-play-state: paused;
+  }
 }
 
 /* Speed-scaled animations inside Portal SVG avatar frames. */

@@ -283,6 +283,11 @@ export function usePortalAsset(assetUrl?: string): string | null {
   return loaded?.key === safe ? loaded.url : null
 }
 
+/** Whether a loaded asset is an SVG, which can move by itself. */
+export function isPortalDrawing(assetUrl: string) {
+  return !!assetCache.get(assetUrl)?.blob?.type.startsWith('image/svg')
+}
+
 export function buildLaunchSequence(
   manifest: PortalManifest | null | undefined = currentManifest,
   rng: () => number = Math.random,

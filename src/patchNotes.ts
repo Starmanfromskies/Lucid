@@ -14,6 +14,21 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.57',
+    date: '2026-12-29',
+    title: 'Lighter Portal Frames',
+    changes: [
+      {
+        kind: 'fixed',
+        text: 'Animated frames from the Lucid Portal kept the processor and the graphics card busy all the time, most of all in a chat where several people wear one. They look the same and now take about a third of that.',
+      },
+      {
+        kind: 'improved',
+        text: 'These frames now rest while you work in another program, as all other decorations do. In the background they take almost nothing.',
+      },
+    ],
+  },
+  {
     version: '1.0.56',
     date: '2026-12-29',
     title: 'Notices After an Update',
