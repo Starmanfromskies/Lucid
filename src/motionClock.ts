@@ -62,8 +62,6 @@ function step() {
     resting = true
     return
   }
-  // The desktop shell marks a window without the focus. If its event is missing, the decorations rest anyway.
-  if (!document.hasFocus()) document.documentElement.setAttribute('data-inactive', '')
   const now = performance.now()
   // Nothing moved while the clock rested, so that time does not count.
   const passed = resting ? 0 : Math.min(now - last, 4 * CALM)
@@ -112,10 +110,7 @@ export function startMotionClock() {
   document.addEventListener('animationstart', started, true)
   // Chat rows and menus animate their decorations under the pointer or the keyboard focus.
   for (const name of ['pointerover', 'focusin']) document.addEventListener(name, wakeMotion, true)
-  window.addEventListener('focus', () => {
-    document.documentElement.removeAttribute('data-inactive')
-    wakeMotion()
-  })
+  window.addEventListener('focus', wakeMotion)
   document.addEventListener('visibilitychange', wakeMotion)
   new MutationObserver(wakeMotion).observe(document.documentElement, {
     attributes: true,

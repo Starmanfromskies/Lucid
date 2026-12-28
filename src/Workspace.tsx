@@ -642,8 +642,10 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
               const mention = selfUser
                 ? detectMessageMention(textVal, selfUser, replyToUserId)
                 : { isMention: false, isReply: false, reason: null }
+              // The page can believe it has the focus while another program is in front. See desktop/focus.cjs.
               const focusedSameChannel =
                 document.hasFocus() &&
+                !document.documentElement.hasAttribute('data-inactive') &&
                 !cur.watch &&
                 cur.chatOpen &&
                 !cur.settings &&

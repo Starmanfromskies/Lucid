@@ -14,6 +14,21 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.56',
+    date: '2026-12-29',
+    title: 'Notices After an Update',
+    changes: [
+      {
+        kind: 'fixed',
+        text: 'After an update or an automatic start, Lucid could believe you were looking at it while you worked in another program. New messages in the open channel then came without a sound or a notification.',
+      },
+      {
+        kind: 'improved',
+        text: 'Frames, names and badges now rest in that case too, so Lucid takes less of your processor in the background.',
+      },
+    ],
+  },
+  {
     version: '1.0.55',
     date: '2026-12-29',
     title: 'Lighter on Your PC',

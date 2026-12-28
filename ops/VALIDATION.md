@@ -1,3 +1,13 @@
+# Lucid 1.0.56: the real focus of the window (December 29, 2026)
+
+Client only. The core stays at 1.0.52. Released for Windows only.
+
+The installed 1.0.55 still took 18 to 25% of one core in the renderer and 31 to 59% in the graphics process with another program in front. Its Status Line kept pulsing. Windows had refused the foreground to the restarted program, so the window was active for its own thread only: `GetActiveWindow` was Lucid and `GetForegroundWindow` was not. `win.isFocused()` and `document.hasFocus()` both answer yes in that state, and no blur follows. It lasts until the first click.
+
+- Decorations kept moving, and a new message in the open channel made no sound and no notification.
+- [focus.cjs](../desktop/focus.cjs) reads the difference from the window messages: Windows asks for an active title bar only when the window is really in front.
+- [focus-smoke.cjs](../tests/focus-smoke.cjs) compares it with `GetForegroundWindow`. On a separate Windows desktop, where no window can be in front, Electron said focused and the module did not. The [install check](../.github/workflows/windows-install.yml) runs it with real clicks.
+
 # Lucid 1.0.55: lighter animations and GIFs (December 29, 2026)
 
 Client only. The core stays at 1.0.52. Released for Windows only.

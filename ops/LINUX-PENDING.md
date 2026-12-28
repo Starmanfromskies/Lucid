@@ -5,7 +5,7 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | | Version |
 | --- | --- |
 | Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.55 |
+| Newest Windows version when this was written | 1.0.56 |
 | Core | 1.0.52 |
 
 ## While the hold lasts
@@ -16,6 +16,12 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 - **After every Windows release, add a section under "Missing on Linux".** Write what is new, what has to be checked on Linux, and every place where the code treats Linux differently.
 
 ## Missing on Linux
+
+### 1.0.56 (December 29, 2026)
+
+The real focus of the window. [focus.cjs](../desktop/focus.cjs) does this on Windows only and keeps the answer of Electron on Linux. Check:
+
+- Start Lucid at sign-in or after an update while another program is in front. If the Status Line keeps pulsing or a message in the open channel comes without a notification, Linux needs its own answer.
 
 ### 1.0.55 (December 29, 2026)
 

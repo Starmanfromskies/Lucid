@@ -815,6 +815,26 @@ try {
     dm: window.__harness.notifications.findLast((n) => n.kind === 'message' && n.channelId === 30),
   }))
   assert.equal(msgNotes.sameChannel, false)
+  // The page still believes it has the focus, but the desktop shell knows that another program is in front.
+  const behind = await page.evaluate(async () => {
+    const root = document.documentElement
+    root.setAttribute('data-inactive', '')
+    window.__harness.emit({
+      type: 'messages',
+      action: 'send',
+      channelId: 10,
+      userId: 2,
+      messageId: 904,
+      preview: 'Are you still there?',
+    })
+    await new Promise((done) => setTimeout(done, 300))
+    root.removeAttribute('data-inactive')
+    return {
+      page: document.hasFocus(),
+      told: window.__harness.notifications.some((n) => n.id === 'msg:10:904'),
+    }
+  })
+  assert.deepEqual(behind, { page: true, told: true })
   assert.equal(msgNotes.mention.badge, 'MENTIONED YOU')
   assert.equal(msgNotes.mention.title, 'Mina')
   assert.equal(msgNotes.dm.badge, 'DIRECT MESSAGE')

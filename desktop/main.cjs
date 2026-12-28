@@ -441,8 +441,9 @@ async function start() {
   function syncMotion() {
     if (win.isDestroyed() || win.webContents.isDestroyed()) return
     const hidden = !win.isVisible() || win.isMinimized()
-    win.webContents.send('window-motion', hidden, !win.isFocused())
+    win.webContents.send('window-motion', hidden, !focused())
   }
+  const focused = require('./focus.cjs').trackFocus(win, () => syncMotion())
   for (const event of ['show', 'hide', 'minimize', 'restore', 'focus', 'blur']) win.on(event, syncMotion)
   win.webContents.on('did-finish-load', syncMotion)
   win.webContents.on('render-process-gone', () => updateTray())
