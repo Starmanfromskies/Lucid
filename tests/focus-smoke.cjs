@@ -21,7 +21,7 @@ const native = (code) =>
     .trim()
 let failed = false
 let other
-setTimeout(() => app.exit(1), 60000)
+setTimeout(() => app.exit(1), 90000)
 app
   .whenReady()
   .then(async () => {
@@ -51,8 +51,8 @@ app
     win.webContents.on('input-event', (_, { type }) => type !== 'mouseMove' && seen.push('page ' + type))
     await win.loadURL('data:text/html,Lucid')
     const handle = String(win.getNativeWindowHandle().readUInt32LE(0))
-    const check = async (step) => {
-      await wait(800)
+    const check = async (step, ms = 800) => {
+      await wait(ms)
       const real = native('[N]::GetForegroundWindow().ToInt64()') === handle
       const right = focused() === real
       failed ||= !right
@@ -64,22 +64,33 @@ app
     win.focus()
     await check('after the start')
     if (process.argv.includes('--clicks')) {
-      const click = (x, y) =>
-        native(`[void][N]::SetCursorPos(${x}, ${y}); [N]::mouse_event(6, 0, 0, 0, [IntPtr]::Zero)`)
+      const click = (x, y, right) =>
+        native(
+          `[void][N]::SetCursorPos(${x}, ${y}); [N]::mouse_event(${right ? 24 : 6}, 0, 0, 0, [IntPtr]::Zero)`,
+        )
+      // The other program. A right click on it hands the foreground to Lucid, like Alt+Tab.
       other = spawn('powershell', [
         '-NoProfile',
         '-Command',
-        "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.StartPosition = 'Manual'; $f.Left = 700; $f.Top = 60; $f.TopMost = $true; $f.ShowDialog()",
+        `Add-Type 'using System; using System.Runtime.InteropServices; public static class O { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }'
+        Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.StartPosition = 'Manual'; $f.Left = 700; $f.Top = 60; $f.TopMost = $true
+        $f.Add_MouseUp({ if ($_.Button -eq 'Right') { [void][O]::SetForegroundWindow([IntPtr]${handle}) } }); $f.ShowDialog()`,
       ])
       await wait(4000)
       click(800, 200)
       await check('another program was clicked')
-      win.focus()
-      await check('Lucid asked for the focus')
-      click(300, 300)
-      await check('Lucid was clicked')
-      click(800, 200)
-      await check('another program was clicked again')
+      for (const [name, arrive] of [
+        ['Lucid was clicked', () => click(300, 300)],
+        ['Lucid came by the other program', () => click(800, 200, true)],
+      ]) {
+        win.focus()
+        await check('Lucid asked for the focus')
+        await check('the taskbar button stopped blinking', 9000)
+        arrive()
+        await check(name, 2500)
+        click(800, 200)
+        await check('another program was clicked again')
+      }
     }
   })
   .catch((e) => {
