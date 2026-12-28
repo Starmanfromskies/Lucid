@@ -49,6 +49,7 @@ function verifyPackaged(unpackedDir = path.resolve(__dirname, '../release/admin/
     'server/livekit.mjs',
     'server/store.mjs',
     'server/subscriptions.mts',
+    'server/addons.mts',
     'server/callGuard.mts',
     'server/customization.mjs',
     'server/diagnostics.mjs',

@@ -301,7 +301,15 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     messages.push(message as any)
     if (body.file) ((window as any).__harness.files ??= {})[message.id] = body.file.data
     result = { message }
-  } else if (action === 'voice') result = { token: 'fixture-' + body.channelId + '-' + ++tokens }
+  } else if (action === 'addonInstall') {
+    const group = state.servers.find((s: any) => s.id === body.serverId)
+    group.addons = group.addons.filter((a: any) => a.id !== body.addon)
+    if (body.installed) group.addons.push({ id: body.addon, installedBy: 1, installedAt: Date.now() })
+  } else if (action === 'spotifyApp') state.spotifyClientId = body.clientId
+  else if (action === 'musicLibrary')
+    result = { tracks: (window as any).__harness.songs ?? [], used: 48e6, quota: 2e9 }
+  else if (action === 'musicTrack') return new Response((window as any).__harness.song)
+  else if (action === 'voice') result = { token: 'fixture-' + body.channelId + '-' + ++tokens }
   else if (action === 'diagReport') {
     const id = ((window as any).__harness.diagReports ??= []).length + 1
     ;(window as any).__harness.diagReports.push({ id, ...body })
@@ -423,6 +431,10 @@ let settings = { closeToTray: true, openAtLogin: false, startHidden: false }
       ),
       mime: 'image/gif',
     }
+  },
+  // Set by tests/ui/addons.mjs. Without it the page behaves like a client without Spotify.
+  get spotify() {
+    return (window as any).__harness.spotify
   },
   download: async () => {},
   icon: async (_png: string, art: unknown) => {

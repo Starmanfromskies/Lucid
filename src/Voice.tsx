@@ -23,6 +23,7 @@ import {
   Check,
   CircleAlert,
   ExternalLink,
+  ListMusic,
   Headphones,
   HeadphoneOff,
   LayoutGrid,
@@ -63,6 +64,7 @@ import {
 } from './smartAudio'
 import { VoiceSettingsForm } from './VoiceSettings'
 import Soundboard from './Soundboard'
+import RoomMusic, { useMusicButton } from './RoomMusic'
 import { StreamPopout } from './StreamPopout'
 import { StreamDock } from './StreamDock'
 import {
@@ -82,7 +84,7 @@ import { AudienceCanvas } from './AudienceCanvas'
 import { AudiencePalette, HostAudiencePopover } from './AudienceToolbar'
 import { setCameraBackground } from './cameraBackground'
 import { Avatar, DisplayName } from './Avatar'
-import type { User, StreamQuality } from './model'
+import type { RoomPlayer, Server, User, StreamQuality } from './model'
 import { StreamQualityFields, clampStreamQuality, streamPresetState } from './StreamQualityFields'
 import { FeatureBadge, useFeature, useFeatures } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
@@ -132,6 +134,11 @@ type Props = {
   micControl: AudioControl
   speakerControl: AudioControl
   users: User[]
+  me: number
+  // The server of this room with its add-ons. A direct call has none.
+  server?: Server
+  player?: RoomPlayer
+  spotifyClientId?: string
   volumes: Record<string, number>
   onVolume: (identity: string, volume: number) => void
   url: string
@@ -1096,6 +1103,10 @@ export default memo(function Voice({
   micControl,
   speakerControl,
   users,
+  me,
+  server,
+  player,
+  spotifyClientId,
   volumes,
   onVolume,
   url,
@@ -1205,7 +1216,8 @@ export default memo(function Voice({
   const [pressed, setPressed] = useState(false)
   const [cameraBusy, setCameraBusy] = useState(false)
   const [shareBusy, setShareBusy] = useState(false)
-  const [panel, setPanel] = useState<'picker' | 'settings' | 'soundboard' | null>(null)
+  const [panel, setPanel] = useState<'picker' | 'settings' | 'soundboard' | 'music' | null>(null)
+  const musicButton = useMusicButton(server)
   const [selectedTile, setFocus] = useState<string>()
   const [problem, setProblem] = useState('')
   const [playBlocked, setPlayBlocked] = useState(false)
@@ -2900,6 +2912,22 @@ export default memo(function Voice({
             })}
           </div>
         )}
+        {server && !disconnected && !connecting && (
+          <RoomMusic
+            server={server}
+            channelId={channelId}
+            player={player}
+            me={me}
+            users={users}
+            clientId={spotifyClientId}
+            output={soundboardOutput}
+            volume={volumes.music ?? 60}
+            onVolume={(value) => onVolume('music', value)}
+            open={panel === 'music'}
+            show={() => setPanel('music')}
+            close={() => setPanel(null)}
+          />
+        )}
         <div className="vc-actions">
           <button
             title={muted || deafened ? 'Unmute' : 'Mute'}
@@ -2954,6 +2982,16 @@ export default memo(function Voice({
               ) : (
                 <Music2 />
               )}
+            </button>
+          )}
+          {musicButton && (
+            <button
+              title={musicButton.title}
+              className={player ? 'on' : ''}
+              disabled={!connected}
+              onClick={() => setPanel('music')}
+            >
+              <ListMusic />
             </button>
           )}
           {screenShareState !== 'hidden' && (

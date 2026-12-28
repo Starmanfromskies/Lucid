@@ -8,6 +8,7 @@ import { customization } from './customization.mjs'
 import { createDiagnostics } from './diagnostics.mjs'
 import { createEntitlements } from './entitlements.mts'
 import { createSubscriptions } from './subscriptions.mts'
+import { createAddons } from './addons.mts'
 import { grantFor, tokenSources } from './callGuard.mts'
 import { createPortal } from './portal.mjs'
 import { createCoreTraffic } from './traffic.mjs'
@@ -254,6 +255,17 @@ export function createStore(config, events) {
   const fleet = createFleet({ ...context, traffic })
   const diagnostics = createDiagnostics(context)
   const control = administration({ ...context, fleet, diagnostics, traffic })
+  const addons = createAddons({
+    ...helpers,
+    entitlements,
+    folder: join(dirname(config.DB), 'music'),
+    config,
+    member,
+    access,
+    owner: () => control.owner(),
+    inRoom: events.inRoom,
+    changed: events.changed,
+  })
   const suspended = (uid) => get('SELECT 1 FROM suspended WHERE userId=?', uid)
   async function login(body, registration, panel = false) {
     const username = text(body.username, 32, 2)
@@ -422,7 +434,7 @@ export function createStore(config, events) {
     for (const uid of blocks) known.add(uid)
     const users = [...known].map((uid) => {
       const user = get('SELECT id,username,displayName,status FROM users WHERE id=?', uid)
-      const { online, voice, game } = events.presence(uid)
+      const { online, voice, game, listening } = events.presence(uid)
       const showActivity = uid === me || !blocked(me, uid)
       const visible = voice && access(me, voice.voiceId) && access(uid, voice.voiceId)
       return {
@@ -430,7 +442,7 @@ export function createStore(config, events) {
         online,
         ...(showActivity
           ? online
-            ? { game }
+            ? { game, listening }
             : { lastSeen: get('SELECT lastSeen FROM user_activity WHERE userId=?', uid)?.lastSeen }
           : {}),
         voiceId: null,
@@ -440,7 +452,7 @@ export function createStore(config, events) {
         ...(visible && voice),
       }
     })
-    return looks.decorate(me, {
+    const view = looks.decorate(me, {
       me,
       users,
       servers,
@@ -452,6 +464,7 @@ export function createStore(config, events) {
       nodes: fleet.publicNodes(),
       subscriptions: subscriptions.mine(me),
     })
+    return addons.decorate(me, view)
   }
 
   // One reaction query per page. Within a message the order matches the
@@ -816,7 +829,10 @@ export function createStore(config, events) {
             )
           return purgeChannels([c.id])
         })
-        if (c.type === 'voice') events.closeRooms([c.id])
+        if (c.type === 'voice') {
+          addons.closeRoom(c.id)
+          events.closeRooms([c.id])
+        }
         await removeFiles(keys)
         break
       }
@@ -829,6 +845,7 @@ export function createStore(config, events) {
           403,
         )
         const voices = voiceChannels(sid)
+        const removeMusic = addons.leaving(sid)
         const keys = transaction(() => {
           const keys = purgeChannels(all('SELECT id FROM channels WHERE serverId=?', sid).map((c) => c.id))
           run('DELETE FROM boosts WHERE serverId=?', sid)
@@ -840,6 +857,7 @@ export function createStore(config, events) {
         })
         events.closeRooms(voices)
         await removeFiles(keys)
+        await removeMusic()
         break
       }
       case 'transfer': {
@@ -1000,6 +1018,20 @@ export function createStore(config, events) {
         lastVoiceAction.set(key, now + (move ? 3000 : 15000))
         return {}
       }
+      case 'addonInstall':
+        await addons.install(me, body)
+        break
+      case 'player':
+        addons.control(me, body)
+        break
+      case 'musicLibrary':
+        return addons.library(me, body)
+      case 'musicDelete':
+        await addons.deleteTrack(me, body)
+        break
+      case 'spotifyApp':
+        addons.setSpotifyApp(me, body)
+        break
       case 'diagReport': {
         entitlements.enforce(me, 'app.diagnostics')
         return diagnostics.submit(me, body)
@@ -1048,6 +1080,7 @@ export function createStore(config, events) {
     fleet,
     entitlements,
     subscriptions,
+    addons,
     callGrant,
     traffic,
     portal,
@@ -1073,6 +1106,7 @@ export function createStore(config, events) {
     send,
     close: () => {
       traffic.stop()
+      addons.close()
       fleet.close()
       portal.close()
       db.close()

@@ -1,4 +1,5 @@
 import { gameConfig, gameHistory, saveGameConfig, playtime } from './activity'
+import { SpotifyAccount } from './SpotifyAccount'
 import { Clearwave } from './Clearwave'
 import {
   useEffect,
@@ -288,6 +289,13 @@ export default function SettingsPage(props: SettingsPageProps) {
               <FeatureGuard feature="app.gameActivity" label="Game activity status">
                 <GameSettings id={me.id} current={me.game?.name} />
               </FeatureGuard>
+              {state.spotifyClientId !== undefined && (
+                <FeatureGuard feature="addons.spotify" label="Spotify">
+                  <Card title="Spotify">
+                    <SpotifyAccount clientId={state.spotifyClientId} />
+                  </Card>
+                </FeatureGuard>
+              )}
               <PrivacySection state={state} refresh={props.refresh} />
             </>
           )}

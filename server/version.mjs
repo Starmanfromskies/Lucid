@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const CORE_FILES = [
+  'addons.mts',
   'admin.mjs',
   'callGuard.mts',
   'customization.mjs',

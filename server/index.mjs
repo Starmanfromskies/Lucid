@@ -207,14 +207,16 @@ export function start(config) {
     presence(uid) {
       let online = false,
         voice,
-        game
+        game,
+        listening
       for (const ws of wss.clients) {
         if (ws.session?.userId !== uid || ws.readyState !== WebSocket.OPEN) continue
         online = true
         voice ??= ws.voice
         game ??= ws.game
+        listening ??= ws.listening
       }
-      return { online, voice, game }
+      return { online, voice, game, listening }
     },
     logout(hash) {
       for (const ws of wss.clients) if (ws.session?.hash === hash) ws.close(4001)
@@ -290,6 +292,9 @@ export function start(config) {
       changed()
       accessChanged()
     }
+    const occupants = (cid) =>
+      [...wss.clients].filter((ws) => ws.session && ws.voice?.voiceId === cid).map((ws) => ws.session.userId)
+    if (store.addons.sweep(occupants, now)) changed()
     for (const [ip, record] of attempts) if (record.until <= now) attempts.delete(ip)
     for (const [uid, last] of lastVoice) if (now - last.at >= voiceReturnMs) lastVoice.delete(uid)
   }, 20000)
@@ -356,6 +361,24 @@ export function start(config) {
               total: Number.isSafeInteger(event.total) ? Math.max(0, Math.min(event.total, 3153600000)) : 0,
             }
           : undefined
+        changed()
+        return
+      }
+      // Members of a room play the same song by the clock of this server.
+      if (event?.type === 'clock' && Number.isFinite(event.sent)) {
+        sendWs(ws, { type: 'clock', sent: event.sent, now: Date.now() })
+        return
+      }
+      if (event?.type === 'listening') {
+        const now = Date.now()
+        if (event.track && ws.lastListening && now - ws.lastListening < 1000) return
+        const next = store.addons.listening(userId, event.track)
+        const before = ws.listening
+        // A repeated report of the same song only matters when its position has moved.
+        if (before?.id === next?.id && Math.abs((before?.startedAt ?? 0) - (next?.startedAt ?? 0)) < 2500)
+          return
+        ws.lastListening = now
+        ws.listening = next
         changed()
         return
       }
@@ -579,6 +602,34 @@ export function start(config) {
           }
           return json(res, result, 200, onTx('files', session.userId))
         }
+        if (action === 'musicUpload') {
+          const size = Number(req.headers['content-length'])
+          let meta
+          try {
+            meta = JSON.parse(Buffer.from(req.headers['x-drift-meta'], 'base64').toString('utf8'))
+          } catch {
+            throw new RequestError('Invalid upload.')
+          }
+          const upload = await store.addons.reserve(session.userId, meta, size)
+          let result
+          try {
+            const out = createWriteStream(upload.path, { flags: 'wx', mode: 0o600 })
+            try {
+              await pipeline(req, out)
+            } finally {
+              if (out.bytesWritten > 0) store.traffic.record('files', out.bytesWritten, 0, session.userId)
+            }
+            if (out.bytesWritten !== size) throw new RequestError('Upload incomplete.')
+            if (!store.authenticate(bearer)) throw new RequestError('Please sign in again.', 401)
+            result = await upload.finish()
+          } catch (e) {
+            await unlink(upload.path).catch(() => {})
+            throw e
+          } finally {
+            upload.release()
+          }
+          return json(res, result, 200, onTx('files', session.userId))
+        }
         const body = await readJson(
           req,
           action === 'send' || action === 'uploadPicture' || action === 'admin'
@@ -595,6 +646,7 @@ export function start(config) {
           action === 'file' ||
           action === 'picture' ||
           action === 'download' ||
+          action === 'musicTrack' ||
           (action === 'send' && body.file) ||
           (action === 'admin' && body.op === 'portalAssetUpload')
             ? 'files'
@@ -605,8 +657,11 @@ export function start(config) {
         }
         // A slow upload can finish after the sender has signed out.
         if (!store.authenticate(bearer)) throw new RequestError('Please sign in again.', 401)
-        if (action === 'download') {
-          const file = store.download(session.userId, body.messageId)
+        if (action === 'download' || action === 'musicTrack') {
+          const file =
+            action === 'download'
+              ? store.download(session.userId, body.messageId)
+              : store.addons.file(session.userId, body.trackId)
           res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': file.size })
           let sentBytes = 0
           const stream = createReadStream(file.path)

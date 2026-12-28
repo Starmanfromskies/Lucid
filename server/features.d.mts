@@ -1,7 +1,7 @@
 export type FeatureState = 'enabled' | 'locked' | 'disabled' | 'hidden'
 export type BadgePlacement = 'hidden' | 'profile' | 'everywhere'
 export type BadgeSize = 'compact' | 'standard' | 'prominent'
-export type FeatureGroupId = 'profile' | 'stream' | 'audio' | 'chat' | 'app'
+export type FeatureGroupId = 'profile' | 'stream' | 'audio' | 'chat' | 'app' | 'addons'
 
 export type FeatureKey =
   | 'profile.avatar'
@@ -45,6 +45,8 @@ export type FeatureKey =
   | 'app.boosts'
   | 'app.friendPasses'
   | 'app.diagnostics'
+  | 'addons.musicBot'
+  | 'addons.spotify'
 
 export type FeatureMap = Record<FeatureKey, FeatureState>
 
@@ -60,6 +62,8 @@ export type FeatureDefinition = {
   label: string
   description: string
   defaultUserState: FeatureState
+  /** Roles that start with this feature. Without it every role above User does. */
+  defaultRoles?: readonly string[]
 }
 
 export type BadgeStyleDefinition = {

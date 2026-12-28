@@ -423,6 +423,16 @@ async function start() {
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   require('./tenor.cjs')(win)
+  const spotifyFile = createSessionStore({
+    file: path.join(folder, 'spotify.bin'),
+    storage: safeStorage,
+    linux,
+  })
+  const spotify = require('./spotify.cjs')(win, {
+    store: { load: spotifyFile.wait, save: spotifyFile.save, clear: spotifyFile.clear },
+    openBrowser: (link) => shell.openExternal(link),
+  })
+  app.on('before-quit', spotify.close)
   tray = new Tray(path.join(__dirname, 'icon.png'))
   wave = trayAnimator(tray, reducedMotion)
   tray.on('click', showWindow)
@@ -986,6 +996,8 @@ async function start() {
   })
   handle('session', async (token) => {
     await sessions.save(token)
+    // Signing out of Lucid also ends its access to the member's Spotify on this PC.
+    if (!token) spotify.disconnect()
     if (token) fs.rmSync(inviteFile, { force: true })
   })
   handle('copy', (text) => clipboard.writeText(text))

@@ -29,6 +29,18 @@ For a local media test, run `tests/relay-smoke.cjs` with Linux Electron under Xv
 5. Under Servers → Publish update, select the signed manifest in the matching updates directory. Repeat for both feeds on the target. The SSH account needs write permission in /opt/lucid-media/updates on new nodes or /opt/driftcall/updates on the core and older nodes. The panel verifies payload size, digest and signature and stages the payload before replacing the manifest. Admin uses admin-latest.json, LucidAdmin-Setup-<version>.exe and a separate signature context. Both applications use signed differential updates when a compatible previous build exists. Preserve the full NSIS installers and block maps under release/admin and release. A fallback called LucidAdmin-Full-<version>.exe travels with the admin delta. Admin reconstructs from %LOCALAPPDATA%/lucid-admin-updater/installer.exe and verifies the full digest before starting setup. An incompatible cache prompts before a full download. The optional reconstructed installer's full fallback still uses the host embedded at build time. For a permanent host move, publish a full client update or rebuild with the new core configuration before retiring that host.
 6. Select Use for updates after publishing. Each upgraded app refreshes the directory at update check and can reuse its cached choice during an outage. A missing download falls back to the original host. Old clients and new installations still need the bootstrap host until they discover the new endpoint. Keep the original feed available through transition.
 
+### Server add-ons, Music bot and Spotify
+
+Needs core 1.0.52, Lucid 1.0.52 and Lucid Admin 1.0.14. Gateways need no upgrade for this.
+
+1. Only Founder and Co-Founder have the add-ons at first. Open them for other roles or single members under **Roles & Feature Matrix**, group Server Add-ons. A role whose settings were saved earlier gets the same defaults.
+2. An owner or admin of a server installs add-ons under Server settings, Add-ons.
+3. For Spotify, the Lucid owner creates one app at https://developer.spotify.com/dashboard with the Web API and the Redirect URI `http://127.0.0.1:43817/callback`, and pastes its Client ID into the Spotify card. No client secret is needed. The owner of that app needs Spotify Premium.
+4. In development mode Spotify answers only the owner of the app and up to five accounts added under User Management. Everybody else signs in but is refused, and Lucid shows that reason. A larger number needs an approval from Spotify.
+5. Do not sell access to `addons.spotify`. Spotify's developer policy forbids it.
+
+The tables `server_addons` and `music_tracks` are part of the regular backup. The songs are not. Copy `/var/lib/driftcall/music` together with `attachments`. Without the files the library still lists the songs, and playing them fails. An older core ignores both tables after a rollback.
+
 ### Subscriptions and activation codes
 
 Needs core 1.0.50 and Lucid Admin 1.0.12. All of this is in the APP section.
@@ -196,7 +208,7 @@ journalctl -u driftcall-backup.service -n 5 --no-pager
 
 The log should end with `Saved /var/backups/driftcall/driftcall-<time>.sqlite (<bytes> bytes). Kept 1, removed 0.` The timer runs daily at 03:30 server time with up to 20 minutes of random delay. It catches up after downtime. `systemctl list-timers driftcall-backup.timer` shows the next run. Change `KEEP`, `DB` or `BACKUP_DIR` in the service file, or run `node /opt/driftcall/backup.mjs --db <file> --dir <folder> --keep <count>` by hand as the driftcall user.
 
-- **Attachments are separate.** Files over 8 MiB live in `/var/lib/driftcall/attachments`, outside the database. Copy that directory after each snapshot, for example with `rsync -a /var/lib/driftcall/attachments/ <backup-host>:driftcall/attachments/`. Leave out `--delete` so files referenced by older snapshots stay available.
+- **Attachments are separate.** Files over 8 MiB live in `/var/lib/driftcall/attachments`, outside the database. Copy that directory after each snapshot, for example with `rsync -a /var/lib/driftcall/attachments/ <backup-host>:driftcall/attachments/`. Leave out `--delete` so files referenced by older snapshots stay available. Do the same with `/var/lib/driftcall/music`, the songs of the Music bot.
 - Snapshots stay on the same disk as the database. They protect against mistakes and damaged files, not disk loss. Copy them to another machine regularly. They contain every message, every attachment up to 8 MiB, profiles and session hashes, so keep them private.
 
 To restore, run as root on the server:

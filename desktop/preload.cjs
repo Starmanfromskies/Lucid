@@ -51,6 +51,33 @@ contextBridge.exposeInMainWorld('drift', {
   zoom: (factor) => webFrame.setZoomFactor(Math.min(Math.max(Number(factor) || 1, 0.5), 2)),
   tenorSearch: (query) => ipc.invoke('tenor:search', query),
   tenorMedia: (url) => ipc.invoke('tenor:media', url),
+  spotify: {
+    ...Object.fromEntries(
+      [
+        'open',
+        'connect',
+        'cancel',
+        'disconnect',
+        'watch',
+        'play',
+        'pause',
+        'seek',
+        'next',
+        'previous',
+        'cover',
+      ].map((name) => [name, invoke('spotify:' + name)]),
+    ),
+    onStatus: (cb) => {
+      const listener = (_, status) => cb(status)
+      ipc.on('spotify:status', listener)
+      return () => ipc.off('spotify:status', listener)
+    },
+    onPlayer: (cb) => {
+      const listener = (_, player) => cb(player)
+      ipc.on('spotify:player', listener)
+      return () => ipc.off('spotify:player', listener)
+    },
+  },
   download: invoke('download'),
   icon: invoke('icon'),
   transferProgress: (cb) => {

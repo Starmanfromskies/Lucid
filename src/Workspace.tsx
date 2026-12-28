@@ -1,4 +1,4 @@
-import { Activity, useGames } from './activity'
+import { Activity, hasActivity, useGames } from './activity'
 import { Clearwave } from './Clearwave'
 import { useLaunchReady } from './Launch'
 import {
@@ -49,6 +49,9 @@ import MemberMenu, { type MemberAnchor } from './MemberMenu'
 import { ChannelMenu, SidebarGrip, useMix, type ChannelAnchor } from './ChannelMenu'
 import { ChannelSettings } from './ChannelSettings'
 import ServerSettings from './ServerSettings'
+import { RoomBot } from './RoomBot'
+import { SpotifySync } from './spotify'
+import { receiveClock, useServerClock } from './serverClock'
 import SettingsPage, { type SettingsSection } from './Settings'
 import { useAppearance } from './Appearance'
 import { useLasting, usePresence } from './presence'
@@ -150,7 +153,7 @@ const Person = memo(function Person({
           {showWave && <Clearwave indicator speaking={speaking} muted={muted} />}
         </b>
         <small>
-          {user.game || (!user.online && user.lastSeen) ? (
+          {hasActivity(user) ? (
             <Activity user={user} />
           ) : (
             sub || user.status || (user.online ? 'Online' : 'Offline')
@@ -442,6 +445,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     void refreshPortal(true)
   }, [])
   useGames(me?.id, online, send, isFeatureEnabled(state?.features, 'app.gameActivity'), portalGames)
+  useServerClock(online, send)
   const targets = JSON.stringify(state?.nodes ?? [])
   async function measure() {
     const nodes = latest.current.state?.nodes
@@ -530,6 +534,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           presence()
           if (latest.current.state?.nodes) void measure()
         }
+        if (event.type === 'clock') return receiveClock(event)
         if (event.type === 'inviteVoice') {
           const receivedAt = Date.now()
           inviteTo({ channelId: event.channelId, userId: event.userId, receivedAt })
@@ -1436,6 +1441,10 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       volumes={volumes}
       onVolume={volumeFor}
       users={callUsers}
+      me={self.id}
+      server={callServer}
+      player={liveChannel?.player}
+      spotifyClientId={st.spotifyClientId}
       url={call.url}
       turn={call.turn}
       onRouteFailure={call.retried ? undefined : handleRouteFailure}
@@ -1502,6 +1511,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   const friendPassState = getFeatureState(state?.features, 'app.friendPasses')
   return (
     <FeatureProvider features={state?.features}>
+      <SpotifySync me={self.id} clientId={st.spotifyClientId} online={online} send={send} />
       <div
         className="workspace"
         data-layout="dock"
@@ -1636,6 +1646,9 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                                 <Badge n={counts[c.id]} />
                               </button>
                             </div>
+                            {c.player && (
+                              <RoomBot player={c.player} users={st.users} onClick={() => join(c)} />
+                            )}
                             {type === 'voice' &&
                               st.users
                                 .filter((u) => u.voiceId === c.id)
@@ -2306,6 +2319,9 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             ping={status.connected && callServer?.id === server.id ? ping : null}
             busy={busy}
             error={formError}
+            lucidOwner={st.ownerId === self.id}
+            spotifyClientId={st.spotifyClientId}
+            refresh={refresh}
             save={(fields) => void action('editServer', fields)}
             run={(name, fields) => void action(name, fields)}
             clearError={() => invalid('')}

@@ -23,6 +23,7 @@ import { sameStream, streamPresets } from './streamQuality'
 import { localStreamQuality } from './Voice'
 import { FeatureNotice, optionLabel, useFeature, useFeatures } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
+import { AddonsSection } from './Addons'
 import './server-settings.css'
 
 const presets = [
@@ -65,6 +66,9 @@ type Props = {
   ping: number | null
   busy: boolean
   error: string
+  lucidOwner: boolean
+  spotifyClientId?: string
+  refresh: () => Promise<unknown>
   save: (fields: Record<string, unknown>) => void
   run: (name: 'leave' | 'transfer' | 'deleteServer', fields: Record<string, unknown>) => void
   clearError: () => void
@@ -83,6 +87,9 @@ export default function ServerSettings({
   refreshPings,
   busy,
   error,
+  lucidOwner,
+  spotifyClientId,
+  refresh,
   save,
   run,
   clearError,
@@ -332,6 +339,14 @@ export default function ServerSettings({
               </p>
             </section>
           </fieldset>
+          <AddonsSection
+            server={server}
+            manager={manager}
+            users={users}
+            lucidOwner={lucidOwner}
+            clientId={spotifyClientId}
+            refresh={refresh}
+          />
           <fieldset className="sq-danger" disabled={busy}>
             <section aria-label={owner ? 'Ownership' : 'Membership'}>
               <div className="sq-heading">

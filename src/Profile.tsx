@@ -1,4 +1,5 @@
 import { Activity } from './activity'
+import { ListeningCard } from './SongLine'
 import { useState, useRef, useEffect, type ReactNode, type CSSProperties } from 'react'
 import {
   AudioLines,
@@ -194,6 +195,7 @@ function ProfileCard({
               <Activity user={user} detail />
             </div>
           )}
+          <ListeningCard user={user} />
           {user.status?.trim() && (
             <div className="pc-status" dir="auto">
               {user.status}

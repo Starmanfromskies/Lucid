@@ -1,4 +1,5 @@
 import { Activity } from './activity'
+import { ListeningCard } from './SongLine'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import {
   Ban,
@@ -226,6 +227,7 @@ export default function MemberMenu({
               <Activity user={user} detail />
             </div>
           )}
+          <ListeningCard user={user} />
           {user.status && (
             <p title={user.status} dir="auto">
               {user.status}

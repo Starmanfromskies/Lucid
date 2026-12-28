@@ -4,12 +4,30 @@ export function sendLarge(
   payload: { text: string; channelId: number; replyTo?: number | null },
   progress: (n: number) => void,
 ): Promise<{ message: any }> {
+  return upload('upload', file, { ...payload, name: file.name }, 'message', progress)
+}
+/** Adds a song to the Music bot of a server. */
+export function sendSong(
+  file: File,
+  song: { serverId: number; title: string; artist: string; duration: number },
+  progress: (n: number) => void,
+): Promise<{ trackId: number }> {
+  return upload('musicUpload', file, song, 'trackId', progress)
+}
+// `answer` names the field that a complete response has.
+function upload(
+  action: string,
+  file: File,
+  payload: unknown,
+  answer: string,
+  progress: (n: number) => void,
+): Promise<any> {
   const session = currentSession()
   const xhr = new XMLHttpRequest()
-  xhr.open('POST', host + '/api/upload')
+  xhr.open('POST', host + '/api/' + action)
   xhr.setRequestHeader('Authorization', 'Bearer ' + session)
   xhr.setRequestHeader('Content-Type', 'application/octet-stream')
-  const meta = JSON.stringify({ ...payload, name: file.name })
+  const meta = JSON.stringify(payload)
   xhr.setRequestHeader('X-Drift-Meta', btoa(String.fromCharCode(...new TextEncoder().encode(meta))))
   xhr.responseType = 'json'
   return new Promise((resolve, reject) => {
@@ -18,7 +36,7 @@ export function sendLarge(
     }
     // A non-JSON body (such as a proxy error page) arrives as null.
     xhr.onload = () =>
-      xhr.status === 200 && xhr.response?.message
+      xhr.status === 200 && xhr.response?.[answer]
         ? resolve(xhr.response)
         : reject(
             xhr.status === 200

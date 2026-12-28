@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { User } from './model'
 import { Gamepad2 } from 'lucide-react'
+import { SongLine } from './SongLine'
 type RecordEntry = { name: string; seconds: number; last: number }
 type GameConfig = { enabled: boolean; custom: Record<string, string> }
 const configKey = (id: number) => 'lucid.game.config.' + id
@@ -127,6 +128,8 @@ function subscribe(fn: () => void) {
     }
   }
 }
+/** Whether <Activity> has something to show for this member. */
+export const hasActivity = (user: User) => (user.online ? !!(user.game || user.listening) : !!user.lastSeen)
 const tick = () => Math.floor(Date.now() / 30000)
 export function Activity({ user, detail = false }: { user: User; detail?: boolean }) {
   useSyncExternalStore(subscribe, tick)
@@ -144,10 +147,13 @@ export function Activity({ user, detail = false }: { user: User; detail?: boolea
           : new Date(user.lastSeen).toLocaleDateString()
     return <span title={new Date(user.lastSeen).toLocaleString()}>Last online {when}</span>
   }
-  if (!user.online || !user.game) return null
+  if (!user.online) return null
+  // A profile shows the song in its own card.
+  const song = !detail && user.listening ? <SongLine song={user.listening} /> : null
+  if (!user.game) return song
   const { name, since, total } = user.game
   const seconds = Math.max(0, Math.floor((Date.now() - since) / 1000))
-  return (
+  const game = (
     <span
       className="game-now"
       title={name + ' · ' + playtime(seconds) + ' this session · ' + playtime(total + seconds) + ' total'}
@@ -156,5 +162,13 @@ export function Activity({ user, detail = false }: { user: User; detail?: boolea
       <span>{name}</span> · {playtime(seconds)}
       {detail && ' · ' + playtime(total + seconds) + ' total'}
     </span>
+  )
+  return song ? (
+    <span className="activity-pair">
+      {song}
+      {game}
+    </span>
+  ) : (
+    game
   )
 }

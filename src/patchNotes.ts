@@ -14,6 +14,29 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.52',
+    date: '2026-12-28',
+    title: 'Server Add-ons: Music Bot and Spotify',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Server settings have an Add-ons section. Owners and admins with access install add-ons for their own server there.',
+      },
+      {
+        kind: 'new',
+        text: 'The Music bot plays songs that members upload, at the same moment for everyone in a voice room, with a queue and a volume of your own.',
+      },
+      {
+        kind: 'new',
+        text: 'Connect Spotify and listen together in a voice room. Each person hears the song on their own Spotify Premium.',
+      },
+      {
+        kind: 'new',
+        text: 'The song you play in Spotify appears live in your profile and in member lists. You can turn this off.',
+      },
+    ],
+  },
+  {
     version: '1.0.50',
     date: '2026-12-24',
     title: 'Subscriptions and Activation Codes',

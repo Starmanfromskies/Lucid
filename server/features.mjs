@@ -37,7 +37,16 @@ export const FEATURE_GROUPS = [
     label: 'App & Social',
     description: 'App color themes, custom icons, game activity, server boosts and VIP friend passes.',
   },
+  {
+    id: 'addons',
+    label: 'Server Add-ons',
+    description:
+      'Add-ons that owners and admins install in a server. Founder and Co-Founder have them by default.',
+  },
 ]
+
+// Roles that start with the add-ons. Every other role gets them from Lucid Admin.
+const ADDON_ROLES = ['founder', 'co-founder']
 
 export const FEATURES = [
   // Profile & Identity
@@ -339,6 +348,25 @@ export const FEATURES = [
       'Analyze call, voice upload, GPU encoder and screen-share quality and upload Lucid Diagnostic reports to the server.',
     defaultUserState: 'enabled',
   },
+
+  // Server Add-ons
+  {
+    key: 'addons.musicBot',
+    group: 'addons',
+    label: 'Music Bot',
+    description: 'Install the music bot in a server, upload songs and control playback in voice rooms.',
+    defaultUserState: 'locked',
+    defaultRoles: ADDON_ROLES,
+  },
+  {
+    key: 'addons.spotify',
+    group: 'addons',
+    label: 'Spotify',
+    description:
+      'Connect a Spotify account, show the current song and listen together in voice rooms. Spotify allows six accounts per app without business access.',
+    defaultUserState: 'locked',
+    defaultRoles: ADDON_ROLES,
+  },
 ]
 
 export const FEATURE_KEYS = FEATURES.map((f) => f.key)
@@ -568,9 +596,14 @@ export const BADGE_EMOJIS = [
   '👤',
 ]
 
-function makeDefaultFeatures(allEnabled) {
+// A feature with `defaultRoles` starts enabled for those roles only. Any other feature starts enabled
+// for every role above User.
+function makeDefaultFeatures(roleId) {
   const map = {}
-  for (const f of FEATURES) map[f.key] = allEnabled ? 'enabled' : f.defaultUserState
+  for (const f of FEATURES) {
+    const enabled = f.defaultRoles ? f.defaultRoles.includes(roleId) : roleId !== DEFAULT_ROLE_ID
+    map[f.key] = enabled ? 'enabled' : f.defaultUserState
+  }
   return map
 }
 
@@ -586,7 +619,7 @@ export const DEFAULT_ROLES = [
     badgeText: 'Founder',
     badgePlacement: 'everywhere',
     badgeSize: 'prominent',
-    features: makeDefaultFeatures(true),
+    features: makeDefaultFeatures('founder'),
   },
   {
     id: 'co-founder',
@@ -599,7 +632,7 @@ export const DEFAULT_ROLES = [
     badgeText: 'Co-Founder',
     badgePlacement: 'everywhere',
     badgeSize: 'prominent',
-    features: makeDefaultFeatures(true),
+    features: makeDefaultFeatures('co-founder'),
   },
   {
     id: 'vip',
@@ -612,7 +645,7 @@ export const DEFAULT_ROLES = [
     badgeText: 'VIP',
     badgePlacement: 'everywhere',
     badgeSize: 'standard',
-    features: makeDefaultFeatures(true),
+    features: makeDefaultFeatures('vip'),
   },
   {
     id: 'pro',
@@ -625,7 +658,7 @@ export const DEFAULT_ROLES = [
     badgeText: 'Pro',
     badgePlacement: 'profile',
     badgeSize: 'standard',
-    features: makeDefaultFeatures(true),
+    features: makeDefaultFeatures('pro'),
   },
   {
     id: 'plus',
@@ -638,7 +671,7 @@ export const DEFAULT_ROLES = [
     badgeText: 'Plus',
     badgePlacement: 'profile',
     badgeSize: 'standard',
-    features: makeDefaultFeatures(true),
+    features: makeDefaultFeatures('plus'),
   },
   {
     id: 'beta-tester',
@@ -651,7 +684,7 @@ export const DEFAULT_ROLES = [
     badgeText: 'Beta-Tester',
     badgePlacement: 'profile',
     badgeSize: 'standard',
-    features: makeDefaultFeatures(true),
+    features: makeDefaultFeatures('beta-tester'),
   },
   {
     id: 'user',
@@ -664,7 +697,7 @@ export const DEFAULT_ROLES = [
     badgeText: 'User',
     badgePlacement: 'hidden',
     badgeSize: 'compact',
-    features: makeDefaultFeatures(false),
+    features: makeDefaultFeatures('user'),
   },
 ]
 
@@ -674,7 +707,7 @@ export function normalizeFeatureState(value, fallback = 'enabled') {
 
 export function normalizeRoleFeatures(raw, roleId = DEFAULT_ROLE_ID) {
   const source = raw && typeof raw === 'object' ? raw : {}
-  const defaultMap = makeDefaultFeatures(roleId !== DEFAULT_ROLE_ID)
+  const defaultMap = makeDefaultFeatures(roleId)
   const out = {}
   for (const key of FEATURE_KEYS) {
     out[key] = normalizeFeatureState(source[key], defaultMap[key])

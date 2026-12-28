@@ -123,6 +123,7 @@ function rememberCoresFromDashboard(dash) {
 }
 
 const BUNDLED_CORE_FILES = [
+  'addons.mts',
   'admin.mjs',
   'callGuard.mts',
   'customization.mjs',

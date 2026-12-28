@@ -1,6 +1,6 @@
 {
   "private": true,
-  "version": "1.0.51",
+  "version": "1.0.52",
   "type": "module",
   "dependencies": {
     "ws": "8.23.2",

@@ -40,7 +40,7 @@ import { api } from './api'
 import { useMessageHistory, errorText, type Message } from './useMessageHistory'
 import { useLaunchReady } from './Launch'
 import { Avatar, DisplayName, personColor } from './Avatar'
-import { Activity } from './activity'
+import { Activity, hasActivity } from './activity'
 import { Attachment, fileSize } from './Attachment'
 import { preloadAttachments, seedAttachment } from './attachments'
 import { isLargeEmoji } from './chatText'
@@ -1213,7 +1213,7 @@ function Conversation(props: Props) {
           {channel.name}
           {peer && (
             <small>
-              {peer.game || (!peer.online && peer.lastSeen) ? (
+              {hasActivity(peer) ? (
                 <Activity user={peer} />
               ) : peer.online ? (
                 <span className="dc-online-now">Online</span>

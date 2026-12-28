@@ -17,6 +17,40 @@ type TenorMedia = {
   bytes: Uint8Array<ArrayBuffer>
   mime: string
 }
+type SpotifyItem = {
+  id: string
+  kind: 'track' | 'episode'
+  title: string
+  artist: string
+  album: string
+  cover: string
+  duration: number
+}
+type SpotifyStatus = { state: 'off' | 'connecting' | 'connected'; name: string; problem: string }
+// `at` is this PC's clock at the moment of `position`. `private` is a private session in Spotify.
+type SpotifyPlayer = {
+  track: SpotifyItem | null
+  playing: boolean
+  position: number
+  private: boolean
+  at: number
+}
+type SpotifyAnswer<T = void> = Promise<{ value: T; error?: undefined } | { error: string; code?: string }>
+type SpotifyBridge = {
+  open(user: number, clientId: string): SpotifyAnswer<SpotifyStatus>
+  connect(): SpotifyAnswer<SpotifyStatus>
+  cancel(): SpotifyAnswer
+  disconnect(): SpotifyAnswer
+  watch(mode: 'off' | 'presence' | 'live'): SpotifyAnswer
+  play(item?: { kind: 'track' | 'episode'; id: string; position: number }): SpotifyAnswer
+  pause(): SpotifyAnswer
+  seek(position: number): SpotifyAnswer
+  next(): SpotifyAnswer
+  previous(): SpotifyAnswer
+  cover(url: string): SpotifyAnswer<{ bytes: Uint8Array<ArrayBuffer>; mime: string }>
+  onStatus(cb: (status: SpotifyStatus) => void): () => void
+  onPlayer(cb: (player: SpotifyPlayer | null) => void): () => void
+}
 type LucidRoute = { via?: string; ms?: number; reachable: boolean }
 type VoiceRelay = { host: string; port: number; username: string; credential: string }
 type AppSettings = { closeToTray: boolean; openAtLogin: boolean; startHidden: boolean }
@@ -130,6 +164,7 @@ interface Window {
     onLaunchRetry?(cb: () => void): () => void
     recoverLaunch?(action: Exclude<LaunchRecoveryAction, 'open'>): Promise<void>
     zoom?(factor: number): void
+    spotify?: SpotifyBridge
     tenorSearch?(query: string): Promise<TenorResults>
     tenorMedia?(url: string): Promise<TenorMedia>
     sources(): Promise<{ id: string; name: string; thumbnail: string; displayId?: string }[]>

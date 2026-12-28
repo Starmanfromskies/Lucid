@@ -64,14 +64,23 @@ function stallTimer() {
 const slow = 'Lucid took too long to respond. Check your connection and try again.'
 
 /** Downloads an attachment over 8 MB as raw bytes. Smaller ones come from `api('file')`. */
-export async function downloadBytes(messageId: number, progress?: (received: number) => void) {
+export function downloadBytes(messageId: number, progress?: (received: number) => void) {
+  return bytesFrom('download', { messageId }, progress)
+}
+
+/** Downloads a song of the Music bot. */
+export function trackBytes(trackId: number) {
+  return bytesFrom('musicTrack', { trackId })
+}
+
+async function bytesFrom(action: string, payload: unknown, progress?: (received: number) => void) {
   const sentWith = token
   const stall = stallTimer()
   try {
-    const res = await fetch(host + '/api/download', {
+    const res = await fetch(host + '/api/' + action, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sentWith },
-      body: JSON.stringify({ messageId }),
+      body: JSON.stringify(payload),
       signal: stall.signal,
     })
     if (!res.ok) throw responseError(res.status, await res.json().catch(() => undefined), sentWith)
@@ -125,7 +134,7 @@ async function call<T>(
     if (
       !next?.reachable ||
       before !== token ||
-      !['state', 'history', 'messages', 'picture', 'file', 'login'].includes(action)
+      !['state', 'history', 'messages', 'picture', 'file', 'login', 'musicLibrary'].includes(action)
     )
       return failed(error)
     return request().catch(failed)

@@ -122,7 +122,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     upstream.close()
     await once(upstream, 'close')
     for (const path of [exe, manifest, config.DB, config.TLS_CERT, config.TLS_KEY]) unlinkSync(path)
-    if (existsSync(join(dir, 'attachments'))) rmdirSync(join(dir, 'attachments'))
+    for (const name of ['attachments', 'music']) if (existsSync(join(dir, name))) rmdirSync(join(dir, name))
     rmdirSync(dir)
   })
   function fetch(path, body, token, expected = 200, meta) {
@@ -755,6 +755,72 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     signal.close()
     await assert.rejects(open('/rtc?access_token=invalid'), /403/)
     adaWs.send(JSON.stringify({ type: 'voice', channelId: null }))
+  })
+
+  await t.test('server add-ons: music upload, shared player, clock and live songs', async () => {
+    const mine = (state) => state.servers.find((x) => x.id === home.id)
+    const songs = () => readdirSync(join(dir, 'music'))
+    const data = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(300000, 7)])
+    const meta = { serverId: home.id, title: 'آهنگ', artist: 'Ada', duration: 90000 }
+    const send = (token, status, more) =>
+      fetch('/api/musicUpload', data, token, status, { ...meta, ...more }).then((x) => JSON.parse(x))
+    assert.deepEqual(mine(await ada('state')).addons, [])
+    await send(adaToken, 409)
+    await kai('addonInstall', { serverId: home.id, addon: 'music', installed: true }, 403)
+    await ada('addonInstall', { serverId: home.id, addon: 'music', installed: true })
+    await send(kaiToken, 403)
+    const { trackId } = await send(adaToken, 200)
+    assert.equal(songs().length, 1)
+    assert.deepEqual(
+      (await kai('musicLibrary', { serverId: home.id })).tracks.map((x) => [x.title, x.artist, x.userId]),
+      [['آهنگ', 'Ada', a]],
+    )
+    assert.equal(await fetch('/api/musicTrack', { trackId }, kaiToken), data.toString())
+    const add = { channelId: voice.id, op: 'add', trackId }
+    await ada('player', add, 409)
+    adaWs.send(JSON.stringify({ type: 'voice', channelId: voice.id }))
+    await eventually(async () => (await voiceOf(ada, a)) === voice.id, 'Ada in voice')
+    await kai('player', add, 409)
+    const heard = waitEvent(kaiWs, 'state')
+    await ada('player', add)
+    await heard
+    const player = async (viewer) =>
+      mine(await viewer('state')).channels.find((c) => c.id === voice.id).player
+    assert.equal((await player(kai)).current.title, 'آهنگ')
+    const clock = waitEvent(kaiWs, 'clock')
+    kaiWs.send(JSON.stringify({ type: 'clock', sent: 12.5 }))
+    const answer = await clock
+    assert.equal(answer.sent, 12.5)
+    assert.ok(Math.abs(answer.now - Date.now()) < 5000)
+    const track = {
+      id: '4uLU6hMCjMI75M1A2tKUQC',
+      kind: 'track',
+      title: 'Live',
+      artist: 'Someone',
+      album: '',
+      cover: '',
+      duration: 200000,
+      position: 3000,
+    }
+    const live = async () => (await kai('state')).users.find((u) => u.id === a).listening
+    adaWs.send(JSON.stringify({ type: 'listening', track }))
+    await eventually(async () => (await live())?.title === 'Live', 'live song')
+    adaWs.send(JSON.stringify({ type: 'listening', track: null }))
+    await eventually(async () => !(await live()), 'live song cleared')
+    // A member whose role has no Spotify access cannot announce a song.
+    kaiWs.send(JSON.stringify({ type: 'listening', track }))
+    await sleep(60)
+    assert.equal((await ada('state')).users.find((u) => u.id === k).listening, undefined)
+    await kai('spotifyApp', { clientId: 'a'.repeat(32) }, 403)
+    await ada('spotifyApp', { clientId: 'a'.repeat(32) })
+    assert.equal((await ada('state')).spotifyClientId, 'a'.repeat(32))
+    assert.equal((await kai('state')).spotifyClientId, undefined)
+    await ada('spotifyApp', { clientId: '' })
+    await ada('addonInstall', { serverId: home.id, addon: 'music', installed: false })
+    assert.equal(await player(kai), undefined)
+    assert.deepEqual(songs(), [])
+    adaWs.send(JSON.stringify({ type: 'voice', channelId: null }))
+    await eventually(async () => !(await voiceOf(ada, a)), 'Ada left')
   })
 
   await t.test('private servers, role checks and revoked signaling access', async () => {

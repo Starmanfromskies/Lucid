@@ -60,6 +60,26 @@ type State = {me:number,ownerId:number,canShare:boolean,features?:Record<string,
 | react | {messageId,emoji} | Toggle up to 32 UTF-16 code units. An exclamation mark prefix selects a super reaction. A message holds at most 20 different emoji strings, and a super reaction counts separately. Adding a 21st returns 400. Adding or removing an emoji already on the message still works. |
 | voice | {channelId} | {token:string} LiveKit, use same wss host root, identity = String(user.id) |
 
+## Server add-ons, Music bot and Spotify (1.0.52)
+
+| Action | Body | Returns |
+|---|---|---|
+| addonInstall | {serverId,addon,installed} | addon is `music` or `spotify`. Installing needs an owner or admin with `addons.musicBot` or `addons.spotify`. Removing needs an owner or admin only. Removing `music` deletes the songs of that server. |
+| musicUpload | Binary body | {trackId}. X-Drift-Meta holds base64 UTF-8 JSON {serverId,title,artist?,duration} with the duration in milliseconds. Up to 64 MB and three hours per song, 300 songs per server. The content must be MP3, M4A, OGG, Opus, FLAC, WAV or WebM. |
+| musicLibrary | {serverId} | {tracks,used,quota} |
+| musicTrack | {trackId} | Binary stream for every member of that server |
+| musicDelete | {trackId} | The person who added the song, or an owner or admin |
+| player | {channelId,op,...} | See below. The caller must be in that voice room. |
+| spotifyApp | {clientId} | Lucid owner only. 32 letters and digits, or empty to remove it. There is no field for a client secret. |
+
+- `player` operations of the Music bot: `add {trackId}`, `pause`, `resume`, `seek {position}`, `skip {itemId?}`, `remove {itemId}`, `repeat {on}` and `stop`. They need `addons.musicBot`. Listening does not. `spotify {track,position,playing}` announces what the caller's own Spotify plays and makes them the leader. The leader, an owner or an admin ends it with `stop`. A room has one player, so Spotify never plays over the Music bot.
+- State adds `servers[].addons` ({id,installedBy,installedAt}), `channels[].player`, `users[].listening` and, with access to the add-on, `spotifyClientId`. A missing `addons` field means an older server.
+- `startedAt` is the core's time at position 0 of the song, or null while paused at `position`. Clients measure their distance to that clock with WebSocket `{type:"clock",sent}`, answered by `{type:"clock",sent,now}`. Each client downloads the song once and plays it at that position. No bot joins the LiveKit room and gateways carry no extra audio.
+- WebSocket `{type:"listening",track}` announces the current Spotify song {id,kind,title,artist,album,cover,duration,position}, or null. It lives in memory with the connection. It needs `addons.spotify` and is not shown between blocked members.
+- Players live in memory. A restart of the service, an empty room or a leader who is away for about half a minute ends them.
+- Spotify forbids playing one account to several listeners and mixing its audio with other content. Keep it that way: pass on only the song and its position, never sound. Spotify tokens never reach this server. Spotify also forbids selling access to such an integration, so do not make `addons.spotify` part of a paid role.
+- MUSIC_QUOTA_BYTES in service.env limits the songs of each server and defaults to 2,000,000,000. MIN_FREE_BYTES applies as for attachments. Songs are in the `music` folder beside the database.
+
 ## Subscriptions, activation codes and call limits (1.0.50)
 
 | Action | Body | Returns |

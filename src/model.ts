@@ -26,6 +26,8 @@ export type User = Look & {
   displayName: string
   status: string
   game?: { name: string; since: number; total: number }
+  // The song in this member's Spotify. `startedAt` is on the core's clock.
+  listening?: Song & { startedAt: number }
   lastSeen?: number
   online: boolean
   voiceId: number | null
@@ -33,6 +35,30 @@ export type User = Look & {
   muted: boolean
   deafened: boolean
 }
+export type AddonId = 'music' | 'spotify'
+export type ServerAddon = { id: AddonId; installedBy: number | null; installedAt: number }
+export type Song = {
+  id: string
+  kind: 'track' | 'episode'
+  title: string
+  artist: string
+  album: string
+  cover: string
+  duration: number
+}
+export type QueuedSong = {
+  id: number
+  trackId: number
+  title: string
+  artist: string
+  duration: number
+  userId: number
+}
+// `startedAt` is the core's clock at position 0. It is null while paused at `position`.
+export type RoomPlayer = { startedAt: number | null; position: number } & (
+  | { source: 'music'; current: QueuedSong; queue: QueuedSong[]; repeat: boolean }
+  | { source: 'spotify'; leader: number; track: Song }
+)
 export type Role = 'owner' | 'admin' | 'member'
 export type Channel = {
   id: number
@@ -41,6 +67,8 @@ export type Channel = {
   topic?: string
   audioBitrate?: number
   usesServerBitrate?: boolean
+  // What the whole voice room hears right now.
+  player?: RoomPlayer
 }
 export type StreamQuality = {
   height: number
@@ -58,10 +86,14 @@ export type Server = {
   channels: Channel[]
   members: { userId: number; role: Role; look?: Look }[]
   boosts: number[]
+  // Missing on servers older than 1.0.52.
+  addons?: ServerAddon[]
   quality?: { audioBitrate: number; stream: StreamQuality | null }
 }
 export type SubscriptionInfo = { role: RoleBadgeInfo; starts: number; expires: number }
 export type State = {
+  // Spotify's public app ID, empty until the Lucid owner sets it. Missing without access to the add-on.
+  spotifyClientId?: string
   // The running subscription and those after it. Missing on servers older than 1.0.50.
   subscriptions?: SubscriptionInfo[]
   nodes?: MediaNode[]

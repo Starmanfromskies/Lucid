@@ -153,6 +153,20 @@ Checked on Windows x64 on 14 December 2026 using Node 24.20.0. TypeScript, unuse
 - Before server replacement, the old code, manifest, SQLite data and attachment directory were copied to a private rollback folder. The copy passed integrity and foreign-key checks. All four deployed module hashes matched local source. The chat and media services were active, HTTPS health returned true and an installer range returned 206. The new timer was enabled and the initial SQLite snapshot passed the same checks. Future timer runs and disaster recovery remain to be observed.
 - No changes were made to the user's installed client or actual sign-in preferences. Real logon, tray and uninstaller behavior, two-PC calls, physical audio and camera quality, sustained streaming and live Tenor were not retested for this release. The previous hardware and Internet results below apply to their stated versions.
 
+## 1.0.52: server add-ons, Music bot and Spotify (December 28, 2026)
+
+Measured on Windows:
+
+- Server and desktop tests: 257 passed, 1 skipped (Linux only). They cover add-on permissions, upload limits, the queue against a simulated clock, the PKCE sign-in with a stand-in for Spotify, refresh, rate limits and the timing rules.
+- `node tests/ui/addons.mjs`: installing, the four feature states, the owner's setup, live songs, and real playback of a generated song. The song stayed within 0.6 seconds of the shared clock after a start, a jump, a pause and at its end.
+- The Spotify bridge in Electron opened the sign-in address, took the loopback answer and reported the real refusal of Spotify's token service for an unknown Client ID.
+
+Still to verify:
+
+- A sign-in with a real Client ID, live songs and listening together with two Premium accounts.
+- The Music bot in a real call with two PCs, including the distance between them, and on a slow connection.
+- The new Linux packages.
+
 ## Windows release 1.0.6 validation
 
 Checked on Windows on 14 December 2026. All 25 standard tests, TypeScript and the x64 installer build passed. The optional 1 GB transfer remained off.
