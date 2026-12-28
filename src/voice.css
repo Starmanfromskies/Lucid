@@ -223,6 +223,119 @@
   border-radius: 0;
   background: black;
 }
+/* Profile card. Sizes follow the tile, because the pane, the number of people and the focus row change it. */
+.vc-tile.vc-card {
+  container: vc-card / size;
+  display: flex;
+  flex-direction: column;
+  place-items: initial;
+}
+.vc-tile.vc-card::after {
+  z-index: 1;
+}
+.vc-tile.vc-card.speaking::after {
+  box-shadow: inset 0 0 0 2px var(--vc-person);
+}
+.vc-cover.pc-cover {
+  flex: 1;
+  align-self: stretch;
+  aspect-ratio: auto;
+  min-height: 0;
+  border-radius: 0;
+}
+.vc-card-info {
+  --face: clamp(36px, 25cqmin, 104px);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  flex-shrink: 0;
+  padding: 0 clamp(10px, 6cqw, 20px) clamp(8px, 4.5cqh, 16px);
+}
+.vc-tile .vc-card-info > button.vc-profile {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: calc(var(--face) * -0.55) 0 clamp(6px, 3.5cqh, 16px);
+}
+.vc-card-info .avatar {
+  width: var(--face) !important;
+  height: var(--face) !important;
+  font-size: calc(var(--face) * 0.39) !important;
+}
+.vc-card-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.vc-card-name {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.vc-card-name small {
+  color: var(--vc-muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.vc-card-name button.vc-profile-name {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font-weight: inherit;
+}
+/* The name shortens itself, because only it knows its direction. The padding leaves room for the last
+   letter, for Persian descenders and for name glows. */
+.vc-card-name .dc-display {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: -3px -4px;
+  padding: 3px 4px;
+}
+.vc-card-name button.vc-profile-name:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.vc-card-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  color: var(--vc-muted);
+  font-size: 12px;
+}
+.speaking .vc-card-state,
+.vc-card-info > .clearwave {
+  color: var(--vc-person);
+}
+.vc-card-off {
+  color: var(--vc-red);
+}
+/* Low tiles keep the picture beside the name. */
+@container vc-card (max-height: 170px) {
+  .vc-card-info {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+  .vc-tile .vc-card-info > button.vc-profile {
+    grid-column: auto;
+    margin: 0;
+  }
+}
+@container vc-card (max-width: 150px) {
+  .vc-card-info {
+    padding-inline: 8px;
+  }
+  .vc-card-name small,
+  .vc-card-state {
+    display: none;
+  }
+}
 .vc-avatar {
   display: grid;
   place-items: center;

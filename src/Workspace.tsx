@@ -20,7 +20,6 @@ import {
   Copy,
   Crown,
   Gem,
-  ChevronRight,
   Hash,
   Headphones,
   HeadphoneOff,
@@ -55,6 +54,7 @@ import { receiveClock, useServerClock } from './serverClock'
 import SettingsPage, { type SettingsSection } from './Settings'
 import { useAppearance } from './Appearance'
 import { useLasting, usePresence } from './presence'
+import { PaneHome, type Suggestion } from './PaneHome'
 import { StatusLine, type StatusLineState } from './StatusLine'
 import { Slot } from './Slot'
 import { forgetWatchedStreams } from './watchedStreams'
@@ -256,8 +256,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   const closeChat = useCallback(() => setChatOpen(false), [])
   const [chatOpen, setChatOpen] = useState(() => localStorage.getItem('chatOpen') !== 'false')
   useEffect(() => localStorage.setItem('chatOpen', String(chatOpen)), [chatOpen])
-  const stagePane = usePresence(!!call)
-  const chatPane = usePresence(chatOpen)
   const roomsPane = usePresence(roomsOpen, 240)
   const rosterPane = usePresence(dockRoster, 220)
   // Each request remounts the settings page on the requested section.
@@ -1462,6 +1460,65 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       onReconnect={handleReconnect}
     />
   )
+  // What the empty place of the call and of the conversation offers. Rooms with people come first.
+  const voiceRooms: Suggestion[] = (server ? [server] : state.servers)
+    .flatMap((s) =>
+      s.channels
+        .filter((c) => c.type === 'voice')
+        .map((c) => {
+          const faces = st.users.filter((u) => u.voiceId === c.id)
+          const inside = faces.length ? faces.length + ' inside' : 'Empty'
+          return {
+            key: c.id,
+            icon: <Volume2 />,
+            name: c.name,
+            note: server ? inside : inside + ' · ' + s.name,
+            live: faces.length > 0,
+            faces,
+            onClick: () => void join(c),
+          }
+        }),
+    )
+    .sort((a, b) => b.faces.length - a.faces.length)
+    .slice(0, 6)
+  const newest = (a: { id: number }, b: { id: number }) =>
+    Number(b.id === active?.id) - Number(a.id === active?.id) || (counts[b.id] || 0) - (counts[a.id] || 0)
+  const textRooms: Suggestion[] = server
+    ? server.channels
+        .filter((c) => c.type === 'text')
+        .sort(newest)
+        .slice(0, 6)
+        .map((c) => ({
+          key: c.id,
+          icon: <Hash />,
+          name: c.name,
+          note: c.id === active?.id ? 'Continue the conversation' : c.topic || 'Text room',
+          badge: <Badge n={counts[c.id]} />,
+          onClick: () => navigate(server.id, c.id),
+        }))
+    : [
+        {
+          key: 'friends',
+          icon: <Users />,
+          name: 'Friends',
+          note: 'Requests and friends',
+          badge: <Badge n={st.incoming.length} />,
+          onClick: () => navigate(0),
+        },
+        ...st.dms
+          .map((d) => ({ id: d.channelId, person: user(d.userId) }))
+          .filter((d) => d.person && !blocked(d.person.id))
+          .sort(newest)
+          .slice(0, 5)
+          .map((d) => ({
+            key: d.id,
+            icon: <Avatar user={d.person} size={40} />,
+            name: d.person.displayName,
+            note: d.id === active?.id ? 'Continue the conversation' : 'Direct message',
+            badge: <Badge n={counts[d.id]} />,
+            onClick: () => navigate(0, d.id),
+          })),
+      ]
   const conversation = active ? (
     <Chat
       key={active.id}
@@ -1805,82 +1862,44 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             <div className="strip">Joining voice…</div>
           </Slot>
           <div className="ld-panes">
-            {stagePane.mounted && (
-              <section
-                className="ld-pane ld-stage-pane"
-                data-leaving={stagePane.leaving || undefined}
-                aria-label="Call stage"
-              >
-                {call ? stageView : <div className="ld-ended">Call ended</div>}
-              </section>
-            )}
-            {chatPane.mounted && (
-              <section
-                className="ld-pane ld-chat-pane"
-                data-leaving={chatPane.leaving || undefined}
-                aria-label="Conversation"
-              >
-                {conversation}
-              </section>
-            )}
-            {!call && !chatOpen && (
-              <div className="ld-home">
-                <Clearwave size={64} />
-                <h2>{server ? server.name : 'Friends'}</h2>
-                <p>Open a room to chat, or join a voice room to start the stage.</p>
-                <div className="ld-home-rooms">
-                  {(active || !server) && (
-                    <button type="button" className="ld-room-card" onClick={() => setChatOpen(true)}>
-                      <i aria-hidden>{!server ? active ? <MessageCircle /> : <Users /> : <Hash />}</i>
-                      <span>
-                        <b>{active ? active.name : 'Friends'}</b>
-                        <small>
-                          {server
-                            ? 'Continue the conversation'
-                            : active
-                              ? 'Direct message'
-                              : 'Requests and friends'}
-                        </small>
-                      </span>
-                      <ChevronRight className="ld-room-go" aria-hidden />
+            <section className="ld-pane ld-stage-pane" aria-label="Call stage">
+              {stageView ?? (
+                <PaneHome
+                  key={server?.id ?? 0}
+                  icon={<Volume2 />}
+                  title="Join a voice room"
+                  text={voiceRooms.length ? 'The call opens here' : 'There are no voice rooms here yet'}
+                  items={voiceRooms}
+                >
+                  {server && manager && !voiceRooms.length && (
+                    <button type="button" className="ld-home-new" onClick={() => open('createChannel', 2)}>
+                      <Plus size={16} />
+                      Create a voice room
                     </button>
                   )}
-                  {server?.channels
-                    .filter((c) => c.type === 'voice')
-                    .map((c) => {
-                      const inside = st.users.filter((u) => u.voiceId === c.id)
-                      return (
-                        <button
-                          type="button"
-                          className="ld-room-card voice"
-                          data-live={inside.length > 0 || undefined}
-                          key={c.id}
-                          onClick={() => join(c)}
-                        >
-                          <i aria-hidden>
-                            <Volume2 />
-                          </i>
-                          <span>
-                            <b>{c.name}</b>
-                            <small>
-                              {inside.length
-                                ? inside.length + ' inside · join the stage'
-                                : 'Empty · start the stage'}
-                            </small>
-                          </span>
-                          {inside.length > 0 && (
-                            <span className="ld-faces" aria-hidden>
-                              {inside.slice(0, 3).map((u) => (
-                                <Avatar key={u.id} user={u} size={22} />
-                              ))}
-                            </span>
-                          )}
-                        </button>
-                      )
-                    })}
-                </div>
-              </div>
-            )}
+                </PaneHome>
+              )}
+            </section>
+            <section className="ld-pane ld-chat-pane" aria-label="Conversation">
+              {chatOpen ? (
+                conversation
+              ) : (
+                <PaneHome
+                  key={'c' + (server?.id ?? 0)}
+                  icon={<MessageCircle />}
+                  title={server ? 'Open a room' : 'Open a conversation'}
+                  text={textRooms.length ? 'Your messages open here' : 'There are no rooms here yet'}
+                  items={textRooms}
+                >
+                  {server && manager && !textRooms.length && (
+                    <button type="button" className="ld-home-new" onClick={() => open('createChannel', 1)}>
+                      <Plus size={16} />
+                      Create a room
+                    </button>
+                  )}
+                </PaneHome>
+              )}
+            </section>
           </div>
         </div>
         {server && rosterPane.mounted && (
@@ -1936,7 +1955,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                 <button
                   type="button"
                   className="ld-room"
-                  title={chatOpen ? 'Focus the call' : 'Show the chat'}
+                  title={chatOpen ? 'Close the chat' : 'Open the chat'}
                   onClick={() => setChatOpen(!chatOpen)}
                 >
                   <Clearwave indicator speaking={localSpeaking} muted={status.muted} />

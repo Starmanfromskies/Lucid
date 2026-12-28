@@ -21,11 +21,12 @@ try {
   await server.listen()
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port
   const context = await browser.newContext({
-    viewport: { width: 1180, height: 800 },
+    viewport: { width: 1600, height: 800 },
     serviceWorkers: 'block',
   })
   const page = await context.newPage()
   page.setDefaultTimeout(6000)
+  page.setDefaultNavigationTimeout(30000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))

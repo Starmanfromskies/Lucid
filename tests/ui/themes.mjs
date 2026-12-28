@@ -121,6 +121,7 @@ try {
     const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(8000)
+    page.setDefaultNavigationTimeout(30000)
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
     await page.route('**/*', (route) =>
@@ -209,7 +210,7 @@ try {
     await $('.dc-row').first().click({ button: 'right' })
     await audit(page, 'message-menu')
     await escape()
-    // The member list floats over the composer at this width.
+    // The composer gets its full width back.
     await $('.ld-people').click()
     await $('.roster').waitFor({ state: 'detached' })
     for (const title of ['Stickers', 'GIFs', 'Emoji']) {

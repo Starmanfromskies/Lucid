@@ -1,3 +1,15 @@
+# Lucid 1.0.54: profile cards in voice and fixed places (December 28, 2026)
+
+Client only. The core stays at 1.0.52. Released for Windows only.
+
+- `npm.cmd test`: 263 passed, 0 failed, 1 skipped. All seven UI suites passed. The packaged audio smoke test passed all 40 cases on the third run. In the first two its audio clock did not move, and a plain page had a moving clock right after. The audio code is the same as in 1.0.53.
+- New suite `node tests/ui/panes.mjs`: opening and closing the conversation and the call moves neither place, cards stay inside their tile in windows of 1280 and 1000 pixels and in focus, and every button of the message box is visible in the smallest window.
+- Pictures left their bubble in a narrow chat, because the column could not get narrower than the picture. The new suite fails without the fix.
+- The software renderer of the test browser leaves a few see-through pixels at a corner of the call. With the graphics card they were absent in all 15 variants.
+- The small update is 747,008 bytes and covers 45 versions back to 1.0.6.
+
+Still to verify: the cards in a real call with several people, animated banners and a game running.
+
 # Lucid 1.0.53: easier Spotify setup (December 28, 2026)
 
 Client only. The core stays at 1.0.52. Released on December 28, 2026 for Windows.

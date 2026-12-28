@@ -1,6 +1,6 @@
 {
   "name": "driftcall",
-  "version": "1.0.53",
+  "version": "1.0.54",
   "private": true,
   "homepage": "https://github.com/Starmanfromskies/Lucid",
   "desktopName": "lucid.desktop",
@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "vite build && electron .",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json",
-    "test:ui": "node tests/ui/run.mjs && node tests/ui/chat.mjs && node tests/ui/gifs.mjs && node tests/ui/themes.mjs && node tests/ui/motion.mjs && node tests/ui/addons.mjs",
+    "test:ui": "node tests/ui/run.mjs && node tests/ui/chat.mjs && node tests/ui/panes.mjs && node tests/ui/gifs.mjs && node tests/ui/themes.mjs && node tests/ui/motion.mjs && node tests/ui/addons.mjs",
     "test": "node --test server/*.test.mjs tests/*.test.mjs",
     "format": "prettier --write src server desktop ops tests vite.config.mjs",
     "format:check": "prettier --check src server desktop ops tests vite.config.mjs",

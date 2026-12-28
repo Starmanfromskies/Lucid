@@ -88,6 +88,30 @@ async function connect(this: Room) {
       room.emit(RoomEvent.ActiveSpeakersChanged, [peer as any])
     }
   }
+  // Members with a microphone. `talking` moves the speaking state to the listed ones.
+  harness.enter = (ids: number[], mics: number[]) => {
+    room.localParticipant.identity = '1'
+    room.localParticipant.sid = 'peer1'
+    for (const id of ids)
+      room.remoteParticipants.set(String(id), {
+        identity: String(id),
+        sid: 'peer' + id,
+        isSpeaking: false,
+        isScreenShareEnabled: false,
+        isMicrophoneEnabled: mics.includes(id),
+        audioTrackPublications: new Map(),
+        getTrackPublication: () => undefined,
+      } as any)
+    room.emit(RoomEvent.ActiveSpeakersChanged, [])
+  }
+  harness.talking = (ids: number[]) => {
+    const all = [...room.remoteParticipants.values()] as any[]
+    for (const p of all) p.isSpeaking = ids.includes(Number(p.identity))
+    room.emit(
+      RoomEvent.ActiveSpeakersChanged,
+      all.filter((p) => p.isSpeaking),
+    )
+  }
   harness.drop = () => room.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Disconnected)
   harness.quality = (level: 'excellent' | 'good' | 'poor' | 'lost') => {
     const map = {

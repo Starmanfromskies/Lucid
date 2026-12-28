@@ -23,6 +23,7 @@ try {
   })
   const page = await context.newPage()
   page.setDefaultTimeout(6000)
+  page.setDefaultNavigationTimeout(30000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))

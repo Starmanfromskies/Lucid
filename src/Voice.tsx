@@ -25,16 +25,14 @@ import {
   ExternalLink,
   ListMusic,
   Headphones,
-  HeadphoneOff,
   LayoutGrid,
   LockKeyhole,
   LogOut,
   Maximize,
-  Mic,
+  HeadphoneOff,
   MicOff,
   Monitor,
   MonitorUp,
-  Music2,
   PanelTop,
   PenTool,
   PhoneOff,
@@ -83,7 +81,8 @@ import {
 import { AudienceCanvas } from './AudienceCanvas'
 import { AudiencePalette, HostAudiencePopover } from './AudienceToolbar'
 import { setCameraBackground } from './cameraBackground'
-import { Avatar, DisplayName } from './Avatar'
+import { Avatar, DisplayName, personColor } from './Avatar'
+import { ProfileBanner } from './ProfileArt'
 import type { RoomPlayer, Server, User, StreamQuality } from './model'
 import { StreamQualityFields, clampStreamQuality, streamPresetState } from './StreamQualityFields'
 import { FeatureBadge, useFeature, useFeatures } from './FeatureGate'
@@ -405,6 +404,15 @@ function Video({
   )
 }
 
+/** What a member is doing in the call, in the order that matters to the others. */
+function memberState(user: User, speaking: boolean, micOn: boolean, live: boolean) {
+  if (live) return 'Sharing screen'
+  if (user.deafened) return 'Deafened'
+  if (!micOn) return 'Muted'
+  if (speaking) return 'Speaking'
+  return user.listening?.title || user.game?.name || 'In voice'
+}
+
 const Tile = memo(function Tile({
   id,
   person,
@@ -520,6 +528,8 @@ const Tile = memo(function Tile({
   const name = user?.displayName || person.name || person.identity
   const watchingStream = !screen || local || joined
   const perms = audiencePermissions ?? DEFAULT_AUDIENCE_PERMISSIONS
+  // A member without a camera shows the profile card: the banner, the picture and what they are doing.
+  const card = !screen && !video ? user : undefined
   const canAnnotate =
     screen && watchingStream && !poppedOut && isFullscreen && audienceState === 'enabled' && paletteOpen
 
@@ -621,9 +631,18 @@ const Tile = memo(function Tile({
       ref={ref}
       className={
         'vc-tile' +
+        (card ? ' vc-card' : '') +
         (speaking && !screen ? ' speaking' : '') +
         (screen && !watchingStream ? ' vc-stream-unjoined' : '') +
         (screen && poppedOut ? ' vc-stream-popped' : '')
+      }
+      style={
+        card &&
+        ({
+          '--vc-person': personColor(card),
+          '--pc-base': card.color ?? '#2a2c35',
+          '--pc-accent': card.accent ?? personColor(card),
+        } as React.CSSProperties)
       }
       data-member-id={user?.id}
       data-stream-id={screen ? person.identity : undefined}
@@ -707,15 +726,45 @@ const Tile = memo(function Tile({
         />
       ) : screen ? (
         <span className="vc-help">Waiting for stream…</span>
-      ) : user ? (
-        <button
-          className="vc-profile"
-          title={'View profile · ' + name}
-          onClick={profile}
-          onDoubleClick={(e) => e.stopPropagation()}
-        >
-          <Avatar user={user} size={compact ? 42 : 100} speaking={speaking && micOn} />
-        </button>
+      ) : card ? (
+        <>
+          <div className="vc-cover pc-cover" aria-hidden>
+            <ProfileBanner user={card} />
+          </div>
+          <div className="vc-card-info">
+            <button
+              className="vc-profile"
+              title={'View profile · ' + name}
+              onClick={profile}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <Avatar user={card} size={compact ? 36 : 88} />
+            </button>
+            <div className="vc-card-text">
+              <span className="vc-card-name">
+                <button
+                  className="vc-profile-name"
+                  title={'View profile · ' + name}
+                  onClick={profile}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  <DisplayName user={card} />
+                </button>
+                {local && <small>you</small>}
+              </span>
+              <span className="vc-card-state" dir="auto">
+                {memberState(card, speaking, micOn, isLive)}
+              </span>
+            </div>
+            {card.deafened ? (
+              <HeadphoneOff size={16} className="vc-card-off" aria-label="Deafened" />
+            ) : !micOn ? (
+              <MicOff size={16} className="vc-card-off" aria-label="Muted" />
+            ) : (
+              speaking && <Clearwave speaking size={19} />
+            )}
+          </div>
+        </>
       ) : (
         <div
           className="vc-avatar"
@@ -742,7 +791,7 @@ const Tile = memo(function Tile({
           onSendPacket={onSendAudiencePacket}
         />
       )}
-      {(!screen || watchingStream) && (
+      {!card && (!screen || watchingStream) && (
         <div className="vc-tag">
           {screen || isLive ? (
             <span className="vc-live">LIVE</span>
@@ -1138,7 +1187,6 @@ export default memo(function Voice({
   const systemAudioState = useFeature('stream.systemAudio')
   const cameraState = useFeature('stream.camera')
   const cameraBgState = useFeature('stream.cameraBackground')
-  const soundboardState = useFeature('audio.soundboard')
   const noiseAiState = useFeature('audio.noiseAi')
   const noiseDfn3State = useFeature('audio.noiseDfn3')
   const enhanceState = useFeature('audio.listeningEnhancement')
@@ -2906,7 +2954,7 @@ export default memo(function Voice({
                   onSendAudiencePacket={sendAudiencePacket}
                   onUpdateHostPermissions={isLocal ? updateHostPermissions : undefined}
                   showDesktopOverlayToggle
-                  isLive={!t.screen && isLocal && sharing}
+                  isLive={!t.screen && (isLocal ? sharing : t.person.isScreenShareEnabled)}
                 />
               )
             })}
@@ -2929,20 +2977,6 @@ export default memo(function Voice({
           />
         )}
         <div className="vc-actions">
-          <button
-            title={muted || deafened ? 'Unmute' : 'Mute'}
-            className={muted || deafened ? 'off' : ''}
-            onClick={toggleMute}
-          >
-            {muted || deafened ? <MicOff /> : <Mic />}
-          </button>
-          <button
-            title={deafened ? 'Enable sound' : 'Deafen'}
-            className={deafened ? 'off' : ''}
-            onClick={toggleDeafen}
-          >
-            {deafened ? <HeadphoneOff /> : <Headphones />}
-          </button>
           {cameraState !== 'hidden' && (
             <button
               title={
@@ -2964,23 +2998,6 @@ export default memo(function Voice({
                 <Camera />
               ) : (
                 <CameraOff />
-              )}
-            </button>
-          )}
-          {soundboardState !== 'hidden' && (
-            <button
-              title={
-                soundboardState !== 'enabled' ? featureMessage(soundboardState, 'Soundboard') : 'Soundboard'
-              }
-              disabled={!connected || soundboardState !== 'enabled'}
-              onClick={() => setPanel('soundboard')}
-            >
-              {soundboardState === 'locked' ? (
-                <LockKeyhole />
-              ) : soundboardState === 'disabled' ? (
-                <Ban />
-              ) : (
-                <Music2 />
               )}
             </button>
           )}

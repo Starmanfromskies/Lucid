@@ -29,6 +29,8 @@ try {
     serviceWorkers: 'block',
   })
   page.setDefaultTimeout(5000)
+  // Vite prepares its packages before the first page after a change, which takes longer on a busy PC.
+  page.setDefaultNavigationTimeout(30000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (message) => {
@@ -981,8 +983,15 @@ try {
   await button('Watch stream').waitFor()
   await page.evaluate(() => window.__harness.stream(false))
   await button('Watch stream').waitFor({ state: 'hidden' })
-  await $('.vc-actions [title="Mute"]').click()
-  await $('.vc-actions [title="Unmute"]').click()
+  // The microphone and the speakers are controlled in the dock only.
+  assert.equal(
+    await $('.vc-actions')
+      .getByTitle(/mute|deafen|soundboard/i)
+      .count(),
+    0,
+  )
+  await $('.ld-dock [aria-label="Toggle microphone"]').click()
+  await $('.ld-dock [aria-label="Toggle microphone"][aria-pressed="true"]').click()
   await $('.vc-actions [title="Leave voice"]').click()
   await page.waitForFunction(() => window.__harness.starts.length >= 8)
   console.log('Call sounds, incoming dismissal and outgoing answer passed')

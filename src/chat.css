@@ -734,8 +734,10 @@
   stroke-linecap: round;
   transition: stroke-dasharray 0.2s;
 }
+/* The column may get narrower than the picture's own size, or the picture leaves its bubble. */
 .dc-has-picture.dc-bubble {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: 3px;
 }
 .dc-has-picture > :is(.dc-by, .dc-text) {

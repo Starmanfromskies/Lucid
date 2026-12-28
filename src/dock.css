@@ -189,6 +189,18 @@
   backdrop-filter: blur(8px);
   border-left: 1px solid var(--ld-edge);
 }
+/* With enough room the members get a column of their own instead of covering the conversation. */
+@media (min-width: 1160px) {
+  .workspace[data-layout='dock'] > .body {
+    transition: padding-right 260ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  .workspace[data-layout='dock']:has(> .roster:not([data-leaving])) > .body {
+    padding-right: calc(clamp(220px, 19vw, 270px) + 10px);
+  }
+  .workspace[data-layout='dock'] > .roster {
+    margin: 0;
+  }
+}
 :root:is([data-inactive], [data-art-paused]) .workspace[data-layout='dock'] > .roster {
   background: var(--ld-glass);
   backdrop-filter: none;
@@ -416,9 +428,10 @@
 .ld-stage-pane {
   flex-grow: 1.35;
 }
-/* Beside a call the chat can get narrow. Stickers stay in the GIF library and attachments cover the rest. */
+/* The smallest window still has room for every button of the message box. */
 .ld-chat-pane {
   container: chat / inline-size;
+  min-width: min(354px, 50%);
 }
 @container chat (max-width: 350px) {
   .dc-input-row .dc-icon[title='Stickers'] {
@@ -437,44 +450,61 @@
   flex: 1;
   min-height: 0;
 }
-.ld-ended {
-  display: grid;
-  place-items: center;
-  color: var(--quiet);
-  font-size: 13px;
-}
+/* The place of a closed call or conversation. */
 .ld-home {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 24px;
+  justify-content: safe center;
+  gap: 4px;
+  padding: 24px 16px;
+  overflow-y: auto;
   text-align: center;
-  border-radius: 18px;
-  border: 1px dashed #ffffff14;
 }
-.ld-home .clearwave {
-  color: var(--green);
-  margin-bottom: 6px;
+.ld-home-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-bottom: 8px;
+  color: var(--quiet);
+}
+.ld-home-icon svg {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.5;
 }
 .ld-home h2 {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: -0.03em;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 .ld-home p {
-  margin: 0 0 10px;
+  margin: 0 0 16px;
   color: var(--quiet);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .ld-home-rooms {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 260px));
-  justify-content: center;
-  gap: 10px;
-  width: min(560px, 100%);
+  gap: 8px;
+  flex-shrink: 0;
+  width: min(320px, 100%);
+}
+.ld-home-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--green);
+  color: #161a10;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ld-home-new:hover {
+  background: var(--accent-hi, #c8ff85);
 }
 .ld-room-card {
   display: flex;
@@ -491,17 +521,14 @@
   transition:
     background 0.18s,
     border-color 0.18s,
-    transform 0.18s,
-    box-shadow 0.18s;
+    transform 0.18s;
 }
 .ld-room-card:hover {
   background: #ffffff0d;
   border-color: color-mix(in srgb, var(--green) 45%, transparent);
-  box-shadow: 0 8px 22px #0004;
-  transform: translateY(-2px);
 }
 .ld-room-card:active {
-  transform: translateY(0) scale(0.98);
+  transform: scale(0.98);
 }
 .ld-room-card:focus-visible {
   outline: 2px solid var(--green);
@@ -514,8 +541,9 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--green) 14%, transparent);
-  color: var(--green);
+  background: #ffffff0d;
+  color: #c9cbd3;
+  font-style: normal;
 }
 .ld-room-card > i svg {
   width: 19px;
@@ -541,45 +569,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ld-room-card.voice > i {
-  background: #ffffff0d;
-  color: #c9cbd3;
-}
-.ld-room-card.voice[data-live] > i {
+.ld-room-card[data-live] > i {
   background: color-mix(in srgb, var(--green) 14%, transparent);
   color: var(--green);
 }
-.ld-room-card.voice[data-live] small {
+.ld-room-card[data-live] small {
   color: color-mix(in srgb, var(--green) 75%, #c9cbd3);
-}
-.ld-room-go {
-  flex-shrink: 0;
-  width: 17px;
-  height: 17px;
-  color: #6f727d;
-  transition:
-    transform 0.18s,
-    color 0.18s;
-}
-.ld-room-card:hover .ld-room-go {
-  color: var(--green);
-  transform: translateX(3px);
 }
 .ld-room-card .ld-faces {
   flex-shrink: 0;
 }
 
-/* Motion. Panels grow from nothing and shrink away before they unmount (see presence.ts). */
+/* Motion. The side panels leave before they unmount (see presence.ts). The two panes never move. */
 @media (prefers-reduced-motion: no-preference) {
-  .ld-pane {
-    --ld-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
-    animation: ld-pane-in 340ms var(--ld-ease) both;
-    transition: flex-grow 340ms var(--ld-ease);
-  }
-  .ld-pane[data-leaving] {
-    pointer-events: none;
-    animation: ld-pane-out 280ms cubic-bezier(0.4, 0, 0.2, 1) both;
-  }
   /* A new conversation slides in each time a room or DM opens. */
   .ld-chat-pane > * {
     animation: ld-swap 300ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
@@ -614,20 +616,6 @@
   }
   .space:active {
     transform: scale(0.97);
-  }
-}
-@keyframes ld-pane-in {
-  from {
-    flex-grow: 0;
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
-  }
-}
-@keyframes ld-pane-out {
-  to {
-    flex-grow: 0;
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
   }
 }
 @keyframes ld-swap {

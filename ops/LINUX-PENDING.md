@@ -5,7 +5,7 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | | Version |
 | --- | --- |
 | Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.53 |
+| Newest Windows version when this was written | 1.0.54 |
 | Core | 1.0.52 |
 
 ## While the hold lasts
@@ -16,6 +16,12 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 - **After every Windows release, add a section under "Missing on Linux".** Write what is new, what has to be checked on Linux, and every place where the code treats Linux differently.
 
 ## Missing on Linux
+
+### 1.0.54 (December 28, 2026)
+
+Profile cards for the members of a call, fixed places for the call and the conversation, a column for the member list, and pictures that stay in their bubble. No separate Linux part. Check:
+
+- The animated banners of several members during a call on a PC without video acceleration. They must not take processor time from the voice.
 
 ### 1.0.53 (December 28, 2026)
 

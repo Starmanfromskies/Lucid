@@ -14,6 +14,33 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.54',
+    date: '2026-12-28',
+    title: 'Profile Cards in Voice',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Everyone in a voice room has a profile card with their own banner, frame and name style, and a line that says what they are doing.',
+      },
+      {
+        kind: 'new',
+        text: 'Voice and chat keep their own places. An empty place suggests rooms and conversations to open.',
+      },
+      {
+        kind: 'improved',
+        text: 'The member list opens beside the chat instead of covering it when the window is wide enough.',
+      },
+      {
+        kind: 'improved',
+        text: 'The microphone and headphone buttons are in the bottom bar only. The soundboard button is gone from the voice room.',
+      },
+      {
+        kind: 'fixed',
+        text: 'GIFs and pictures stay inside their bubble in a narrow chat.',
+      },
+    ],
+  },
+  {
     version: '1.0.53',
     date: '2026-12-28',
     title: 'Easier Spotify Setup',
