@@ -6,6 +6,7 @@ const { execFileSync } = require('node:child_process')
 const { pipeline } = require('node:stream/promises')
 const config = require('../desktop/host.json')
 const { prepare } = require('../admin/publish.cjs')
+const { readDelta } = require('./receive-release.cjs')
 const updates = require('../desktop/update.cjs')
 
 const HOST_RE = /^[a-z0-9][a-z0-9.-]{0,252}$/
@@ -128,7 +129,8 @@ function setup(explicitHost, options = {}) {
   fs.writeFileSync(path.join(__dirname, '../release/register-publisher.sh'), pre + '\n' + script)
 }
 
-function envelope(release, key) {
+// With a base the update host builds the full installer from the one it already has.
+function envelope(release, key, base) {
   const linux = release.filename === 'linux-latest.json'
   const admin = release.filename === 'admin-latest.json'
   const fallback = !linux ? release.files[1] : undefined
@@ -142,7 +144,7 @@ function envelope(release, key) {
         : {
             admin,
             manifest: JSON.parse(release.manifest),
-            full: fallback && { size: fallback.length, sha256: fallback.hash },
+            full: fallback && { size: fallback.length, sha256: fallback.hash, ...(base && { base }) },
           },
     ),
   )
@@ -157,9 +159,7 @@ async function publish(target, explicitHost, options = {}) {
   const admin = mode === 'admin'
   const linux = mode === 'linux'
   const targetHost = await resolveTargetHost(explicitHost, options)
-  const profile = profileFor(targetHost)
-  const { Client } = require('../admin/node_modules/ssh2')
-  const saved = JSON.parse(fs.readFileSync(profile))
+  const saved = JSON.parse(fs.readFileSync(profileFor(targetHost)))
   const file = path.join(
     __dirname,
     '../release',
@@ -175,14 +175,38 @@ async function publish(target, explicitHost, options = {}) {
     process.env.DRIFTCALL_RELEASE_KEY ||
       path.join(require('node:os').homedir(), '.ssh', 'driftcall_release_ed25519.pem'),
   )
-  const header = envelope(release, key)
+  const base = baseOf(release)
+  if (base)
+    try {
+      await send(release, targetHost, saved, key, base)
+      return
+    } catch (e) {
+      // An update host with an older receiver, or without the previous release, needs every byte.
+      if (!/Missing base|Rebuilt installer differs|Incomplete upload/.test(e.message)) throw e
+      console.log('The update host cannot rebuild from ' + base + '. Sending the full installer...')
+    }
+  await send(release, targetHost, saved, key)
+}
+
+function baseOf(release) {
+  const [update, full] = release.files
+  if (!full || release.filename === 'linux-latest.json') return
+  const delta = readDelta(fs.readFileSync(update.file))
+  if (delta.sha256 !== full.hash || delta.size !== full.length) throw Error('Rebuild before publishing')
+  return delta.base
+}
+
+async function send(release, targetHost, saved, key, base) {
+  const { Client } = require('../admin/node_modules/ssh2')
+  const header = envelope(release, key, base)
+  const files = base ? release.files.slice(0, 1) : release.files
   console.log('Publishing ' + release.filename + ' via restricted publisher to ' + targetHost + '...')
   const ssh = new Client()
   let sent = 0,
     last = 0
   async function* upload() {
     yield header
-    for (const f of release.files) {
+    for (const f of files) {
       for await (const chunk of fs.createReadStream(f.file)) {
         sent += chunk.length
         if (sent - last > 10000000) {
@@ -200,15 +224,25 @@ async function publish(target, explicitHost, options = {}) {
       ssh.once('ready', () => {
         ssh.exec('lucid-publish-v1', (err, stream) => {
           if (err) return no(err)
-          let reply = ''
+          let reply = '',
+            problem = ''
           stream.on('data', (d) => {
             reply = (reply + d).slice(-200)
           })
-          stream.stderr.resume()
+          stream.stderr.on('data', (d) => {
+            problem = (problem + d).slice(-2000)
+          })
           stream.on('close', (code) =>
-            code === 0 && reply.trim() === 'Published' ? ok() : no(Error('Release rejected or incomplete')),
+            code === 0 && reply.trim() === 'Published'
+              ? ok()
+              : no(
+                  Error(
+                    'Release rejected. ' + (/Error: (.{1,80})/.exec(problem)?.[1] ?? 'Incomplete upload'),
+                  ),
+                ),
           )
-          pipeline(upload(), stream).catch(no)
+          // The receiver explains a refusal in its answer, which arrives after the broken upload.
+          pipeline(upload(), stream).catch(() => setTimeout(no, 5000, Error('Incomplete upload')))
         })
       })
       ssh.connect({
@@ -251,7 +285,7 @@ function parseArgs(argv) {
   return { mode, explicitHost, forceCore }
 }
 
-module.exports = { envelope, publish, configured, setup, resolveTargetHost, parseArgs }
+module.exports = { envelope, baseOf, publish, configured, setup, resolveTargetHost, parseArgs }
 if (require.main === module) {
   const { mode, explicitHost, forceCore } = parseArgs(process.argv.slice(2))
   if (mode === 'setup') setup(explicitHost, { forceCore })

@@ -10,6 +10,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -67,31 +68,114 @@ internal static class Update {
         }
     }
 
-    static bool Rebuild(BinaryReader delta, string cache, Stream output, int size, Action<long> onProgress) {
-        if (!File.Exists(cache)) return false;
+    // One piece of the new installer. From is the place in the older one, or -1 for bytes that travel
+    // inside this program.
+    sealed class Piece {
+        public int At, From, Size;
+    }
+
+    // The delta written by delta.cjs.
+    sealed class Delta {
+        public string Expected, Version, Host, Pin;
+        public int Size;
+        public List<KeyValuePair<string, List<Piece>>> Bases = new List<KeyValuePair<string, List<Piece>>>();
+        public List<Piece> Literals;
+        Stream stream;
+
+        public static Delta Open() {
+            var delta = new Delta();
+            delta.stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("delta");
+            var reader = new BinaryReader(delta.stream);
+            // The marker lets the update host find this block inside the program.
+            while (reader.ReadByte() != 10) {}
+            delta.Expected = Hash(reader.ReadBytes(32));
+            delta.Size = reader.ReadInt32();
+            delta.Version = reader.ReadString();
+            delta.Host = reader.ReadString();
+            delta.Pin = reader.ReadString();
+            reader.ReadString();
+            int count = reader.ReadInt32();
+            for (int i = 0; i < count; i++) {
+                string hash = Hash(reader.ReadBytes(32));
+                delta.Bases.Add(new KeyValuePair<string, List<Piece>>(hash, delta.Read(reader, true)));
+            }
+            delta.Literals = delta.Read(reader, false);
+            return delta;
+        }
+
+        List<Piece> Read(BinaryReader reader, bool copies) {
+            int count = reader.ReadInt32();
+            var list = new List<Piece>();
+            for (int i = 0; i < count; i++) {
+                var piece = new Piece();
+                piece.At = reader.ReadInt32();
+                piece.From = copies ? reader.ReadInt32() : -1;
+                piece.Size = reader.ReadInt32();
+                if (piece.At < 0 || piece.Size <= 0 || piece.At > Size - piece.Size)
+                    throw new InvalidDataException("Invalid update block.");
+                list.Add(piece);
+            }
+            return list;
+        }
+
+        public Stream Data() {
+            return new DeflateStream(stream, CompressionMode.Decompress, true);
+        }
+    }
+
+    // Copies what the installed version already has and adds the bytes inside this program. Returns the
+    // parts still missing, or null when the cached installer belongs to no known version.
+    static List<Piece> Rebuild(Delta delta, string cache, Stream output, Action<long> onProgress) {
+        if (!File.Exists(cache)) return null;
         using (var source = File.OpenRead(cache)) {
             string hash = Hash(source);
-            int count = delta.ReadInt32(), found = -1;
-            for (int i = 0; i < count; i++)
-                if (Hash(delta.ReadBytes(32)) == hash) found = i;
-            if (found < 0) return false;
+            List<Piece> have = null;
+            foreach (var item in delta.Bases) if (item.Key == hash) have = item.Value;
+            if (have == null) return null;
             var buffer = new byte[65536];
-            while (output.Position < size) {
-                int block = delta.ReadInt32();
-                if (block == 0 || Math.Abs(block) > size - output.Position)
-                    throw new InvalidDataException("Invalid update block.");
-                if (block > 0) Copy(delta.BaseStream, output, block, buffer);
-                else {
-                    for (int i = 0; i < count; i++) {
-                        int offset = delta.ReadInt32();
-                        if (i == found) source.Position = offset;
-                    }
-                    Copy(source, output, -block, buffer);
-                }
-                if (onProgress != null) onProgress(output.Position);
+            long done = 0;
+            output.SetLength(delta.Size);
+            foreach (var piece in have) {
+                source.Position = piece.From;
+                output.Position = piece.At;
+                Copy(source, output, piece.Size, buffer);
+                if (onProgress != null) onProgress(done += piece.Size);
             }
-            return true;
+            using (var data = delta.Data())
+                foreach (var piece in delta.Literals) {
+                    output.Position = piece.At;
+                    Copy(data, output, piece.Size, buffer);
+                }
+
+            var filled = new List<Piece>(have);
+            filled.AddRange(delta.Literals);
+            filled.Sort(delegate(Piece a, Piece b) { return a.At.CompareTo(b.At); });
+            filled.Add(new Piece { At = delta.Size });
+            var missing = new List<Piece>();
+            int end = 0;
+            foreach (var piece in filled) {
+                if (piece.At > end) {
+                    // One request for two close parts is quicker than two on a slow connection.
+                    var last = missing.Count > 0 ? missing[missing.Count - 1] : null;
+                    if (last != null && end - last.At - last.Size < 131072) last.Size = piece.At - last.At;
+                    else missing.Add(new Piece { At = end, Size = piece.At - end });
+                }
+                end = Math.Max(end, piece.At + piece.Size);
+            }
+            return missing;
         }
+    }
+
+    static void Fill(List<Piece> missing, Stream source, Stream output) {
+        var buffer = new byte[65536];
+        foreach (var piece in missing) {
+            source.Position = output.Position = piece.At;
+            Copy(source, output, piece.Size, buffer);
+        }
+    }
+
+    static bool Matches(Delta delta, Stream output) {
+        return output.Length == delta.Size && Hash(output) == delta.Expected;
     }
 
     sealed class DownloadOrigin {
@@ -142,17 +226,67 @@ internal static class Update {
         return origins;
     }
 
+    static HttpWebRequest Request(string authority, string version, string pin) {
+        var request = WebRequest.CreateHttp("https://" + authority + "/updates/" + Prefix + "-Full-" + version + ".exe");
+        request.AllowAutoRedirect = false;
+        request.Proxy = null;
+        request.Timeout = request.ReadWriteTimeout = 30000;
+        request.ServerCertificateValidationCallback = (sender, cert, chain, errors) => {
+            using (var sha = SHA256.Create()) return cert != null && Hash(sha.ComputeHash(cert.GetRawCertData())) == pin;
+        };
+        return request;
+    }
+
+    static void DownloadPart(DownloadOrigin origin, Delta delta, Piece piece, Stream output, ref int done, Action<int> onBytes) {
+        for (int attempt = 0; done < piece.Size; attempt++) {
+            int before = done;
+            try {
+                int from = piece.At + done, to = piece.At + piece.Size - 1;
+                var request = Request(origin.Authority, delta.Version, origin.Pin);
+                request.AddRange(from, to);
+                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var source = response.GetResponseStream()) {
+                    if (response.StatusCode != HttpStatusCode.PartialContent ||
+                        response.Headers["Content-Range"] != "bytes " + from + "-" + to + "/" + delta.Size)
+                        throw new InvalidDataException("Unexpected installer response.");
+                    output.Position = from;
+                    var buffer = new byte[65536];
+                    while (done < piece.Size) {
+                        int n = source.Read(buffer, 0, Math.Min(buffer.Length, piece.Size - done));
+                        if (n == 0) throw new EndOfStreamException();
+                        output.Write(buffer, 0, n);
+                        done += n;
+                        if (onBytes != null) onBytes(n);
+                    }
+                }
+            } catch (IOException) {
+                if (attempt >= 2 && done == before) throw;
+            } catch (WebException) {
+                if (attempt >= 2 && done == before) throw;
+            }
+        }
+    }
+
+    static void DownloadMissing(Delta delta, List<Piece> missing, Stream output, Action<int> onBytes) {
+        ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+        var origins = LoadOrigins(delta.Host, delta.Pin);
+        int current = 0;
+        foreach (var piece in missing) {
+            int done = 0;
+            while (done < piece.Size)
+                try {
+                    DownloadPart(origins[current], delta, piece, output, ref done, onBytes);
+                } catch (Exception) {
+                    if (++current >= origins.Count) throw;
+                }
+        }
+    }
+
     static void DownloadFromOrigin(string authority, string version, string pin, int size, Stream output, Action<long> onProgress) {
         for (int attempt = 0; ; attempt++) {
             try {
                 int offset = (int)output.Position;
-                var request = WebRequest.CreateHttp("https://" + authority + "/updates/" + Prefix + "-Full-" + version + ".exe");
-                request.AllowAutoRedirect = false;
-                request.Proxy = null;
-                request.Timeout = request.ReadWriteTimeout = 30000;
-                request.ServerCertificateValidationCallback = (sender, cert, chain, errors) => {
-                    using (var sha = SHA256.Create()) return cert != null && Hash(sha.ComputeHash(cert.GetRawCertData())) == pin;
-                };
+                var request = Request(authority, version, pin);
                 if (offset > 0) request.AddRange(offset);
                 using (var response = (HttpWebResponse)request.GetResponse())
                 using (var source = response.GetResponseStream()) {
@@ -339,31 +473,22 @@ internal static class Update {
         } catch {}
     }
 
-    static int RunHeadless(bool verify, string verifyBasePath, bool testFull) {
+    // --verify <old installer> [<new installer>] takes missing parts from the second file, or else from the
+    // update host. --verify-full downloads everything. Neither installs.
+    static int RunHeadless(string verifyBase, string verifySource) {
         string file = Path.Combine(Path.GetTempPath(), Prefix + "-Setup-" + Guid.NewGuid() + ".exe");
         bool created = false;
         try {
-            using (var delta = new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("delta")))
+            Delta delta = Delta.Open();
             using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)) {
                 created = true;
-                string expected = Hash(delta.ReadBytes(32));
-                int size = delta.ReadInt32();
-                string version = delta.ReadString(), host = delta.ReadString(), pin = delta.ReadString();
-                string cache = verify ? verifyBasePath : Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    Cache, "installer.exe");
-                bool rebuilt = false;
-                try {
-                    if (!testFull) rebuilt = Rebuild(delta, cache, output, size, null);
-                } catch (IOException) {
-                    if (output.Length != 0) throw;
-                } catch (UnauthorizedAccessException) {}
-                if (!rebuilt) {
-                    if (verify) return 3;
-                    Download(host, version, pin, size, output, null);
-                }
-                if (output.Length != size || Hash(output) != expected)
-                    throw new InvalidDataException("Installer verification failed.");
+                if (verifyBase != null) {
+                    var missing = Rebuild(delta, verifyBase, output, null);
+                    if (missing == null) return 3;
+                    if (verifySource == null) DownloadMissing(delta, missing, output, null);
+                    else using (var source = File.OpenRead(verifySource)) Fill(missing, source, output);
+                } else Download(delta.Host, delta.Version, delta.Pin, delta.Size, output, null);
+                if (!Matches(delta, output)) throw new InvalidDataException("Installer verification failed.");
             }
             return 0;
         } catch (Exception) {
@@ -378,17 +503,20 @@ internal static class Update {
         bool created = false;
         try {
             bool usedProgressBar = false;
-            using (var delta = new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("delta")))
+            Delta delta = Delta.Open();
+            int size = delta.Size;
             using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None)) {
                 created = true;
-                string expected = Hash(delta.ReadBytes(32));
-                int size = delta.ReadInt32();
-                string version = delta.ReadString(), host = delta.ReadString(), pin = delta.ReadString();
                 string cache = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     Cache, "installer.exe");
 
-                bool rebuilt = false;
+                Action<long, long> onDownload = delegate(long pos, long total) {
+                    double frac = total > 0 ? (double)pos / total : 1.0;
+                    int pct = (int)Math.Min(100, Math.Max(0, Math.Floor(frac * 100.0)));
+                    form.SetDownloading(pct, frac);
+                };
+                bool complete = false;
                 try {
                     Action<long> onRebuild = null;
                     if (!autoMode) {
@@ -398,12 +526,28 @@ internal static class Update {
                             form.SetPreparing(size > 0 ? (double)pos / size : 1.0);
                         };
                     }
-                    rebuilt = Rebuild(delta, cache, output, size, onRebuild);
+                    var missing = Rebuild(delta, cache, output, onRebuild);
+                    if (missing != null) {
+                        long total = 0, received = 0;
+                        foreach (var piece in missing) total += piece.Size;
+                        if (total > 0) {
+                            usedProgressBar = true;
+                            onDownload(0, total);
+                            DownloadMissing(delta, missing, output, delegate(int n) {
+                                onDownload(received += n, total);
+                            });
+                        }
+                        complete = Matches(delta, output);
+                    }
+                // Anything wrong with the older installer or the parts leaves the complete download.
                 } catch (IOException) {
-                    if (output.Length != 0) throw;
+                } catch (InvalidDataException) {
+                } catch (WebException) {
                 } catch (UnauthorizedAccessException) {}
 
-                if (!rebuilt) {
+                if (!complete) {
+                    output.SetLength(0);
+                    output.Position = 0;
                     if (!autoMode) {
                         bool confirmed = form.AskDownloadConfirmation(size);
                         if (!confirmed) {
@@ -412,17 +556,13 @@ internal static class Update {
                         }
                     }
                     usedProgressBar = true;
-                    form.SetDownloading(0, 0.0);
-                    Download(host, version, pin, size, output, delegate(long pos) {
-                        double frac = size > 0 ? (double)pos / size : 1.0;
-                        int pct = (int)Math.Min(100, Math.Max(0, Math.Floor(frac * 100.0)));
-                        form.SetDownloading(pct, frac);
+                    onDownload(0, size);
+                    Download(delta.Host, delta.Version, delta.Pin, size, output, delegate(long pos) {
+                        onDownload(pos, size);
                     });
                     form.SetDownloading(100, 1.0);
+                    if (!Matches(delta, output)) throw new InvalidDataException("Installer verification failed.");
                 }
-
-                if (output.Length != size || Hash(output) != expected)
-                    throw new InvalidDataException("Installer verification failed.");
             }
 
             if (usedProgressBar) {
@@ -451,11 +591,9 @@ internal static class Update {
 
     [STAThread]
     static int Main(string[] args) {
-        bool verify = args.Length == 2 && args[0] == "--verify";
-        bool testFull = args.Length == 1 && args[0] == "--verify-full";
-        if (verify || testFull) {
-            return RunHeadless(verify, verify ? args[1] : null, testFull);
-        }
+        if ((args.Length == 2 || args.Length == 3) && args[0] == "--verify")
+            return RunHeadless(args[1], args.Length == 3 ? args[2] : null);
+        if (args.Length == 1 && args[0] == "--verify-full") return RunHeadless(null, null);
 
         bool autoMode = false;
         bool hasX = false;

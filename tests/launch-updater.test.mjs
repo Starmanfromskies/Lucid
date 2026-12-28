@@ -69,7 +69,9 @@ test('isCompactUpdater distinguishes compiled Update.cs executables from raw ins
       fs.writeFileSync(file, Buffer.concat(blocks.map((v, i) => Buffer.alloc(sizes[i], v))))
       fs.writeFileSync(
         file + '.blockmap',
-        gzipSync(JSON.stringify({ version: '2', files: [{ offset: 0, sizes }] })),
+        gzipSync(
+          JSON.stringify({ version: '2', files: [{ offset: 0, sizes, checksums: blocks.map(String) }] }),
+        ),
       )
       return file
     }

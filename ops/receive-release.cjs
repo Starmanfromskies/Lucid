@@ -3,7 +3,92 @@
 const fs = require('node:fs')
 const crypto = require('node:crypto')
 const { join } = require('node:path')
+const { inflateRawSync } = require('node:zlib')
 const linuxFormats = ['x86_64.AppImage', 'amd64.deb']
+const MAGIC = Buffer.from('lucid-delta-v2\n')
+
+// Reads the delta inside a compact update, as written by delta.cjs. The first base is the version it
+// follows, and copies from that base together with the literal bytes are the complete installer.
+function readDelta(update) {
+  const start = update.indexOf(MAGIC)
+  if (start < 0) throw Error('Missing delta')
+  let at = start + MAGIC.length
+  const bytes = (n) => {
+    if (n < 0 || n > update.length - at) throw Error('Invalid delta')
+    return update.subarray(at, (at += n))
+  }
+  const int = () => bytes(4).readInt32LE()
+  const text = () => bytes(bytes(1)[0]).toString()
+  const list = (fields) => {
+    const count = int()
+    if (count < 0 || count > 1e6) throw Error('Invalid delta')
+    return Array.from({ length: count }, () => fields.map(int))
+  }
+  const sha256 = bytes(32).toString('hex')
+  const size = int()
+  const [version, , , base] = [text(), text(), text(), text()]
+  const count = int()
+  if (count < 1) throw Error('Invalid delta')
+  const bases = Array.from({ length: Math.min(count, 10000) }, () => ({
+    sha256: bytes(32).toString('hex'),
+    copies: list([0, 0, 0]),
+  }))
+  const literals = list([0, 0])
+  return {
+    sha256,
+    size,
+    version,
+    base,
+    baseSha256: bases[0].sha256,
+    copies: bases[0].copies,
+    literals,
+    data: update.subarray(at),
+  }
+}
+
+// Writes the full installer from the previous one and a compact update, so nobody has to send it.
+function rebuild(update, baseFile, target) {
+  const { sha256, size, copies, literals, data } = readDelta(update)
+  const input = fs.openSync(baseFile, 'r')
+  const out = fs.openSync(target, 'wx+')
+  let complete = false
+  try {
+    const { size: available } = fs.fstatSync(input)
+    const fits = (at, n, limit) => at >= 0 && n > 0 && at + n <= limit
+    const total = literals.reduce((n, [, length]) => n + length, 0)
+    if (size <= 0 || total > size || !literals.every(([at, n]) => fits(at, n, size)))
+      throw Error('Invalid delta')
+    const buffer = Buffer.alloc(1024 * 1024)
+    for (const [at, from, length] of copies) {
+      if (!fits(at, length, size) || !fits(from, length, available)) throw Error('Invalid delta')
+      for (let done = 0; done < length;) {
+        const n = fs.readSync(input, buffer, 0, Math.min(buffer.length, length - done), from + done)
+        if (!n) throw Error('Incomplete base')
+        fs.writeSync(out, buffer, 0, n, at + done)
+        done += n
+      }
+    }
+    // The resource can be followed by other parts of the program, which end the stream early.
+    const text = total ? inflateRawSync(data, { maxOutputLength: total }) : Buffer.alloc(0)
+    if (text.length !== total) throw Error('Invalid delta')
+    let offset = 0
+    for (const [at, length] of literals) {
+      fs.writeSync(out, text, offset, length, at)
+      offset += length
+    }
+    const hash = crypto.createHash('sha256')
+    let read = 0
+    for (let n; (n = fs.readSync(out, buffer, 0, buffer.length, read)); read += n)
+      hash.update(buffer.subarray(0, n))
+    if (read !== size || hash.digest('hex') !== sha256) throw Error('Rebuilt installer differs')
+    complete = true
+    return { sha256, size }
+  } finally {
+    fs.closeSync(input)
+    fs.closeSync(out)
+    if (!complete) fs.rmSync(target, { force: true })
+  }
+}
 
 function receive(dir, key, fd = 0) {
   function read(n) {
@@ -73,7 +158,14 @@ function receive(dir, key, fd = 0) {
     expectedFiles = [
       { asset: prefix + '-Setup-' + version + '.exe', size, sha256 },
       ...(full
-        ? [{ asset: prefix + '-Full-' + version + '.exe', size: full.size, sha256: full.sha256 }]
+        ? [
+            {
+              asset: prefix + '-Full-' + version + '.exe',
+              size: full.size,
+              sha256: full.sha256,
+              base: full.base,
+            },
+          ]
         : []),
     ]
     fingerprint = sha256
@@ -87,6 +179,16 @@ function receive(dir, key, fd = 0) {
       if (!Number.isSafeInteger(file.size) || file.size <= 0 || file.size > 1024 * 1024 * 1024)
         throw Error('Invalid size')
       const target = join(stage, file.asset)
+      if (file.base !== undefined) {
+        if (!/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(file.base)) throw Error('Invalid release')
+        const base = join(dir, file.asset.replace(version, file.base))
+        if (!fs.existsSync(base)) throw Error('Missing base')
+        const made = rebuild(fs.readFileSync(join(stage, files[0])), base, target)
+        if (made.size !== file.size || made.sha256 !== file.sha256) throw Error('Incorrect checksum')
+        fs.chmodSync(target, 0o644)
+        files.push(file.asset)
+        continue
+      }
       const out = fs.openSync(target, 'wx')
       const hash = crypto.createHash('sha256')
       try {
@@ -126,7 +228,7 @@ function receive(dir, key, fd = 0) {
     fs.rmSync(stage, { recursive: true, force: true })
   }
 }
-module.exports = { receive }
+module.exports = { receive, readDelta, rebuild, MAGIC }
 if (require.main === module) {
   if (process.env.SSH_ORIGINAL_COMMAND !== 'lucid-publish-v1') process.exit(2)
   const base =

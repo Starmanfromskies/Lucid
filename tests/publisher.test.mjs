@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { envelope } from '../ops/publisher.cjs'
 import { receive } from '../ops/receive-release.cjs'
+import { makeDelta } from '../ops/delta.cjs'
 
 test('restricted publisher verifies both signatures, preserves previous files on failure and refuses downgrade', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lucid-pub-'))
@@ -66,6 +67,58 @@ test('restricted publisher verifies both signatures, preserves previous files on
     assert.equal(JSON.parse(readFileSync(filename)).version, '1.0.1')
     for (const file of readdirSync(dir)) rmSync(join(dir, file))
   }
+
+  // With a base only the update travels, and the host builds the full installer from the last one.
+  const list = (parts) => parts.map((sum, i) => ({ at: i * 1000, size: 1000, sum: String(sum) }))
+  const make = (parts) => Buffer.concat(parts.map((n) => Buffer.alloc(1000, n)))
+  const small = (version, base, parts, old, bad) => {
+    const target = {
+      bytes: make(parts),
+      hash: createHash('sha256').update(make(parts)).digest(),
+      blocks: list(parts),
+    }
+    const delta = makeDelta(
+      target,
+      [{ version: base, hash: createHash('sha256').update(make(old)).digest(), blocks: list(old) }],
+      version,
+      { host: 'h', pin: 'p' },
+    )
+    const payload = Buffer.concat([Buffer.from('program'), delta, Buffer.from('rest')])
+    const sha256 = hash(payload)
+    const signature = sign(null, Buffer.from([version, sha256, payload.length].join('\n')), privateKey)
+    const manifest = JSON.stringify({
+      version,
+      sha256,
+      size: payload.length,
+      signature: signature.toString('base64'),
+    })
+    const files = [{}, { length: target.bytes.length, hash: bad ? hash(update) : hash(target.bytes) }]
+    const path = join(dir, 'input')
+    writeFileSync(
+      path,
+      Buffer.concat([envelope({ filename: 'latest.json', manifest, files }, privateKey, base), payload]),
+    )
+    const fd = openSync(path, 'r')
+    try {
+      receive(dir, publicKey, fd)
+    } finally {
+      closeSync(fd)
+    }
+    return target.bytes
+  }
+  writeFileSync(join(dir, 'Driftcall-Full-2.0.0.exe'), make([1, 2, 3]))
+  const built = small('2.0.1', '2.0.0', [3, 1, 4], [1, 2, 3])
+  assert.deepEqual(readFileSync(join(dir, 'Driftcall-Full-2.0.1.exe')), built)
+  assert.throws(() => small('2.0.2', '1.9.9', [3], [1, 2, 3]), /Missing base/)
+  assert.throws(() => small('2.0.2', '../2.0.0', [3], [1, 2, 3]), /Invalid release/)
+  assert.throws(() => small('2.0.2', '2.0.1', [3, 5], [9, 3, 1]), /differs/)
+  assert.throws(() => small('2.0.2', '2.0.1', [3, 5], [3, 1, 4], true), /checksum/)
+  assert.equal(JSON.parse(readFileSync(join(dir, 'latest.json'))).version, '2.0.1')
+  assert.equal(
+    readdirSync(dir).some((n) => n.includes('2.0.2') || n.startsWith('.publish-')),
+    false,
+  )
+  for (const file of readdirSync(dir)) rmSync(join(dir, file))
 
   // Verify signed Linux channel publishing (AppImage + deb + linux-latest.json)
   const appImage = Buffer.alloc(300011, 21)

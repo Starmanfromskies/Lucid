@@ -22,7 +22,8 @@
     "sync:site": "node ops/sync-site.cjs",
     "release:windows": "npm run build && node ops/release.cjs",
     "publish:admin": "node ops/publisher.cjs admin",
-    "publish:windows": "node ops/publish.cjs"
+    "publish:windows": "node ops/publish.cjs",
+    "ship:windows": "node ops/ship.cjs"
   },
   "build": {
     "appId": "app.driftcall.desktop",
@@ -35,6 +36,10 @@
       "desktop/*.png",
       "!node_modules/**/*",
       "desktop/server.crt"
+    ],
+    "asarUnpack": [
+      "dist/**/*.wasm",
+      "dist/assets/stickers-*"
     ],
     "extraResources": [
       {
@@ -96,7 +101,8 @@
       "artifactName": "Driftcall-Setup-${version}.exe",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "differentialPackage": "store-asar"
     },
     "electronDist": "node_modules/electron/dist",
     "compression": "normal",

@@ -1,0 +1,34 @@
+name: Publish Windows release
+
+# Started by ops/ship.cjs for a draft that holds the small update and the block map.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the draft release, for example v1.0.53
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node ops/assemble.cjs
+      # A release made public by a workflow starts no other workflow by itself.
+      - run: gh workflow run sync-site-releases.yml

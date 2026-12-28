@@ -1,85 +1,140 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
-const { gunzipSync } = require('node:zlib')
+const { gunzipSync, deflateRawSync } = require('node:zlib')
 const { execFileSync } = require('node:child_process')
+const { MAGIC } = require('./receive-release.cjs')
 
-function digest(bytes) {
-  return crypto.createHash('sha256').update(bytes).digest()
+// The block map of an NSIS setup, as offset, size and checksum of each block. A stale map can only
+// lead to a wrong file, never to a wrong installation: everybody checks the hash of the whole result.
+function blocks(map) {
+  const { version, files } = JSON.parse(gunzipSync(map))
+  if (version !== '2' || files.length !== 1 || files[0].offset !== 0)
+    throw Error('Unsupported NSIS block map')
+  const { sizes, checksums } = files[0]
+  if (checksums?.length !== sizes.length) throw Error('Unsupported NSIS block map')
+  let at = 0
+  return sizes.map((size, i) => {
+    if (!Number.isSafeInteger(size) || size <= 0) throw Error('Invalid block length')
+    const block = { at, size, sum: checksums[i] }
+    at += size
+    return block
+  })
 }
 
 function installer(file) {
   const bytes = fs.readFileSync(file)
-  const map = JSON.parse(gunzipSync(fs.readFileSync(file + '.blockmap')))
-  if (map.version !== '2' || map.files.length !== 1 || map.files[0].offset !== 0)
-    throw Error('Unsupported NSIS block map')
-  let offset = 0
-  const blocks = new Map()
-  for (const size of map.files[0].sizes) {
-    if (!Number.isSafeInteger(size) || size <= 0 || size > bytes.length - offset)
-      throw Error('Invalid block length')
-    // Hash the actual bytes so a stale map cannot cause an incorrect copy.
-    blocks.set(offset, { size, hash: digest(bytes.subarray(offset, offset + size)).toString('hex') })
-    offset += size
-  }
-  if (offset !== bytes.length) throw Error('Block map does not cover ' + file)
-  return { bytes, blocks, hash: digest(bytes) }
+  const list = blocks(fs.readFileSync(file + '.blockmap'))
+  const last = list.at(-1)
+  if (!last || last.at + last.size !== bytes.length) throw Error('Invalid block length in ' + file)
+  return { bytes, blocks: list, hash: crypto.createHash('sha256').update(bytes).digest() }
 }
 
-function int(n) {
-  const data = Buffer.alloc(4)
-  data.writeInt32LE(n)
+function int(...values) {
+  const data = Buffer.alloc(4 * values.length)
+  values.forEach((n, i) => data.writeInt32LE(n, 4 * i))
   return data
 }
-
-// Each block is either present in every supported installer (one offset per base)
-// or included once as literal bytes. The client never needs to fetch block maps.
-function makeDelta(target, bases, version, { host, pin }) {
-  const indexes = bases.map(({ blocks }) => new Map(Array.from(blocks, ([at, b]) => [b.hash, at])))
-  const parts = [target.hash, int(target.bytes.length)]
-  for (const field of [version, host, pin]) {
-    const bytes = Buffer.from(field)
-    if (!bytes.length || bytes.length >= 128) throw Error('Invalid update metadata')
-    parts.push(Buffer.from([bytes.length]), bytes)
-  }
-  parts.push(int(bases.length), ...bases.map((b) => b.hash))
-  for (const [at, { size, hash }] of target.blocks) {
-    const offsets = indexes.map((index) => index.get(hash))
-    if (offsets.every((n) => n !== undefined)) parts.push(int(-size), ...offsets.map(int))
-    else parts.push(int(size), target.bytes.subarray(at, at + size))
-  }
-  return Buffer.concat(parts)
+function text(value) {
+  const bytes = Buffer.from(value)
+  if (!bytes.length || bytes.length >= 128) throw Error('Invalid update metadata')
+  return Buffer.concat([Buffer.from([bytes.length]), bytes])
 }
 
-function buildUpdate(dir, version, destination, server = require('../desktop/host.json'), admin = false) {
+// Neighboring blocks that also follow each other in the base become one copy.
+function copies(target, base) {
+  const known = new Map(base.blocks.map((b) => [b.sum, b]))
+  const runs = []
+  for (const { at, size, sum } of target.blocks) {
+    const from = known.get(sum)
+    if (from?.size !== size) continue
+    const last = runs.at(-1)
+    if (last && last.at + last.size === at && last.from + last.size === from.at) last.size += size
+    else runs.push({ at, from: from.at, size })
+  }
+  return runs
+}
+
+// bases[0] is the version members have now. Everything it lacks travels inside the update. The other
+// bases have their own list of copies, and the updater fetches just the rest from the full installer
+// on the update host. A base costs some hundred bytes, so every earlier version can take part.
+function makeDelta(target, bases, version, { host, pin }) {
+  const have = new Set(bases[0].blocks.map((b) => b.sum + b.size))
+  const literals = []
+  for (const { at, size, sum } of target.blocks) {
+    if (have.has(sum + size)) continue
+    const last = literals.at(-1)
+    if (last && last.at + last.size === at) last.size += size
+    else literals.push({ at, size })
+  }
+  return Buffer.concat([
+    MAGIC,
+    target.hash,
+    int(target.bytes.length),
+    ...[version, host, pin, bases[0].version].map(text),
+    int(bases.length),
+    ...bases.flatMap((base) => {
+      const runs = copies(target, base)
+      return [base.hash, int(runs.length), ...runs.map((r) => int(r.at, r.from, r.size))]
+    }),
+    int(literals.length),
+    ...literals.map((l) => int(l.at, l.size)),
+    deflateRawSync(Buffer.concat(literals.map((l) => target.bytes.subarray(l.at, l.at + l.size))), {
+      level: 9,
+    }),
+  ])
+}
+
+const newestFirst = (a, b) => b.version.localeCompare(a.version, 'en', { numeric: true })
+
+// published lists { version, hash, map } of earlier releases whose installers need not be on this PC.
+// Without it only the installers in the folder take part.
+function buildUpdate(
+  dir,
+  version,
+  destination,
+  server = require('../desktop/host.json'),
+  admin = false,
+  published = [],
+) {
   const prefix = admin ? 'LucidAdmin-Setup-' : 'Driftcall-Setup-'
   const source = path.join(dir, prefix + version + '.exe')
   const target = installer(source)
-  const earlier = fs
-    .readdirSync(dir)
-    .filter((name) => name.startsWith(prefix) && /^\d+\.\d+\.\d+\.exe$/.test(name.slice(prefix.length)))
-    .filter((name) => name.localeCompare(path.basename(source), 'en', { numeric: true }) < 0)
-    .filter((name) => fs.existsSync(path.join(dir, name + '.blockmap')))
-    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
-    .slice(0, 3)
-  // The updater downloads its full fallback from this authority.
-  const origin = { host: server.host + (server.port && server.port !== 443 ? ':' + server.port : ''), pin: server.pin }
-  const bases = []
-  let patch
-  for (const name of earlier) {
-    const base = installer(path.join(dir, name))
-    const next = makeDelta(target, [...bases, base], version, origin)
-    // An older Electron runtime can share very little with the current one.
-    if (next.length >= target.bytes.length * 0.75 || (patch && next.length > patch.length * 1.6)) break
-    bases.push({ hash: base.hash, blocks: base.blocks, name })
-    patch = next
+  // The updater downloads from this authority what an older version lacks.
+  const origin = {
+    host: server.host + (server.port && server.port !== 443 ? ':' + server.port : ''),
+    pin: server.pin,
   }
-  if (!patch) {
+
+  const bases = new Map()
+  for (const item of published)
+    bases.set(item.version, { version: item.version, hash: item.hash, blocks: blocks(item.map) })
+  for (const name of fs.readdirSync(dir)) {
+    const found = name.startsWith(prefix) && /^(\d+\.\d+\.\d+)\.exe$/.exec(name.slice(prefix.length))
+    if (!found || !fs.existsSync(path.join(dir, name + '.blockmap'))) continue
+    const file = path.join(dir, name)
+    // A local build that differs from the published release of the same number is not what members have.
+    const known = bases.get(found[1])
+    if (known) {
+      if (crypto.createHash('sha256').update(fs.readFileSync(file)).digest().equals(known.hash))
+        known.file = file
+    } else if (!published.length && found[1] !== version) {
+      const { blocks: list, hash } = installer(file)
+      bases.set(found[1], { version: found[1], hash, blocks: list, file })
+    }
+  }
+  const earlier = [...bases.values()]
+    .filter((b) => newestFirst(b, { version }) > 0)
+    .sort(newestFirst)
+    // Another Electron version can share too little to be worth the detour.
+    .filter((b) => copies(target, b).reduce((n, r) => n + r.size, 0) > target.bytes.length / 4)
+  if (!earlier.length) {
     fs.copyFileSync(source, destination)
     return false
   }
+
   const resource = destination + '.bin'
-  fs.writeFileSync(resource, patch)
+  fs.writeFileSync(resource, makeDelta(target, earlier, version, origin))
   try {
     const compiler = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe')
     execFileSync(
@@ -97,10 +152,11 @@ function buildUpdate(dir, version, destination, server = require('../desktop/hos
       ],
       { stdio: 'inherit' },
     )
-    for (const base of bases) {
-      execFileSync(destination, ['--verify', path.join(dir, base.name)], { timeout: 60000 })
-      console.log('Reconstruction verified from', base.name)
+    for (const { file } of earlier.filter((b) => b.file)) {
+      execFileSync(destination, ['--verify', file, source], { timeout: 60000 })
+      console.log('Reconstruction verified from', path.basename(file))
     }
+    console.log('Small update from', earlier.length, 'versions, back to', earlier.at(-1).version)
     return true
   } finally {
     fs.unlinkSync(resource)
