@@ -431,6 +431,8 @@ async function start() {
   const spotify = require('./spotify.cjs')(win, {
     store: { load: spotifyFile.wait, save: spotifyFile.save, clear: spotifyFile.clear },
     openBrowser: (link) => shell.openExternal(link),
+    clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
+    show: showWindow,
   })
   app.on('before-quit', spotify.close)
   tray = new Tray(path.join(__dirname, 'icon.png'))

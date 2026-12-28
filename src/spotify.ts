@@ -1,12 +1,20 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { Song } from './model'
 import { changed } from './roomPlayer'
+import { api } from './api'
 
 // The page's view of this member's Spotify. Sign-in, tokens and requests live in the desktop process.
-type View = { status: SpotifyStatus; player: SpotifyPlayer | null; sharing: boolean }
+type View = {
+  status: SpotifyStatus
+  player: SpotifyPlayer | null
+  sharing: boolean
+  // The Lucid owner sets up the Spotify app once.
+  owner: boolean
+}
 const nothing: SpotifyStatus = { state: 'off', name: '', problem: '' }
-let view: View = { status: nothing, player: null, sharing: true }
+let view: View = { status: nothing, player: null, sharing: true, owner: false }
 let user = 0
+let refresh: () => Promise<unknown> = async () => {}
 const listeners = new Set<() => void>()
 function set(next: Partial<View>) {
   view = { ...view, ...next }
@@ -38,6 +46,8 @@ async function run<T>(answer?: SpotifyAnswer<T>): Promise<T> {
 }
 const bridge = () => window.drift.spotify
 export const spotifyConnect = () => run(bridge()?.connect())
+export const spotifyFind = (again: boolean) => run(bridge()?.find(again))
+export const spotifyFindStop = () => run(bridge()?.findStop())
 export const spotifyCancel = () => run(bridge()?.cancel())
 export const spotifyDisconnect = () => run(bridge()?.disconnect())
 export const spotifyPlay = (item?: Parameters<SpotifyBridge['play']>[0]) => run(bridge()?.play(item))
@@ -45,6 +55,16 @@ export const spotifyPause = () => run(bridge()?.pause())
 export const spotifySeek = (position: number) => run(bridge()?.seek(position))
 export const spotifyNext = () => run(bridge()?.next())
 export const spotifyPrevious = () => run(bridge()?.previous())
+
+/** Saves the app for everybody and goes straight on to the owner's own sign-in. */
+export async function setupSpotify(clientId: string) {
+  const id = clientId.toLowerCase()
+  await api('spotifyApp', { clientId: id })
+  await refresh()
+  await run(bridge()?.open(user, id))
+  // The account card shows how this goes on.
+  void spotifyConnect().catch(() => {})
+}
 
 export const songLink = (song: Song) => 'https://open.spotify.com/' + song.kind + '/' + song.id
 
@@ -153,7 +173,13 @@ export function SpotifySync(props: {
   clientId?: string
   online: boolean
   send: (value: unknown) => void
+  owner: boolean
+  refresh: () => Promise<unknown>
 }) {
+  useEffect(() => {
+    refresh = props.refresh
+  }, [props.refresh])
+  useEffect(() => set({ owner: props.owner }), [props.owner])
   useSpotifyAccount(props.me, props.clientId, props.online, props.send)
   return null
 }

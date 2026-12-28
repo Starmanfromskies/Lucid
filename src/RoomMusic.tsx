@@ -35,6 +35,7 @@ import {
 } from './spotify'
 import { Cover, OpenInSpotify, usePosition } from './SongLine'
 import { SpotifyAccount } from './SpotifyAccount'
+import { SpotifyIcon } from './SpotifyIcon'
 import './addons.css'
 
 type Output = { deafened: boolean; output: string; outputVolume: number }
@@ -139,6 +140,7 @@ export default function RoomMusic(props: Props) {
                         choose(t.id)
                       }}
                     >
+                      {t.id === 'spotify' && <SpotifyIcon size={14} />}
                       {t.name}
                     </button>
                   ))}

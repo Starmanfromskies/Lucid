@@ -1511,7 +1511,14 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   const friendPassState = getFeatureState(state?.features, 'app.friendPasses')
   return (
     <FeatureProvider features={state?.features}>
-      <SpotifySync me={self.id} clientId={st.spotifyClientId} online={online} send={send} />
+      <SpotifySync
+        me={self.id}
+        clientId={st.spotifyClientId}
+        online={online}
+        send={send}
+        owner={st.ownerId === self.id}
+        refresh={refresh}
+      />
       <div
         className="workspace"
         data-layout="dock"

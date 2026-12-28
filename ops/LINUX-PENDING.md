@@ -5,7 +5,7 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | | Version |
 | --- | --- |
 | Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.52 |
+| Newest Windows version when this was written | 1.0.53 |
 | Core | 1.0.52 |
 
 ## While the hold lasts
@@ -16,6 +16,13 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 - **After every Windows release, add a section under "Missing on Linux".** Write what is new, what has to be checked on Linux, and every place where the code treats Linux differently.
 
 ## Missing on Linux
+
+### 1.0.53 (December 28, 2026)
+
+The Spotify setup starts with one button, and the Spotify icon is shown. No separate Linux part. Check:
+
+- The setup reads the clipboard while Lucid is in the background. Wayland may refuse that to a window without focus. If it does, the copied Client ID has to be noticed when Lucid gets the focus back, and **I already have a Client ID** has to work.
+- After the sign-in Lucid brings its window to the front. Wayland may only mark it.
 
 ### 1.0.52 (December 28, 2026)
 

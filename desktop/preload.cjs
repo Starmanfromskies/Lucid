@@ -56,6 +56,8 @@ contextBridge.exposeInMainWorld('drift', {
       [
         'open',
         'connect',
+        'find',
+        'findStop',
         'cancel',
         'disconnect',
         'watch',

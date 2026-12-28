@@ -4,6 +4,7 @@
 // process and in the encrypted file of `store`. They never reach the page or Lucid's servers.
 const crypto = require('node:crypto')
 const http = require('node:http')
+const { setTimeout: wait } = require('node:timers/promises')
 
 const ACCOUNTS = 'https://accounts.spotify.com/'
 const API = 'https://api.spotify.com/v1/'
@@ -13,6 +14,7 @@ const SCOPES = 'user-read-playback-state user-modify-playback-state user-read-cu
 const PORT = 43817
 const REDIRECT_PATH = '/callback'
 const REDIRECT = 'http://127.0.0.1:' + PORT + REDIRECT_PATH
+const DASHBOARD = 'https://developer.spotify.com/dashboard/create'
 const COVER_LIMIT = 2 * 1024 * 1024
 // How often the current song is read: while listening together, for the profile, and with nothing playing.
 const EVERY = { live: 4000, presence: 10000, idle: 30000 }
@@ -49,6 +51,7 @@ const messages = {
   premium: 'Controlling playback needs Spotify Premium.',
   access: 'This Spotify account has no access yet. The Lucid owner adds it in the Spotify dashboard.',
   device: 'Open Spotify on this PC and play something once, then try again.',
+  copied: 'That is not a Client ID Spotify knows. Copy the value named Client ID, not the secret.',
   refused: 'Spotify did not accept this action right now.',
 }
 const failure = (code) => new SpotifyError(code, messages[code])
@@ -95,7 +98,10 @@ function createSpotify({
   onStatus = () => {},
   onPlayer = () => {},
   port = PORT,
+  clipboard,
   signInMs = 5 * 60000,
+  findMs = 20 * 60000,
+  lookMs = 600,
   every = EVERY,
   now = Date.now,
 }) {
@@ -105,6 +111,8 @@ function createSpotify({
   let tokens = null
   let problem = ''
   let connecting = null
+  let finding = null
+  let copied = ''
   let refreshing = null
   let quietUntil = 0
   let mode = 'off'
@@ -283,7 +291,7 @@ function createSpotify({
       })
       res.end(
         code
-          ? page('Spotify answered', 'You can close this tab and return to Lucid.')
+          ? page('Spotify answered', 'You can close this tab. Lucid is ready.')
           : page('Not connected', 'Nothing was changed. You can close this tab.'),
       )
       if (code) settle.resolve(code)
@@ -354,6 +362,67 @@ function createSpotify({
       schedule(0)
     }
     return status()
+  }
+
+  // --- Setup by the Lucid owner ----------------------------------------------
+
+  // Spotify answers a made-up code differently for an app it knows. The secret looks like an ID, and this
+  // keeps it from being saved.
+  async function known(id) {
+    const response = await request(ACCOUNTS + 'api/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: id,
+        grant_type: 'authorization_code',
+        code: 'lucid',
+        redirect_uri: REDIRECT,
+        code_verifier: crypto.randomBytes(48).toString('base64url'),
+      }).toString(),
+    })
+    const { error } = await response.json().catch(() => ({}))
+    // Any other complaint is about the made-up code, so the app exists.
+    if (typeof error === 'string') return error !== 'invalid_client'
+    throw failure('refused')
+  }
+
+  /**
+   * Opens the page that creates an app and waits until its Client ID is copied. The clipboard is read
+   * only while the owner waits for this, and nothing but a possible ID is used.
+   */
+  async function find(again = false) {
+    finding?.abort()
+    const mine = (finding = new AbortController())
+    const none = { id: '', problem: '' }
+    try {
+      if (!again) {
+        clipboard.write((copied = REDIRECT))
+        await openBrowser(DASHBOARD)
+      }
+      for (const end = Date.now() + findMs; Date.now() < end;) {
+        await wait(lookMs, undefined, { ref: false })
+        if (mine.signal.aborted) return none
+        const text = clipboard.read()
+        if (text === copied) continue
+        copied = text
+        const id = text.trim().toLowerCase()
+        if (!isClientId(id)) continue
+        let right
+        try {
+          right = await known(id)
+        } catch (e) {
+          // Without a connection the same value is checked again a little later.
+          await wait(lookMs * 5, undefined, { ref: false })
+          copied = ''
+          return mine.signal.aborted ? none : { id: '', problem: e.message }
+        }
+        if (mine.signal.aborted) return none
+        return right ? { id, problem: '' } : { id: '', problem: messages.copied }
+      }
+      return none
+    } finally {
+      if (finding === mine) finding = null
+    }
   }
 
   // --- What the page may ask -------------------------------------------------
@@ -438,6 +507,8 @@ function createSpotify({
     status,
     open,
     connect,
+    find,
+    findStop: () => finding?.abort(),
     cancel: () => connecting?.cancel(),
     disconnect() {
       connecting?.cancel()
@@ -457,6 +528,7 @@ function createSpotify({
     previous: () => command('POST', 'me/player/previous'),
     cover,
     close() {
+      finding?.abort()
       connecting?.cancel()
       mode = 'off'
       clearTimeout(timer)

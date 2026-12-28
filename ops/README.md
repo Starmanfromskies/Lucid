@@ -35,7 +35,7 @@ Needs core 1.0.52, Lucid 1.0.52 and Lucid Admin 1.0.14. Gateways need no upgrade
 
 1. Only Founder and Co-Founder have the add-ons at first. Open them for other roles or single members under **Roles & Feature Matrix**, group Server Add-ons. A role whose settings were saved earlier gets the same defaults.
 2. An owner or admin of a server installs add-ons under Server settings, Add-ons.
-3. For Spotify, the Lucid owner creates one app at https://developer.spotify.com/dashboard with the Web API and the Redirect URI `http://127.0.0.1:43817/callback`, and pastes its Client ID into the Spotify card. No client secret is needed. The owner of that app needs Spotify Premium.
+3. For Spotify, the Lucid owner presses **Open Spotify** in the Spotify card once. Lucid copies the Redirect URI `http://127.0.0.1:43817/callback` and opens the page that creates an app. The owner pastes the address, ticks Web API, saves and copies the Client ID. While the card waits, Lucid reads the clipboard, checks a possible ID at Spotify so that the secret is never saved, stores it and opens the owner's own sign-in. Spotify has no way to create the app automatically. No client secret is needed. Everybody else only presses **Connect Spotify**. The owner of the app needs Spotify Premium.
 4. In development mode Spotify answers only the owner of the app and up to five accounts added under User Management. Everybody else signs in but is refused, and Lucid shows that reason. A larger number needs an approval from Spotify.
 5. Do not sell access to `addons.spotify`. Spotify's developer policy forbids it.
 

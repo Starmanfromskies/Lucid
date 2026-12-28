@@ -4,6 +4,7 @@ import type { Song, User } from './model'
 import { clockText, positionAt } from './roomPlayer'
 import { serverNow } from './serverClock'
 import { coverURL, songLink } from './spotify'
+import { SpotifyIcon } from './SpotifyIcon'
 import './addons.css'
 
 /** The position in a song, read once a second while somebody can see it. */
@@ -46,6 +47,7 @@ export function Cover({ url, size }: { url: string; size: number }) {
 export function OpenInSpotify({ song }: { song: Song }) {
   return (
     <button type="button" className="song-open" onClick={() => void window.drift.open(songLink(song))}>
+      <SpotifyIcon size={13} />
       Open in Spotify
       <ExternalLink size={12} />
     </button>
@@ -57,7 +59,7 @@ export function SongLine({ song }: { song: Song }) {
   const text = song.title + (song.artist ? ' · ' + song.artist : '')
   return (
     <span className="song-now" title={'Listening to ' + text + ' on Spotify'}>
-      <Music2 size={13} />
+      <SpotifyIcon size={13} />
       <span dir="auto">{text}</span>
     </span>
   )
@@ -73,7 +75,10 @@ function Card({ song }: { song: NonNullable<User['listening']> }) {
   const at = usePosition({ startedAt: song.startedAt, position: 0 }, song.duration)
   return (
     <div className="song-card">
-      <small>Listening on Spotify</small>
+      <small>
+        <SpotifyIcon size={14} />
+        Listening on Spotify
+      </small>
       <div>
         <Cover url={song.cover} size={56} />
         <span>

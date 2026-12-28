@@ -1,3 +1,12 @@
+# Lucid 1.0.53: easier Spotify setup (December 28, 2026)
+
+Client only. The core stays at 1.0.52.
+
+- The new test covers the setup: the page opens once, other clipboard texts go nowhere, a value Spotify does not know is refused, and a lost connection is retried. `node tests/ui/addons.mjs` walks through the button, a wrong value, cancelling and the sign-in that follows by itself.
+- Spotify's live token service answered a made-up Client ID with `invalid_client`, which is what the check relies on.
+
+Still to verify: the setup with a real Spotify app, from the button to the connected account.
+
 # Lucid 1.0.52: server add-ons, Music bot and Spotify (December 28, 2026)
 
 Measured on Windows:

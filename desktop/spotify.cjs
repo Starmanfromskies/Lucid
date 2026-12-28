@@ -3,7 +3,7 @@ const { createSpotify, allowed } = require('./spotify-client.cjs')
 
 // Spotify's requests go out from an isolated session that reaches nothing but Spotify. Sign-in happens
 // in the member's own browser, so Lucid never sees their password.
-module.exports = function spotify(win, { store, openBrowser }) {
+module.exports = function spotify(win, { store, openBrowser, clipboard, show }) {
   const ses = session.fromPartition('spotify')
   ses.setPermissionCheckHandler(() => false)
   ses.setPermissionRequestHandler((_contents, _permission, done) => done(false))
@@ -18,6 +18,7 @@ module.exports = function spotify(win, { store, openBrowser }) {
     fetcher: (url, options) => ses.fetch(url, options),
     store,
     openBrowser,
+    clipboard,
     onStatus: tell('spotify:status'),
     onPlayer: tell('spotify:player'),
   })
@@ -31,9 +32,16 @@ module.exports = function spotify(win, { store, openBrowser }) {
         return { error: e.code ? e.message : 'Spotify did not answer. Try again.', code: e.code }
       }
     })
+  // The browser is in front after the sign-in, so Lucid comes back by itself.
+  handle('connect', async () => {
+    const status = await client.connect()
+    if (status.state === 'connected' && !win.isDestroyed()) show()
+    return status
+  })
   for (const name of [
     'open',
-    'connect',
+    'find',
+    'findStop',
     'cancel',
     'disconnect',
     'watch',

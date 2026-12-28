@@ -60,6 +60,17 @@
   background: color-mix(in srgb, var(--green) 14%, transparent);
   color: var(--green);
 }
+.ad-icon.spotify {
+  background: #000;
+  color: #1ed760;
+}
+.spotify-icon {
+  flex: none;
+}
+.vc-segment .spotify-icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
 .ad-row button.ad-button,
 .ad-confirm button.ad-button,
 .sq-dialog .ad-confirm button.sq-destroy {
@@ -121,10 +132,11 @@
   border-top: 1px solid #ffffff12;
 }
 .st-card .ad-account,
-.vc-panel .ad-account {
+.vc-panel :is(.ad-account, .ad-setup-form) {
   margin-top: 0;
 }
-.st-card .ad-account {
+.st-card :is(.ad-account, .ad-setup-form) {
+  margin: 0;
   padding: 14px 18px;
   border: 0;
 }
@@ -189,8 +201,7 @@
   margin: 0;
   font-family: ui-monospace, Consolas, monospace;
 }
-.ad-card button.ad-link,
-.ad-card button.ad-copy {
+:is(.ad-account, .ad-setup, .ad-setup-form) button:is(.ad-link, .ad-copy) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -204,10 +215,11 @@
   font-size: 12.5px;
   font-weight: 560;
 }
-.ad-card button.ad-link:hover {
+:is(.ad-account, .ad-setup, .ad-setup-form) button.ad-link:hover {
+  background: none;
   text-decoration: underline;
 }
-.ad-card button.ad-copy {
+:is(.ad-account, .ad-setup, .ad-setup-form) button.ad-copy {
   padding: 2px 8px;
   border-radius: 7px;
   background: #0000003d;
@@ -279,6 +291,9 @@
   text-align: left;
 }
 .song-card > small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: #b9bcc8;
   font-size: 11.5px;
   font-weight: 560;

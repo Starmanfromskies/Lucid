@@ -263,6 +263,43 @@ test('reads the current song only while someone watches', async (t) => {
   assert.equal(w.seen.player.length, count)
 })
 
+test('the setup opens Spotify once and takes only a copied Client ID that Spotify knows', async (t) => {
+  let board = 'private note'
+  let answer = 'offline'
+  const w = world(
+    t,
+    {
+      'POST /api/token': () =>
+        answer === 'offline' ? new Error('no network') : w.json({ error: answer }, 400),
+    },
+    { client: { lookMs: 2, clipboard: { read: () => board, write: (text) => (board = text) } } },
+  )
+  const asked = () => w.calls.filter((c) => c.key === 'POST /api/token')
+  const first = w.spotify.find()
+  await sleep(15)
+  assert.equal(board, REDIRECT)
+  assert.equal(w.calls[0].url.href, 'https://developer.spotify.com/dashboard/create')
+  board = 'something else'
+  await sleep(15)
+  assert.equal(asked().length, 0, 'Other clipboard texts go nowhere')
+  board = ' ' + 'B'.repeat(32) + ' '
+  assert.match((await first).problem, /Could not reach Spotify/)
+  // The same value is checked again once Spotify answers. The secret looks like an ID.
+  answer = 'invalid_client'
+  assert.match((await w.spotify.find(true)).problem, /not a Client ID/)
+  answer = 'invalid_grant'
+  const last = w.spotify.find(true)
+  await sleep(15)
+  assert.equal(asked().length, 2, 'A refused value is not checked twice')
+  board = CLIENT
+  assert.deepEqual(await last, { id: CLIENT, problem: '' })
+  assert.equal(new URLSearchParams(asked().at(-1).body).get('client_id'), CLIENT)
+  assert.equal(w.keys().filter((k) => k === 'BROWSER').length, 1)
+  const stopped = w.spotify.find()
+  w.spotify.findStop()
+  assert.deepEqual(await stopped, { id: '', problem: '' })
+})
+
 test('checks what it reads and where it may connect', () => {
   assert.equal(spotifyRedirect, REDIRECT)
   assert.equal(readTrack({ ...item, id: null }), null)

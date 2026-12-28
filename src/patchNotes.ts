@@ -14,6 +14,25 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.53',
+    date: '2026-12-28',
+    title: 'Easier Spotify Setup',
+    changes: [
+      {
+        kind: 'improved',
+        text: 'Setting up Spotify starts with one button. Lucid opens the right page, notices the copied Client ID and goes on to the sign-in.',
+      },
+      {
+        kind: 'improved',
+        text: 'Lucid comes back to the front by itself after you agree on Spotify’s page.',
+      },
+      {
+        kind: 'improved',
+        text: 'Songs, buttons and the add-on show the Spotify icon.',
+      },
+    ],
+  },
+  {
     version: '1.0.52',
     date: '2026-12-28',
     title: 'Server Add-ons: Music Bot and Spotify',

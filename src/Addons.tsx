@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { AudioWaveform, Blocks, Check, Copy, ListMusic, Lock } from 'lucide-react'
+import { Blocks, Check, ListMusic, Lock } from 'lucide-react'
 import type { AddonId, Server, User } from './model'
 import { api } from './api'
 import { featureMessage, type FeatureKey } from '../server/features.mjs'
 import { FeatureBadge, useFeature } from './FeatureGate'
 import { SpotifyAccount } from './SpotifyAccount'
-import { spotifyRedirect } from './spotifyRedirect'
+import { SpotifyIcon } from './SpotifyIcon'
+import { SpotifySetup } from './SpotifySetup'
 import './addons.css'
 
 const catalog = [
@@ -21,7 +22,7 @@ const catalog = [
     id: 'spotify',
     feature: 'addons.spotify',
     name: 'Spotify',
-    icon: AudioWaveform,
+    icon: SpotifyIcon,
     detail: 'Listen together in a voice room. Each person hears the song on their own Spotify Premium.',
     remove: 'Listening together stops in this server. Members’ Spotify connections stay.',
   },
@@ -106,8 +107,8 @@ function Addon({
   return (
     <article className="ad-card" aria-label={name + ' add-on'}>
       <div className="ad-row">
-        <span className={'ad-icon' + (installed ? ' on' : '')}>
-          <Icon size={19} />
+        <span className={'ad-icon' + (id === 'spotify' ? ' spotify' : installed ? ' on' : '')}>
+          <Icon size={id === 'spotify' ? 24 : 19} />
         </span>
         <div>
           <strong>
@@ -156,9 +157,9 @@ function Addon({
           </div>
         </div>
       )}
-      {id === 'spotify' && installed && lucidOwner && <SpotifySetup clientId={clientId} refresh={refresh} />}
-      {id === 'spotify' && installed && state === 'enabled' && (clientId || !lucidOwner) && (
-        <SpotifyAccount clientId={clientId} />
+      {id === 'spotify' && installed && state === 'enabled' && <SpotifyAccount clientId={clientId} />}
+      {id === 'spotify' && installed && lucidOwner && (clientId || state !== 'enabled') && (
+        <SpotifySetup clientId={clientId} />
       )}
       {error && (
         <p role="alert" className="ad-error">
@@ -166,112 +167,5 @@ function Addon({
         </p>
       )}
     </article>
-  )
-}
-
-function SpotifySetup({ clientId, refresh }: { clientId?: string; refresh: () => Promise<unknown> }) {
-  const [open, show] = useState(false)
-  const [value, type] = useState(clientId ?? '')
-  const [busy, work] = useState(false)
-  const [error, fail] = useState('')
-  const [copied, mark] = useState(false)
-  if (clientId && !open)
-    return (
-      <div className="ad-row ad-setup">
-        <p className="ad-help">Spotify app is set up for this Lucid.</p>
-        <button
-          type="button"
-          className="ad-link"
-          onClick={() => {
-            type(clientId)
-            show(true)
-          }}
-        >
-          Change Client ID
-        </button>
-      </div>
-    )
-  async function save() {
-    if (busy) return
-    work(true)
-    fail('')
-    try {
-      await api('spotifyApp', { clientId: value.trim() })
-      await refresh()
-      show(false)
-    } catch (e) {
-      fail((e as Error).message)
-    } finally {
-      work(false)
-    }
-  }
-  return (
-    <div className="ad-setup-form">
-      <strong>Set up Spotify once for this Lucid</strong>
-      <ol>
-        <li>
-          Create an app in the{' '}
-          <button
-            type="button"
-            className="ad-link"
-            onClick={() => void window.drift.open('https://developer.spotify.com/dashboard')}
-          >
-            Spotify dashboard
-          </button>{' '}
-          and choose Web API. The owner of that app needs Premium.
-        </li>
-        <li>
-          Add this Redirect URI:{' '}
-          <button
-            type="button"
-            className="ad-copy"
-            title="Copy Redirect URI"
-            onClick={() => void window.drift.copy(spotifyRedirect).then(() => mark(true))}
-          >
-            <code>{spotifyRedirect}</code>
-            {copied ? <Check size={12} /> : <Copy size={12} />}
-          </button>
-        </li>
-        <li>Under User Management, add the Spotify accounts of up to five friends.</li>
-        <li>Paste the Client ID here. Never paste the Client secret. Lucid does not need it.</li>
-      </ol>
-      <div className="ad-row">
-        <input
-          aria-label="Spotify Client ID"
-          placeholder="Client ID"
-          value={value}
-          maxLength={40}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(e) => type(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter would otherwise submit the settings form.
-            if (e.key !== 'Enter') return
-            e.preventDefault()
-            void save()
-          }}
-        />
-        {clientId && (
-          <button type="button" className="ad-button" disabled={busy} onClick={() => show(false)}>
-            Cancel
-          </button>
-        )}
-        <button
-          type="button"
-          className="ad-button ad-primary"
-          disabled={
-            busy || (!!value.trim() && !/^[0-9a-f]{32}$/i.test(value.trim())) || (!value.trim() && !clientId)
-          }
-          onClick={() => void save()}
-        >
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="ad-error">
-          {error}
-        </p>
-      )}
-    </div>
   )
 }

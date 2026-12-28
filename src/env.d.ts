@@ -39,6 +39,9 @@ type SpotifyAnswer<T = void> = Promise<{ value: T; error?: undefined } | { error
 type SpotifyBridge = {
   open(user: number, clientId: string): SpotifyAnswer<SpotifyStatus>
   connect(): SpotifyAnswer<SpotifyStatus>
+  /** Opens Spotify's page for a new app and waits for a copied Client ID. Again: without the page. */
+  find(again?: boolean): SpotifyAnswer<{ id: string; problem: string }>
+  findStop(): SpotifyAnswer
   cancel(): SpotifyAnswer
   disconnect(): SpotifyAnswer
   watch(mode: 'off' | 'presence' | 'live'): SpotifyAnswer

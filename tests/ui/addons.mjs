@@ -66,15 +66,28 @@ try {
     const h = window.__harness
     const answer = (value) => Promise.resolve({ value })
     h.did = []
+    // Like the desktop process, it answers with the state of the moment.
+    let status = { state: 'off', name: '', problem: '' }
     h.spotify = new Proxy(
       {
-        open: () => answer({ state: 'off', name: '', problem: '' }),
+        open: () => answer(status),
         connect: () => {
-          h.setStatus({ state: 'connected', name: 'Alex', problem: '' })
-          return answer({ state: 'connected', name: 'Alex', problem: '' })
+          status = { state: 'connected', name: 'Alex', problem: '' }
+          h.setStatus(status)
+          return answer(status)
         },
         disconnect: () => {
-          h.setStatus({ state: 'off', name: '', problem: '' })
+          status = { state: 'off', name: '', problem: '' }
+          h.setStatus(status)
+          return answer()
+        },
+        // The owner copies something wrong first, then the right Client ID.
+        find: (again) => {
+          h.did.push(['find', again])
+          return new Promise((done) => (h.copied = (id, problem = '') => done({ value: { id, problem } })))
+        },
+        findStop: () => {
+          h.copied?.('')
           return answer()
         },
         onStatus: (cb) => ((h.setStatus = cb), () => {}),
@@ -113,17 +126,38 @@ try {
   await button('Install', music).click()
   await music.getByText(/Installed by Alex/).waitFor()
   await button('Install', spotify).click()
-  await spotify.getByText('Set up Spotify once for this Lucid').waitFor()
+  await spotify.getByText('Set up Spotify once').waitFor()
   await spotify.scrollIntoViewIfNeeded()
   await shot('addons-setup')
+  // One button leads through the setup. A wrong value keeps it waiting, Cancel ends it.
+  await button('Open Spotify', spotify).click()
+  await spotify.getByText('Waiting for the Client ID').waitFor()
+  await shot('addons-waiting')
+  await page.evaluate(() => window.__harness.copied('', 'That is not a Client ID'))
+  await spotify.getByRole('alert').getByText('That is not a Client ID').waitFor()
+  await spotify.getByText('Waiting for the Client ID').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.__harness.did.filter((d) => d[0] === 'find')), [
+    ['find', false],
+    ['find', true],
+  ])
+  await button('Cancel', spotify).click()
+  await button('Open Spotify', spotify).waitFor()
+  // By hand for someone who has the ID already.
+  await button('I already have a Client ID', spotify).click()
   assert.ok(await button('Save', spotify).isDisabled())
   await spotify.getByLabel('Spotify Client ID').fill('not an id')
   assert.ok(await button('Save', spotify).isDisabled())
   await spotify.getByLabel('Spotify Client ID').fill('A'.repeat(32))
   // Enter saves the Client ID and must not close the server settings.
   await page.keyboard.press('Enter')
-  await button('Connect Spotify', spotify).click()
+  // The sign-in follows without another click.
   await spotify.getByText('Connected as Alex').waitFor()
+  assert.equal((await calls('spotifyApp'))[0].clientId, 'a'.repeat(32))
+  await button('Change app', spotify).click()
+  await button('Open Spotify', spotify).click()
+  await page.evaluate(() => window.__harness.copied('b'.repeat(32)))
+  await button('Change app', spotify).waitFor()
+  assert.equal((await calls('spotifyApp'))[1].clientId, 'b'.repeat(32))
   await $('.ad-section').evaluate((el) => el.scrollIntoView({ block: 'start' }))
   await shot('addons-installed')
   await button('Uninstall…', music).click()
