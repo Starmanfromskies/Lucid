@@ -17,7 +17,7 @@ The new release flow was measured with this version:
 
 Still to verify:
 
-- Publishing to the core without the full installer. It needs the new receiver there, see [Restricted publisher](README.md#restricted-publisher-on-windows).
+- Publishing to the core without the full installer. The new receiver is installed there since December 28, 2026, with the previous one in /var/backups/receive-release-20261228.cjs. The next release is its first real use. If it refuses, the publisher sends the full installer.
 
 - A sign-in with a real Client ID, live songs and listening together with two Premium accounts.
 - The Music bot in a real call with two PCs, including the distance between them, and on a slow connection.
