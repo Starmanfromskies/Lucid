@@ -267,6 +267,50 @@ test('block maps of all published versions are loaded once and checked', async (
   await assert.rejects(bases.lucid(get, dir), /block map of 1.0.5/)
 })
 
+test('an update that Windows Security holds back says so', async (t) => {
+  const { dir } = fixture(t)
+  const info = { version: '1.0.8', size: 5, sha256: 'a'.repeat(64) }
+  const held = Object.assign(Error('UNKNOWN: unknown error, open'), {
+    code: 'UNKNOWN',
+    path: path.join(dir, 'Driftcall-' + info.sha256 + '.part'),
+  })
+  const run = (e) =>
+    updates.install(
+      info,
+      dir,
+      () => {},
+      () => Promise.reject(e),
+    )
+  await assert.rejects(run(held), /Windows Security blocked.*version 1\.0\.8 with the complete installer/)
+  await assert.rejects(run(Error('Update timed out')), /^Error: Update timed out$/)
+})
+
+test(
+  'a small update that Defender refuses is replaced by the complete installer',
+  { skip: process.platform !== 'win32' },
+  (t) => {
+    const { dir, write, update } = fixture(t)
+    write('1.0.8', [1, 2, 3, 5])
+    const target = write('1.0.9', [3, 2, 5, 1])
+    const server = { host: '127.0.0.1:1', pin: 'AA:BB' }
+    const seen = []
+    const build = (scan) => buildUpdate(dir, '1.0.9', update, server, false, [], scan)
+    assert.equal(
+      build((file) => seen.push(fs.statSync(file).size) > 0),
+      false,
+    )
+    assert.equal(seen.length, 1)
+    assert.deepEqual(fs.readFileSync(update), fs.readFileSync(target))
+    // Without a scanner the release goes on as before.
+    assert.equal(
+      build(() => {
+        throw Error('Microsoft Defender was not found')
+      }),
+      true,
+    )
+  },
+)
+
 test('interrupted updates resume by digest, handle old hosts and verify cached bytes', async (t) => {
   const { dir } = fixture(t)
   const data = Buffer.from('local test installer')

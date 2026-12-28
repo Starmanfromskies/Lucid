@@ -96,6 +96,8 @@ function buildUpdate(
   server = require('../desktop/host.json'),
   admin = false,
   published = [],
+  // The release scripts pass `refused`.
+  scan = () => false,
 ) {
   const prefix = admin ? 'LucidAdmin-Setup-' : 'Driftcall-Setup-'
   const source = path.join(dir, prefix + version + '.exe')
@@ -152,6 +154,19 @@ function buildUpdate(
       ],
       { stdio: 'inherit' },
     )
+    // Defender sometimes takes the small updater for malware. Members then get the complete installer.
+    let blocked = false
+    try {
+      blocked = scan(destination)
+    } catch (e) {
+      console.warn('Not scanned by Microsoft Defender:', e.message.split('\n')[0])
+    }
+    if (blocked) {
+      console.warn('Microsoft Defender refuses the small update. Publishing the complete installer.')
+      fs.rmSync(destination, { force: true })
+      fs.copyFileSync(source, destination)
+      return false
+    }
     for (const { file } of earlier.filter((b) => b.file)) {
       execFileSync(destination, ['--verify', file, source], { timeout: 60000 })
       console.log('Reconstruction verified from', path.basename(file))
@@ -163,4 +178,26 @@ function buildUpdate(
   }
 }
 
-module.exports = { installer, makeDelta, buildUpdate }
+/** Whether Microsoft Defender refuses this file. It only looks and removes nothing. */
+function refused(file) {
+  const folder = path.join(process.env.ProgramData || '', 'Microsoft/Windows Defender/Platform')
+  const scanner = fs
+    .readdirSync(folder)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((name) => path.join(folder, name, 'MpCmdRun.exe'))
+    .filter((name) => fs.existsSync(name))
+    .at(-1)
+  if (!scanner) throw Error('Microsoft Defender was not found')
+  try {
+    execFileSync(scanner, ['-Scan', '-ScanType', '3', '-File', path.resolve(file), '-DisableRemediation'], {
+      timeout: 120000,
+    })
+    return false
+  } catch (e) {
+    // The live protection may have taken the file away already.
+    if (/found \d+ threats/.test(String(e.stdout)) || !fs.existsSync(file)) return true
+    throw e
+  }
+}
+
+module.exports = { installer, makeDelta, buildUpdate, refused }

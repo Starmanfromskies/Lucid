@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto')
 const { version } = require('../package.json')
-const { buildUpdate } = require('./delta.cjs')
+const { buildUpdate, refused } = require('./delta.cjs')
 const bases = require('./bases.cjs')
 
 async function main() {
@@ -13,7 +13,7 @@ async function main() {
   const name = 'Driftcall-Setup-' + version + '.exe'
   const source = path.join(folder, name)
   const full = path.join(folder, 'Driftcall-Full-' + version + '.exe')
-  const compact = buildUpdate('release', version, source, undefined, false, await bases.lucid())
+  const compact = buildUpdate('release', version, source, undefined, false, await bases.lucid(), refused)
   if (compact) fs.copyFileSync(path.join('release', name), full)
   else fs.rmSync(full, { force: true })
   const size = fs.statSync(source).size

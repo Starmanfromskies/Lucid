@@ -1,6 +1,10 @@
 # Lucid 1.0.53: easier Spotify setup (December 28, 2026)
 
-Client only. The core stays at 1.0.52.
+Client only. The core stays at 1.0.52. Released on December 28, 2026 for Windows.
+
+- First release without the full installer: the core rebuilt it from 1.0.52 and the 28.5 MB update, and its SHA-256 equals the local build. GitHub did the same. The update covers 44 versions back to 1.0.6.
+- 1.0.52 was installed and updated on a fresh Windows machine at GitHub.
+- Microsoft Defender found nothing in the small update or the full installer.
 
 - The new test covers the setup: the page opens once, other clipboard texts go nowhere, a value Spotify does not know is refused, and a lost connection is retried. `node tests/ui/addons.mjs` walks through the button, a wrong value, cancelling and the sign-in that follows by itself.
 - Spotify's live token service answered a made-up Client ID with `invalid_client`, which is what the check relies on.
@@ -25,8 +29,6 @@ The new release flow was measured with this version:
 - The live 1.0.52 update was made with the old builder and starts from 1.0.48 to 1.0.50. Older versions download the full installer once more. The next update covers every version since 1.0.6.
 
 Still to verify:
-
-- Publishing to the core without the full installer. The new receiver is installed there since December 28, 2026, with the previous one in /var/backups/receive-release-20261228.cjs. The next release is its first real use. If it refuses, the publisher sends the full installer.
 
 - A sign-in with a real Client ID, live songs and listening together with two Premium accounts.
 - The Music bot in a real call with two PCs, including the distance between them, and on a slow connection.

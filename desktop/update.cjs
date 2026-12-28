@@ -108,7 +108,23 @@ async function check(current, admin = false, key = publicKey) {
 
 // A partial download is only useful for this signed digest. Verify all bytes,
 // including the cached prefix, before giving the file an executable extension.
-async function install(info, dir, onProgress, get = download, admin = false) {
+async function install(info, dir, ...rest) {
+  try {
+    return await fetchUpdate(info, dir, ...rest)
+  } catch (e) {
+    // Windows reports a file that the virus protection holds back as UNKNOWN, or it is already gone.
+    if (['UNKNOWN', 'ENOENT'].includes(e.code) && String(e.path).endsWith('.part'))
+      throw Error(
+        'Windows Security blocked the downloaded update, so nothing was installed. Install version ' +
+          info.version +
+          ' with the complete installer instead.',
+        { cause: e },
+      )
+    throw e
+  }
+}
+
+async function fetchUpdate(info, dir, onProgress, get = download, admin = false) {
   const { size, version, sha256 } = info
   if (
     !/^[a-f0-9]{64}$/.test(sha256) ||
