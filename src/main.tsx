@@ -38,6 +38,7 @@ import {
 import Workspace from './Workspace'
 import { Launch, useLaunchReady } from './Launch'
 import { refreshPortal } from './portal'
+import { startMotionClock } from './motionClock'
 const bridge = window.drift
 diagnostics.setUploader((report) => api('diagReport', report))
 
@@ -508,6 +509,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 applyTextScale()
+// The splash window is short and shows one wave, so it keeps the full frame rate.
+if (!bridge.waitForScreen) startMotionClock()
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <Launch>{!bridge.waitForScreen && <App />}</Launch>

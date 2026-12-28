@@ -44,6 +44,57 @@ try {
   await page.locator('.dc-row').first().waitFor({ timeout: 15000 })
   await page.evaluate(() => import('/tests/ui/sounds.ts'))
 
+  // Endless decorations share one clock, so a fast display does not redraw them hundreds of times a second.
+  const clock = await page.evaluate(async () => {
+    const root = document.documentElement
+    const pulse = document.querySelector('.status-line .sl-rest .sl-pulse').getAnimations()[0]
+    const watch = async (ms) => {
+      const from = pulse.currentTime
+      const seen = new Set()
+      for (const start = performance.now(); performance.now() - start < ms;)
+        seen.add(await new Promise((resolve) => requestAnimationFrame(() => resolve(pulse.currentTime))))
+      return { steps: seen.size, passed: pulse.currentTime - from }
+    }
+    await watch(200)
+    const running = await watch(1000)
+    // Pausing must hold the brightness. A single frame of the start of the pulse would be a flash.
+    const opacity = () => +getComputedStyle(document.querySelector('.status-line .sl-rest .sl-pulse')).opacity
+    while (opacity() < 0.6) await new Promise(requestAnimationFrame)
+    root.setAttribute('data-inactive', '')
+    let dimmest = 1
+    for (let i = 0; i < 6; i++) {
+      await new Promise(requestAnimationFrame)
+      dimmest = Math.min(dimmest, opacity())
+    }
+    const held = pulse.currentTime
+    const resting = await watch(300)
+    root.removeAttribute('data-inactive')
+    const resumed = await watch(300)
+    return { state: pulse.playState, dimmest, running, resting, resumed, jump: pulse.currentTime - held }
+  })
+  // The styles alone decide what rests. A spinner is no decoration and keeps turning without the focus.
+  const spinner = await page.evaluate(async () => {
+    const root = document.documentElement
+    const el = document.createElement('i')
+    el.style.animation = 'dc-turn 1s linear infinite'
+    document.body.append(el)
+    await new Promise((done) => setTimeout(done, 300))
+    root.setAttribute('data-inactive', '')
+    const from = el.getAnimations()[0].currentTime
+    await new Promise((done) => setTimeout(done, 500))
+    const passed = el.getAnimations()[0].currentTime - from
+    root.removeAttribute('data-inactive')
+    el.remove()
+    return passed
+  })
+  assert.ok(spinner > 350 && spinner < 700, `a spinner without the focus moved ${spinner} ms in 500`)
+  assert.equal(clock.state, 'paused', 'the display does not drive the pulse')
+  assert.ok(clock.dimmest > 0.5, `losing the focus flashes at ${clock.dimmest}`)
+  assert.ok(clock.running.steps > 12 && clock.running.steps < 36, `${clock.running.steps} steps a second`)
+  assert.ok(Math.abs(clock.running.passed - 1000) < 200, `${clock.running.passed} ms passed in a second`)
+  assert.equal(clock.resting.steps, 1, 'an unfocused window rests')
+  assert.ok(clock.resumed.steps > 3 && clock.jump < 450, `resumes after ${clock.jump} ms without a jump`)
+
   // The line itself. The pulse speed differs by state, so only sudden steps count.
   const line = await page.evaluate(async () => {
     const svg = document.querySelector('.status-line')
@@ -94,7 +145,10 @@ try {
     show(null)
     return { result, times: [...times] }
   })
-  for (const { state, jump } of line.result) assert.ok(jump < 0.12, `${state} jumps by ${jump.toFixed(2)}`)
+  for (const { state, jump } of line.result) {
+    assert.ok(jump < 0.12, `${state} jumps by ${jump.toFixed(2)}`)
+    assert.ok(jump > 0.01, `${state} stands still`)
+  }
   assert.deepEqual(line.times, ['0.7s 0s'])
   const moved = line.result.filter((s) => s.settled)
   assert.equal(moved.length, 4)

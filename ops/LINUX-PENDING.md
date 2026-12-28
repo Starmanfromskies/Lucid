@@ -5,7 +5,7 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | | Version |
 | --- | --- |
 | Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.54 |
+| Newest Windows version when this was written | 1.0.55 |
 | Core | 1.0.52 |
 
 ## While the hold lasts
@@ -16,6 +16,13 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 - **After every Windows release, add a section under "Missing on Linux".** Write what is new, what has to be checked on Linux, and every place where the code treats Linux differently.
 
 ## Missing on Linux
+
+### 1.0.55 (December 29, 2026)
+
+Decorations share one clock of 30 steps a second, and GIFs play only while they are on screen. No separate Linux part. Check:
+
+- The processor time with frames, animated names and GIFs on a PC without video acceleration. Linux gains the most there.
+- Losing and regaining the focus under Wayland. The decorations have to rest and continue.
 
 ### 1.0.54 (December 28, 2026)
 

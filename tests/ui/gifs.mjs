@@ -168,6 +168,30 @@ try {
         .evaluate((el) => ({ muted: el.muted, loop: el.loop, width: el.videoWidth, height: el.videoHeight })),
       { muted: true, loop: true, width: 320, height: 240 },
     )
+  // A clip plays only while somebody can see it, because each playing clip keeps a decoder busy.
+  if (video) {
+    const plays = (wanted) =>
+      page.waitForFunction(
+        (on) => [...document.querySelectorAll('.dc-row.dc-own video')].at(-1).paused !== on,
+        wanted,
+      )
+    await plays(true)
+    for (const [hide, show] of [
+      [
+        () => document.documentElement.setAttribute('data-art-paused', ''),
+        () => document.documentElement.removeAttribute('data-art-paused'),
+      ],
+      [
+        () => ([...document.querySelectorAll('.dc-row.dc-own video')].at(-1).style.translate = '0 -4000px'),
+        () => ([...document.querySelectorAll('.dc-row.dc-own video')].at(-1).style.translate = ''),
+      ],
+    ]) {
+      await page.evaluate(hide)
+      await plays(false)
+      await page.evaluate(show)
+      await plays(true)
+    }
+  }
   await page.waitForTimeout(300)
   await shot('tenor-sent')
   console.log('Tenor GIFs are browsed, searched, saved and sent inside Lucid')

@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { setPace } from './motionClock'
 import './status-line.css'
 
 // Lucid Status Line: a neon line on the edge of the dock that follows the voice connection.
@@ -99,8 +100,8 @@ export function StatusLine({ state, radius = 22 }: { state: StatusLineState; rad
   // Changing the rate of a running animation keeps its current brightness. A new CSS duration would jump.
   useEffect(() => {
     for (const el of svg.current?.querySelectorAll('.sl-pulse') ?? [])
-      for (const animation of el.getAnimations?.() ?? []) animation.updatePlaybackRate(pace[state])
-  }, [state, drawn])
+      for (const animation of el.getAnimations?.() ?? []) setPace(animation, pace[state])
+  }, [state, drawn, pulse])
 
   const ring = outline(w, h, radius)
   const glow = (

@@ -4,6 +4,7 @@ import pack from './expressions/catalog.json'
 import sheet from './expressions/stickers.webp'
 import { Tenor, tenorId } from './Tenor'
 import { tenorFile } from './tenorCache'
+import { playInView } from './loopingVideo'
 import { FeatureNotice, useFeature } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
 import { INLINE_GIF_LIMIT, inferMediaMime, isVideoGifMedia } from './gifMedia'
@@ -110,9 +111,10 @@ export function Loop({
   ) : src ? (
     isVideo ? (
       <video
+        ref={playInView}
         src={src}
         aria-label={name}
-        autoPlay
+        preload="auto"
         loop
         muted
         playsInline

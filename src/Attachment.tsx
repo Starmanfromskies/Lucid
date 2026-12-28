@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { ArrowDown, FileText, ImageIcon, LoaderCircle, RotateCw } from 'lucide-react'
 import { attachmentKind, fitMedia, INLINE_GIF_LIMIT } from './gifMedia'
+import { playInView } from './loopingVideo'
 import { saveAttachment, useAttachment, type Media } from './attachments'
 import { errorText, type Message } from './useMessageHistory'
 
@@ -11,10 +12,11 @@ export const fileSize = (n: number) =>
 export function MediaView({ media, name }: { media: Media; name: string }) {
   return media.video ? (
     <video
+      ref={playInView}
       className="dc-preview"
       src={media.url}
       aria-label={name}
-      autoPlay
+      preload="auto"
       loop
       muted
       playsInline

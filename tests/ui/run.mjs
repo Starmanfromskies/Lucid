@@ -533,9 +533,10 @@ try {
     const activeRunning = badge.getAnimations({ subtree: true }).some((a) => a.playState === 'running')
     root.setAttribute('data-inactive', '')
     const inactiveBadgePaused = badge.getAnimations({ subtree: true }).every((a) => a.playState === 'paused')
-    const inactiveSlPaused = sl
-      ? sl.getAnimations({ subtree: true }).every((a) => a.playState === 'paused')
-      : true
+    // The shared clock holds the animations of the line, so its styles say what may run.
+    const inactiveSlPaused = [...(sl?.querySelectorAll('.sl-pulse') ?? [])].every(
+      (el) => getComputedStyle(el).animationPlayState === 'paused',
+    )
     root.removeAttribute('data-inactive')
     badge.remove()
     row.remove()

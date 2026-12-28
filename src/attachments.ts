@@ -104,8 +104,20 @@ async function measure(url: string, video: boolean) {
     const node = document.createElement('video')
     node.muted = true
     node.preload = 'metadata'
-    node.onloadedmetadata = () => resolve({ width: node.videoWidth, height: node.videoHeight })
-    node.onerror = () => reject(Error())
+    // Without this the decoder stays allocated until the garbage collector finds the element.
+    const release = () => {
+      node.onloadedmetadata = node.onerror = null
+      node.removeAttribute('src')
+      node.load()
+    }
+    node.onloadedmetadata = () => {
+      resolve({ width: node.videoWidth, height: node.videoHeight })
+      release()
+    }
+    node.onerror = () => {
+      reject(Error())
+      release()
+    }
     node.src = url
   })
 }

@@ -1093,9 +1093,16 @@
         }
 
         let localDraftItem = null
+        // This layer covers the whole display, often above a game. Fast displays skip some frames.
+        let drawnAt = -Infinity
 
         function render(perfNow) {
           rafId = 0
+          if (perfNow - drawnAt < 12 && (items.length > 0 || localDraftItem)) {
+            rafId = requestAnimationFrame(render)
+            return
+          }
+          drawnAt = perfNow
           resizeCanvas()
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
           ctx.clearRect(0, 0, viewW, viewH)

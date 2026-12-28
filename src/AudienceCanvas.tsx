@@ -278,8 +278,15 @@ export function AudienceCanvas({
 
   const ensureLoop = useCallback(() => {
     if (rafRef.current !== null) return
-    const tick = () => {
+    // Drawings can stay on screen for a whole stream. Fast displays skip the frames nobody would notice.
+    let drawn = -Infinity
+    const tick = (at: number) => {
       rafRef.current = null
+      if (at - drawn < 12) {
+        rafRef.current = requestAnimationFrame(tick)
+        return
+      }
+      drawn = at
       const hasItems = renderOnce(Date.now())
       if (hasItems) {
         rafRef.current = requestAnimationFrame(tick)

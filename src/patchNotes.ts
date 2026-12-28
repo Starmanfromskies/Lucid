@@ -14,6 +14,25 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.55',
+    date: '2026-12-29',
+    title: 'Lighter on Your PC',
+    changes: [
+      {
+        kind: 'improved',
+        text: 'Frames, animated names, badges and scenes use far less of the processor, most of all on fast monitors. They look the same.',
+      },
+      {
+        kind: 'fixed',
+        text: 'GIFs stop playing when they are scrolled away, and when Lucid is minimized or in the tray. Before, every GIF you had scrolled past kept running.',
+      },
+      {
+        kind: 'improved',
+        text: 'Drawings on a shared screen take less power on fast monitors.',
+      },
+    ],
+  },
+  {
     version: '1.0.54',
     date: '2026-12-28',
     title: 'Profile Cards in Voice',

@@ -1,3 +1,30 @@
+# Lucid 1.0.55: lighter animations and GIFs (December 29, 2026)
+
+Client only. The core stays at 1.0.52. Released for Windows only.
+
+Members reported that the PC gets slow while Lucid is open. Two causes were measured on a 300 Hz display with an RX 6700 XT:
+
+- Chromium redraws endless CSS animations at the refresh rate of the display. [motionClock.ts](../src/motionClock.ts) now holds them paused and moves all of them together 30 times a second, and those with a cycle under a second 60 times. CSS still decides what may run.
+- Every GIF clip that was loaded once kept playing, also off screen, minimized and in the tray. The window never counts as hidden for Chromium, because calls need that. [loopingVideo.ts](../src/loopingVideo.ts) plays a clip only while it is on screen.
+
+Processor time in percent of one core, renderer plus graphics process, measured with the pages of the UI tests in an Electron window on a second virtual desktop. The minimized row was measured before that, with a window on the main desktop:
+
+| | 1.0.54 | 1.0.55 |
+| --- | --- | --- |
+| One frame and one animated name, focused | 82 + 67 | 8 + 12 |
+| 24 clips in the conversation, focused | 111 + 52 | 18 + 20 |
+| 24 clips, not focused | 56 + 16 | 7 + 10 |
+| 24 clips, minimized | 48 + 1 | 0 + 0 |
+
+- The installed 1.0.54 with a real account, in a call and not focused, took 46 to 55 + 85 to 90 and 17% of the video decoder. The installed 1.0.55 has not been measured yet.
+- `npm.cmd test`: 263 passed, 0 failed, 1 skipped. All seven UI suites passed.
+- [motion.mjs](../tests/ui/motion.mjs) now checks the step rate, that losing the focus does not flash, that no state of the Status Line stands still, and that a spinner keeps turning without the focus. A first version of the clock used a playback rate of 0. Chromium then draws one frame of the start of an animation when CSS pauses it.
+- Pictures of the old and the new version with 49 animations held at the same moment differ in 979 of 1,041,150 pixels. Two pictures of the old version differ in 1,169.
+- The graphics process goes from 35 to 134 threads with the first clip and stays there with 24. That is the AMD driver and no leak. Unloading clips far from the reader freed no threads and no graphics memory, so clips are only paused.
+- DeepFilterNet takes about 30% of one core while the microphone is open. That is its normal cost. RNNoise is lighter.
+
+Still to verify: the installed version on the owner's PC and on a slower PC, and with a game running.
+
 # Lucid 1.0.54: profile cards in voice and fixed places (December 28, 2026)
 
 Client only. The core stays at 1.0.52. Released for Windows only.
