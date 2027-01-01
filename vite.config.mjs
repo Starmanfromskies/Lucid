@@ -12,6 +12,9 @@ export default defineConfig({
   base: './',
   define: { 'import.meta.env.LUCID_VERSION': JSON.stringify(version) },
   build: { target: 'es2023', outDir: 'dist' },
+  // Only for the local test pages. Vite finds the packages of a page by itself, but not those of a worker:
+  // this one would turn up during the first call and replace the cache that other tests are using.
+  optimizeDeps: { include: ['livekit-client/e2ee-worker'] },
   plugins: [
     {
       name: 'camera-segmentation-assets',

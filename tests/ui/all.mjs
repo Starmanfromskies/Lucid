@@ -1,6 +1,7 @@
 // Runs every UI test, three at a time. Each has its own server port and browser.
 // `node tests/ui/all.mjs chat encryption` runs only those.
 import { spawn } from 'node:child_process'
+import { optimizeDeps, resolveConfig } from 'vite'
 
 const all = ['run', 'themes', 'chat', 'panes', 'gifs', 'motion', 'addons', 'encryption', 'callMedia']
 const queue = process.argv.length > 2 ? process.argv.slice(2) : all
@@ -24,5 +25,7 @@ const one = (name) =>
 const lane = async () => {
   while (queue.length) await one(queue.shift())
 }
+// All tests share one cache of prepared packages. Fill it first: a test that replaces it breaks the others.
+await optimizeDeps(await resolveConfig({ logLevel: 'error' }, 'serve'))
 await Promise.all([lane(), lane(), lane()])
 process.exitCode = failed ? 1 : 0
