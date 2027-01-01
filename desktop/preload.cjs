@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('drift', {
     [
       'init',
       'savedSession',
+      'signInCode',
       'gpuInfo',
       'probeNodes',
       'route',
@@ -92,6 +93,11 @@ contextBridge.exposeInMainWorld('drift', {
     const listener = (_, id, n) => cb(id, n)
     ipc.on('transfer-progress', listener)
     return () => ipc.off('transfer-progress', listener)
+  },
+  onSignInLink: (cb) => {
+    const listener = () => cb()
+    ipc.on('sign-in-link', listener)
+    return () => ipc.off('sign-in-link', listener)
   },
   chooseGame: invoke('chooseGame'),
   trackGames: (custom) => ipc.send('game-watch', custom),

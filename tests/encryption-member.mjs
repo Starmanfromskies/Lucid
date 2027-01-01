@@ -18,7 +18,7 @@ registerHooks({
         format: 'module',
         shortCircuit: true,
         source:
-          'export const api = (...a) => globalThis.net.api(...a); export const downloadBytes = (...a) => globalThis.net.download(...a)',
+          'export const api = (...a) => globalThis.net.api(...a); export const downloadBytes = (...a) => globalThis.net.download(...a); export const setToken = () => {}',
       }
     if (url === 'lucid:transfers')
       return {
@@ -98,10 +98,12 @@ const event = (detail) => window.dispatchEvent(Object.assign(new Event('drift-ev
 
 const actions = {
   // Like the app. `old` stands for a version from before, which sends the password itself.
-  async signIn({ username, register, old, password = 'pass word ' + username }) {
+  // `link` stands for a sign-in link from the website, where the app never sees the password.
+  async signIn({ username, register, old, link, password = 'pass word ' + username }) {
     token = old
       ? (await net.api(register ? 'register' : 'login', { username, password })).token
       : await passwords.signIn({ username, password }, register)
+    if (link) passwords.forgetPassword()
     await refresh()
     return { id: state.me }
   },

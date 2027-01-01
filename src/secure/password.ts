@@ -1,7 +1,7 @@
 // The password of an account opens its chats on every PC, and the server never gets it. The main
 // process turns it into a proof for the server and a key for the locked copy of the account secret,
 // see desktop/passwordKey.cjs.
-import { api } from '../api.ts'
+import { api, setToken } from '../api.ts'
 import { decryptJson, encryptJson, fromBase64, messageKey, toBase64 } from './crypto.ts'
 
 export type PasswordKey = { username: string; proof: string; wrap: string }
@@ -54,6 +54,21 @@ export async function signIn(
   }
   held = key
   return answer.token
+}
+
+/** Exchanges the code of a sign-in link from the website. The account has no password here yet. */
+export const openSignInLink = (code: string) => api<{ token: string; username: string }>('login', { code })
+
+/** Ends a session that nobody wanted. */
+export async function refuseSession(token: string) {
+  setToken(token)
+  try {
+    await api('logout')
+  } catch {
+    // It ends by itself.
+  } finally {
+    setToken('')
+  }
 }
 
 const context = (userId: number) => 'vault\n' + userId

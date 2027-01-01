@@ -176,17 +176,19 @@ async function open(name) {
   })
   await page.goto(pathToFileURL(join(dir, 'page/index.html')).href)
   pages.push(page)
-  const swap = page.getByRole('button', { name: 'Create account' })
-  if (
-    !(await page
-      .getByText('Create your account')
-      .isVisible()
-      .catch(() => false))
+  // Accounts are made on the website, so the app only signs in.
+  const { proof } = await passwordKey(name, 'blue horse lamp ' + name)
+  await page.evaluate(
+    async ({ body, host }) => {
+      const r = await fetch('https://127.0.0.1:' + JSON.parse(host).port + '/api/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!r.ok) throw Error('Register: ' + r.status)
+    },
+    { body: { username: name, proof }, host },
   )
-    await swap
-      .first()
-      .click()
-      .catch(() => {})
   await page.locator('input[name=username]').fill(name)
   await page.locator('input[name=password]').fill('blue horse lamp ' + name)
   await page.locator('form button.primary').click()

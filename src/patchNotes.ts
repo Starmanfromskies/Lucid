@@ -14,6 +14,25 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.63',
+    date: '2027-01-02',
+    title: 'Sign Up on the Website',
+    changes: [
+      {
+        kind: 'new',
+        text: 'New accounts are made on lucidapp.ir. Sign up opens the page in your browser, and after that the website can open Lucid and sign you in.',
+      },
+      {
+        kind: 'new',
+        text: 'A new sign-in page with a moving wave.',
+      },
+      {
+        kind: 'improved',
+        text: 'The title bar and the call show only what you need. The notes about the connection route are gone.',
+      },
+    ],
+  },
+  {
     version: '1.0.62',
     date: '2027-01-01',
     title: 'A New Look',
@@ -430,7 +449,7 @@ export const PATCH_NOTES: readonly PatchNote[] = [
       },
       {
         kind: 'new',
-        text: 'Added a restricted read-only SSH diagnostic reader (ops/diag-fetch.cjs) and persisted multi-GPU & Iran ISP diagnostic policies for future maintenance.',
+        text: 'Added a restricted read-only SSH diagnostic reader (ops/diag-fetch.cjs) and persisted multi-GPU diagnostic policies for future maintenance.',
       },
     ],
   },
@@ -582,11 +601,11 @@ export const PATCH_NOTES: readonly PatchNote[] = [
     changes: [
       {
         kind: 'new',
-        text: 'Added a built-in Diagnostics & Analysis Engine in Settings → About and Lucid Admin that monitors call transport (UDP/TCP/relay), Smart Voice Upload, and outbound/inbound screen-share encoder telemetry, flags root causes automatically and uploads compact reports to the server.',
+        text: 'Added a built-in Diagnostics & Analysis Engine in Settings → About and Lucid Admin that monitors call transport (UDP/TCP), Smart Voice Upload, and outbound/inbound screen-share encoder telemetry, flags root causes automatically and uploads compact reports to the server.',
       },
       {
         kind: 'fixed',
-        text: 'Fixed Smart Voice Upload being overly sensitive on normal 200–350 ms international/relay links: stopped penalizing constant baseline RTT, filtered single-packet Opus DTX loss spikes, smoothed the RTT baseline percentile, and decoupled LiveKit video-driven Poor quality from throttling healthy voice or choking active screen shares.',
+        text: 'Fixed Smart Voice Upload being overly sensitive on normal 200–350 ms long-distance links: stopped penalizing constant baseline RTT, filtered single-packet Opus DTX loss spikes, smoothed the RTT baseline percentile, and decoupled LiveKit video-driven Poor quality from throttling healthy voice or choking active screen shares.',
       },
       {
         kind: 'fixed',
@@ -655,7 +674,7 @@ export const PATCH_NOTES: readonly PatchNote[] = [
       },
       {
         kind: 'fixed',
-        text: 'Fixed 1080p 60 FPS streams collapsing to 1 FPS under upload or relay limits: Sharp HD (Detail) and Smooth (Motion) now detect frame collapse, 0 FPS stalls, packet loss and PLI storms, switch dynamically to balanced scaling with bandwidth-aware bitrate capping, and restore full 1080p quality once the link recovers.',
+        text: 'Fixed 1080p 60 FPS streams collapsing to 1 FPS under upload limits: Sharp HD (Detail) and Smooth (Motion) now detect frame collapse, 0 FPS stalls, packet loss and PLI storms, switch dynamically to balanced scaling with bandwidth-aware bitrate capping, and restore full 1080p quality once the link recovers.',
       },
       {
         kind: 'improved',
@@ -833,11 +852,11 @@ export const PATCH_NOTES: readonly PatchNote[] = [
   {
     version: '1.0.22',
     date: '2026-12-14',
-    title: 'Seamless Relay Failover & Signed Linux Updates',
+    title: 'Seamless Connection Failover & Signed Linux Updates',
     changes: [
       {
         kind: 'improved',
-        text: 'Preserved live chat and LiveKit sessions across relay route changes with immediate dial failover.',
+        text: 'Preserved live chat and LiveKit sessions across connection changes with immediate dial failover.',
       },
       {
         kind: 'new',

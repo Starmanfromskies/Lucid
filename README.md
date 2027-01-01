@@ -48,7 +48,7 @@ Automatic calls use a shared core room. Participants can use different relays fo
 ## Join a group
 
 1. Follow the Linux instructions above or install the Windows setup file from the owner. The per-user installer adds a desktop shortcut. The build has no Windows publisher certificate.
-2. Select **Create account** to register right away — no invite code is required during open beta. On a fresh host, the first registration owns The Hangout.
+2. Select **Sign up**. Your browser opens lucidapp.ir/signup, where you make the account. Then sign in here. On a fresh host, the first registration owns The Hangout.
 3. Choose **Invite friends** to copy a reusable server code. An existing user can press **+** and **Join with an invite code** to enter a friend's server.
 4. Join **Lounge** for voice. **Share screen** lists individual windows and full displays. Windows system audio is optional and can include other apps and the call itself.
 5. The title bar checks for updates on launch. Click the version to check again. Linux opens GitHub Releases. On Windows choose **Install & restart** when a newer release is offered. Finish calls before updating. A compact update reuses the previous Windows installer when possible. If the cached copy is missing or incompatible, you can approve a full download. New installations use the full setup file from GitHub.

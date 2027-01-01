@@ -249,7 +249,13 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   else if (action === '/portal/manifest') result = JSON.parse(localStorage.fixturePortal || '{}')
   else if (action.startsWith('/portal/asset/') && localStorage.fixtureDrawing)
     return new Response(new Blob([localStorage.fixtureDrawing], { type: 'image/svg+xml' }))
-  else if (action === 'seen') result = { count: 3 }
+  else if (action === 'login' && sent.code) {
+    if (sent.code === 'old')
+      return new Response(JSON.stringify({ error: 'This link has expired. Sign in with your password.' }), {
+        status: 401,
+      })
+    result = { token: 'b'.repeat(43), username: 'nova' }
+  } else if (action === 'seen') result = { count: 3 }
   else if (action === 'messages') {
     if (location.search === '?intro') {
       await new Promise((resolve) => ((window as any).__harness.showMessages = resolve))
@@ -379,8 +385,20 @@ let settings = { closeToTray: true, openAtLogin: false, startHidden: false }
   init: async () =>
     location.search === '?keyring'
       ? { version: '1.0.7', token: '', invite: '', locked: true }
-      : { version: '1.0.7', token: 'a'.repeat(43), invite: '' },
+      : { version: '1.0.7', token: location.search === '?signin' ? '' : 'a'.repeat(43), invite: '' },
   savedSession: () => new Promise<string>((resolve) => ((window as any).__harness.answerKeyring = resolve)),
+  signInCode: async () => {
+    const code = (window as any).__harness.signInCode ?? ''
+    ;(window as any).__harness.signInCode = ''
+    return code
+  },
+  onSignInLink: (cb: () => void) => {
+    ;(window as any).__harness.openLink = (code: string) => {
+      ;(window as any).__harness.signInCode = code
+      cb()
+    }
+    return () => {}
+  },
   session: async () => {},
   copy: async (text: string) => {
     ;(window as any).__harness.copied = text

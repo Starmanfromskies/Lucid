@@ -36,6 +36,7 @@ const { normal, minimum, destination, cards, cardRegion, splashOptions } = requi
 const network = require('./network.cjs')
 const { createSessionStore } = require('./session-store.cjs')
 const { ownFile } = require('./own-files.cjs')
+const { scheme, createSignInLink } = require('./sign-in-link.cjs')
 const { appId, taskbarDetails, brandWindow } = require('./identity.cjs')
 const linux = process.platform === 'linux' ? require('./linux.cjs') : null
 const supportLink = 'https://t.me/lucid_support'
@@ -73,6 +74,7 @@ app.commandLine.appendSwitch(
   'disable-features',
   'DbusSecretPortal,CalculateNativeWinOcclusion,UseEcoQoSForBackgroundProcess',
 )
+const signInLink = createSignInLink()
 let win,
   splash,
   tray,
@@ -87,8 +89,12 @@ let win,
   settings = { ...appSettings.defaults }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
+  signInLink.offer(process.argv)
+  // Only the installed app opens the links of the website. The Debian package registers them itself.
+  if (process.platform === 'win32' && app.isPackaged) app.setAsDefaultProtocolClient(scheme)
   // A sign-in launch while Lucid is already running leaves the window as it is.
   app.on('second-instance', (_event, argv) => {
+    if (signInLink.offer(argv) && win && !win.isDestroyed()) win.webContents.send('sign-in-link')
     if (!appSettings.launchedHidden(argv)) showWindow()
   })
   app.on('before-quit', () => {
@@ -969,6 +975,7 @@ async function start() {
     return { version: app.getVersion(), token, invite, locked }
   })
   handle('savedSession', sessions.wait)
+  handle('signInCode', () => signInLink.take())
   on('launch-stage', (stage) => health.setStage(stage))
   handle('startup-incidents', () => {
     incidentsConsumed = true
@@ -1034,6 +1041,7 @@ async function start() {
     }
   })
   handle('session', async (token) => {
+    signInLink.drop()
     await sessions.save(token)
     // Signing out of Lucid also ends its access to the member's Spotify on this PC.
     if (!token) spotify.disconnect()

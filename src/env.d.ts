@@ -192,6 +192,9 @@ interface Window {
     // `locked` means the desktop keyring still holds the saved session. savedSession() waits for it.
     init(): Promise<{ version: string; token: string; invite: string; locked?: boolean }>
     savedSession?(): Promise<string>
+    // The code of a sign-in link from the website, once, or ''. onSignInLink tells that a new one came.
+    signInCode?(): Promise<string>
+    onSignInLink?(cb: () => void): () => void
     gpuInfo?(): Promise<GpuInfo | null>
     session(token: string): Promise<void>
     copy(text: string): Promise<void>

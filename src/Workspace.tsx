@@ -1968,14 +1968,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                 >
                   <Clearwave indicator speaking={localSpeaking} muted={status.muted} />
                   <span>{liveChannel?.name}</span>
-                  <small
-                    title={
-                      (call.turn
-                        ? 'Voice and streams relayed via ' + call.turn.host + ' → Iran'
-                        : (state.nodes?.find((n) => n.id === call.nodeId)?.name ?? 'Voice server')) +
-                      ' · Round-trip time'
-                    }
-                  >
+                  <small title="Round-trip time">
                     {status.connected && ping !== null ? ping + ' ms' : '—'}
                   </small>
                 </button>

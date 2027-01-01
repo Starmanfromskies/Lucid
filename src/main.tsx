@@ -2,18 +2,7 @@ import { Clearwave } from './Clearwave'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  Route,
-  Minus,
-  Square,
-  X,
-  ArrowRight,
-  Download,
-  RefreshCw,
-  Eye,
-  EyeOff,
-  LockKeyhole,
-} from 'lucide-react'
+import { Minus, Square, X, Download, RefreshCw } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 // Rubik covers Persian and Arabic text. Latin text stays in Inter.
 import '@fontsource-variable/rubik/index.css'
@@ -24,7 +13,6 @@ import { applyTextScale } from './scale'
 import { api, setToken } from './api'
 import { clearAttachments } from './attachments'
 import { stopEncryption } from './secure/identity'
-import { signIn } from './secure/password'
 import { forgetConversations } from './secure/conversation'
 import { forgetSearches } from './secure/messages'
 import { clearPictures } from './pictures'
@@ -41,6 +29,7 @@ import {
   watchUpdateProgress,
 } from './updates'
 import Workspace from './Workspace'
+import { KeyringLocked, SignIn } from './SignIn'
 import { Launch, useLaunchReady } from './Launch'
 import { refreshPortal } from './portal'
 import { startMotionClock } from './motionClock'
@@ -83,159 +72,6 @@ if (!bridge?.waitForScreen) {
     bridge?.reportIncident?.(incident)
     ingestIncident(incident)
   })
-}
-function Art() {
-  return (
-    <section className="art">
-      <div className="wordmark">
-        <Clearwave size={42} />
-        lucid
-        <span className="beta-badge">Beta</span>
-      </div>
-      <div className="headline">
-        Your people.
-        <br />
-        <em>One call away.</em>
-      </div>
-      <svg className="ribbon" viewBox="0 0 640 440" preserveAspectRatio="none" aria-hidden>
-        {Array.from({ length: 104 }, (_, n) => {
-          const t = n / 103
-          return (
-            <path
-              key={n}
-              fill="none"
-              stroke={n < 78 ? 'var(--green)' : 'color-mix(in srgb, var(--green), white 50%)'}
-              opacity={0.32 + t * 0.61}
-              strokeWidth={1.2}
-              d={`M-12 ${240 + t * 170} C 112 ${260 - t * 298}, 149 ${65 + t * 446}, 318 ${155 + t * 151} S 496 ${92 - t * 215}, 670 ${220 + t * 138}`}
-            />
-          )
-        })}
-      </svg>
-      <div className="art-bottom">
-        <span /> Voice &nbsp; / &nbsp; Video &nbsp; / &nbsp; Live streams
-      </div>
-    </section>
-  )
-}
-// The saved sign-in is encrypted with a key from the desktop keyring, and that keyring is still locked.
-function KeyringLocked({ skip }: { skip: () => void }) {
-  return (
-    <main className="auth">
-      <Art />
-      <section className="access">
-        <div className="keyring">
-          <LockKeyhole size={28} aria-hidden />
-          <h1>Unlock your keyring</h1>
-          <p role="status">
-            Your system keyring is locked, and it holds your Lucid sign-in. Enter your keyring password in the
-            system prompt and Lucid opens by itself.
-          </p>
-          <button type="button" className="primary" onClick={skip}>
-            Sign in with password
-            <ArrowRight size={18} />
-          </button>
-        </div>
-      </section>
-    </main>
-  )
-}
-function Auth({
-  invite,
-  returning,
-  login,
-}: {
-  invite: string
-  returning: boolean
-  login: (token: string) => Promise<void>
-}) {
-  const [newUser, mode] = useState(!returning),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [show, toggle] = useState(false)
-  return (
-    <main className="auth">
-      <Art />
-      <section className="access">
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault()
-            if (busy) return
-            const fields = Object.fromEntries(new FormData(e.currentTarget))
-            setError('')
-            setBusy(true)
-            try {
-              await login(await signIn(fields as Parameters<typeof signIn>[0], newUser))
-            } catch (e) {
-              setError((e as Error).message)
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          <h1>{newUser ? 'Create your account' : 'Welcome back'}</h1>
-          <p>
-            {newUser
-              ? invite
-                ? 'Set up your profile to start your first server.'
-                : 'Open beta — create a free account to start talking and streaming.'
-              : 'Sign in to pick up where you left off.'}
-          </p>
-          <label>
-            Username
-            <input
-              name="username"
-              placeholder={newUser ? 'Choose a username' : 'Your username'}
-              autoComplete="username"
-              minLength={2}
-              maxLength={32}
-              required
-            />
-          </label>
-          <label>
-            Password
-            <div className="pass">
-              <input
-                name="password"
-                type={show ? 'text' : 'password'}
-                placeholder={newUser ? 'At least 10 characters' : 'Your password'}
-                autoComplete={newUser ? 'new-password' : 'current-password'}
-                minLength={8}
-                required
-              />
-              <button
-                type="button"
-                className="tool"
-                aria-label="Show or hide password"
-                onClick={() => toggle(!show)}
-              >
-                {show ? <EyeOff /> : <Eye />}
-              </button>
-            </div>
-          </label>
-          {newUser && invite && <input type="hidden" name="invite" value={invite} />}
-          {error && <p role="alert">{error}</p>}
-          <button disabled={busy} className="primary">
-            {busy ? 'Connecting…' : newUser ? 'Create account' : 'Sign in'}
-            <ArrowRight size={18} />
-          </button>
-          <div className="swap">
-            {newUser ? 'Already have an account?' : 'New to Lucid?'}{' '}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                mode(!newUser)
-                setError('')
-              }}
-            >
-              {newUser ? 'Sign in' : 'Create account'}
-            </button>
-          </div>
-        </form>
-      </section>
-    </main>
-  )
 }
 // The title bar update button. During a call it asks first, because installing restarts Lucid.
 function TitleUpdate() {
@@ -332,35 +168,6 @@ function TitleUpdate() {
     </>
   )
 }
-function RouteStatus() {
-  const [path, setPath] = useState<LucidRoute>()
-  useEffect(() => {
-    const apply = (value: LucidRoute) => {
-      setPath(value)
-      diagnostics.setRoute(value)
-    }
-    void bridge
-      .route?.()
-      .then(apply)
-      .catch(() => {})
-    return bridge.onRoute?.(apply)
-  }, [])
-  if (!path?.via || !path.reachable) return null
-  return (
-    <span
-      className="lucid-route"
-      role="status"
-      title={
-        'Account, chats and files are forwarded through ' +
-        path.via +
-        ' to Iran. Your connection stays encrypted to the core. Latency is measured to the gateway.'
-      }
-    >
-      <Route size={13} />
-      Relayed via {path.via} → Iran{path.ms ? ' · ' + path.ms + ' ms' : ''}
-    </span>
-  )
-}
 export function App() {
   const [token, session] = useState(''),
     [version, setVersion] = useState(''),
@@ -380,6 +187,15 @@ export function App() {
     session('')
     void bridge.session('')
   }
+  // Only Lucid Diagnostic reads the route. The window never shows it.
+  useEffect(() => {
+    const apply = (route: LucidRoute) => diagnostics.setRoute(route)
+    void bridge
+      .route?.()
+      .then(apply)
+      .catch(() => {})
+    return bridge.onRoute?.(apply)
+  }, [])
   useEffect(() => {
     void refreshPortal()
     bridge.init().then(
@@ -444,7 +260,6 @@ export function App() {
         Lucid
         <span className="beta-badge">Beta</span>
         <span className="stretch" />
-        <RouteStatus />
         <TitleUpdate />
         {['min', 'max', 'close'].map((a, i) => (
           <button
@@ -470,9 +285,8 @@ export function App() {
         ) : keyring === 'locked' ? (
           <KeyringLocked skip={() => setKeyring('skipped')} />
         ) : (
-          <Auth
+          <SignIn
             invite={invite}
-            returning={keyring === 'skipped'}
             login={async (t) => {
               await bridge.session(t)
               setToken(t)

@@ -12,5 +12,6 @@
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "app.driftcall.desktop"
+    DeleteRegKey HKCU "Software\Classes\lucid"
   ${endif}
 !macroend

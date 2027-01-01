@@ -2934,14 +2934,6 @@ export default memo(function Voice({
           <Volume2 size={19} />
           <strong title={topic || channelName}>{channelName}</strong>
           {connected && <span className="vc-help">{people.length} in voice</span>}
-          {turn && !disconnected && (
-            <span
-              className="lucid-route"
-              title={'Voice, camera and screen sharing via ' + turn.host + ' to the Iran media server'}
-            >
-              Media via {turn.host} → Iran
-            </span>
-          )}
           {topic && (
             <span className="vc-topic" title={topic}>
               {topic}

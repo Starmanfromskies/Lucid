@@ -6,7 +6,7 @@ The owner ended the hold on Linux releases on January 1, 2027. Every release now
 | --- | --- |
 | Last published Linux version | 1.0.62 |
 | Newest Windows version when this was written | 1.0.62 |
-| Core | 1.0.57 |
+| Core | 1.0.58 |
 
 The first Linux release after 1.0.50 was 1.0.61. Publishing needs the packages from `bash ops/build-linux.sh` of the released commit.
 
@@ -33,6 +33,7 @@ On Ubuntu 26.04 with the code of 1.0.60, on a virtual X11 display and without a 
 - Losing and regaining the focus under Wayland: decorations rest and continue (1.0.55). [focus.cjs](../desktop/focus.cjs) works on Windows only. Start Lucid while another program is in front. If the Status Line keeps pulsing or a message in the open channel brings no notification, Linux needs its own answer (1.0.56).
 - The Spotify setup under Wayland: reading the clipboard in the background, coming to the front after the sign-in, and the browser reaching `http://127.0.0.1:43817/callback` (1.0.52, 1.0.53). The connection is saved like the session and must return after unlocking the keyring.
 - The Music bot with MP3, M4A, OGG, Opus, FLAC, WAV and WebM on PipeWire and PulseAudio, its distance to a Windows member in the same room, and closing the window during a song with and without a tray (1.0.52).
+- **The sign-in link of the website (1.0.63).** Only the Debian package registers `lucid://` with the system. Sign up on lucidapp.ir with the installed package and check that the link opens Lucid, also while it is already running. With the AppImage the link may do nothing, and people sign in with their password.
 - Updating an installed 1.0.50 to the new version with each package.
 
 Linux shares no system audio with a screen share. That is an older difference, see `setDisplayMediaRequestHandler` and the picker in [main.cjs](../desktop/main.cjs).
@@ -48,3 +49,4 @@ Linux shares no system audio with a screen share. That is an older difference, s
 - 1.0.60: Support on a slow launch.
 - 1.0.61: end-to-end encryption of messages, files and calls. Older versions cannot join calls anymore.
 - 1.0.62: the new look, Friends as one page, server picture and bio, and the seen count. Nothing in it is special to Linux.
+- 1.0.63: sign-up on the website, the sign-in link and the new sign-in page.

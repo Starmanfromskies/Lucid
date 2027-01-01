@@ -431,6 +431,17 @@ test('passwords and accounts', async (t) => {
     assert.equal((await early.read({ channelId: general })).at(-1).text, 'kai was here')
   })
 
+  await t.test('a sign-in by link asks for the password once, then every PC opens the chats', async () => {
+    const mira = await member('mira', true, { link: true })
+    assert.deepEqual(await mira.unlock(), { step: 'ready', unsaved: true, unlinked: true })
+    await assert.rejects(mira.password('not the password'))
+    assert.equal((await mira.status()).unlinked, true)
+    await mira.password('pass word mira')
+    assert.equal((await mira.status()).unlinked, false)
+    const second = await member('mira', false)
+    assert.equal((await second.unlock()).step, 'ready')
+    assert.equal(await second.recovery(), await mira.recovery())
+  })
   await t.test('a changed password opens the chats, the old one does not', async () => {
     await assert.rejects(kai.change({ current: 'old pass', next: '1234567890' }), /easy to guess/)
     await assert.rejects(kai.change({ current: 'no no no', next: 'green tables sing' }), /Incorrect/)

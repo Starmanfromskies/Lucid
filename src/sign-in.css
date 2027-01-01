@@ -1,0 +1,223 @@
+/* Sign-in: the artwork and the form are two floating panels, like the panels of the main window. */
+.auth {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 12px 12px;
+  background: var(--sf-0, #101114);
+}
+.auth > section {
+  border: 1px solid #ffffff14;
+  border-radius: 22px;
+}
+.art {
+  flex: 1.04;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: clamp(26px, 3.4vw, 56px);
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 42% 50%, var(--sf-on, #2d4321), transparent 60%),
+    linear-gradient(140deg, var(--sf-3, #212820), var(--sf-0, #101311) 60%);
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+}
+.wordmark svg {
+  color: var(--green);
+}
+.headline {
+  font-size: clamp(38px, 4.1vw, 84px);
+  font-weight: 710;
+  line-height: 1.06;
+  letter-spacing: -0.058em;
+}
+.headline em {
+  color: var(--green);
+  font-style: normal;
+}
+.ribbon {
+  position: absolute;
+  z-index: -1;
+  top: 12%;
+  left: -3%;
+  width: 106%;
+  height: 56%;
+  color: var(--green);
+}
+:root:is([data-inactive], [data-art-paused]) .ribbon {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ribbon {
+    animation-play-state: paused;
+  }
+}
+.access {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  padding: 28px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
+  background: var(--sf-2, #191a1f);
+}
+.access form,
+.keyring {
+  width: min(372px, 100%);
+  margin: auto;
+}
+.access-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+  color: var(--green);
+}
+.access-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.keyring .access-icon {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 18px;
+}
+.access h1 {
+  margin: 0 0 6px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.046em;
+}
+.access p {
+  margin: 0 0 26px;
+  color: var(--quiet);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.access p[role='alert'] {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #e5484d1f;
+  color: #ffb0b3;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.access label {
+  display: block;
+  margin: 0 0 16px;
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.access label input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  outline: none;
+  background: var(--sf-4, #24252c);
+  color: #f5f5f5;
+  font-size: 14px;
+  font-weight: 450;
+  transition: border-color 0.15s;
+}
+.access label input:focus {
+  border-color: var(--green);
+}
+.pass {
+  position: relative;
+}
+.access .pass input {
+  padding-right: 50px;
+}
+.pass button {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  translate: 0 -50%;
+}
+.access .primary {
+  border-radius: 14px;
+  margin-top: 6px;
+}
+.access p b {
+  color: #f5f5f5;
+}
+.access .refuse {
+  width: 100%;
+  margin-top: 10px;
+  padding: 13px;
+  border-radius: 14px;
+  background: var(--sf-4, #24252c);
+  color: #f5f5f5;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.access .refuse:hover {
+  background: var(--sf-5, #303136);
+}
+.sign-up {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 26px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--sf-3, #1e1f24);
+}
+.sign-up > div {
+  flex: 1;
+  min-width: 0;
+}
+.sign-up b,
+.sign-up small {
+  display: block;
+}
+.sign-up b {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.sign-up small {
+  margin-top: 2px;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.sign-up button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: var(--sf-5, #303136);
+  color: #f5f5f5;
+  font-size: 12.5px;
+  font-weight: 620;
+}
+.sign-up button:hover {
+  background: var(--sf-6, #3c3e46);
+}
+.sign-up button svg {
+  width: 13px;
+  height: 13px;
+}

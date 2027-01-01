@@ -1,6 +1,6 @@
 {
   "name": "driftcall",
-  "version": "1.0.62",
+  "version": "1.0.63",
   "private": true,
   "homepage": "https://github.com/Starmanfromskies/Lucid",
   "desktopName": "lucid.desktop",
@@ -28,6 +28,14 @@
   "build": {
     "appId": "app.driftcall.desktop",
     "productName": "Lucid",
+    "protocols": [
+      {
+        "name": "Lucid",
+        "schemes": [
+          "lucid"
+        ]
+      }
+    ],
     "files": [
       "dist/**/*",
       "desktop/*.cjs",
