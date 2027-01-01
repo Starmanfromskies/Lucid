@@ -52,8 +52,6 @@
     'sec.promise': 'You first, features second',
     'sec.promiseb':
       'Nothing matters more to the Lucid team than <b>your privacy</b> and <b>making it easy for Iranian gamers to reach their friends</b>, so playing together feels better. For us, this comes before every feature in Lucid.',
-    'sec.p2': 'No email or phone number',
-    'sec.p2b': 'You are not asked for contact details to create an account.',
     'sec.p3': 'Processed on your own PC',
     'sec.p3b': 'Noise cancellation and game detection run on your own computer.',
     'nav.features': 'Features',
@@ -93,7 +91,7 @@
     'viz.chat3': 'Let’s start, then',
     'viz.playing': 'Playing now',
     'dl.title': 'Get Lucid',
-    'dl.lead': 'Choose the version for your system. No email or phone number is needed to sign up.',
+    'dl.lead': 'Choose the version for your system.',
     'dl.recommended': 'Recommended for your PC',
     'dl.win.title': 'Windows',
     'dl.win.req': 'Windows 10 & 11 · 64-bit',
@@ -107,7 +105,7 @@
     'dl.win.s2b':
       'The installer has no publisher certificate yet. Choose <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.',
     'dl.win.s3': 'Create your account',
-    'dl.win.s3b': 'Choose <kbd>Create account</kbd>. No email or phone number is needed.',
+    'dl.win.s3b': 'Choose <kbd>Create account</kbd> and pick a username and password.',
     'dl.win.note':
       'Already have Driftcall or an older Lucid? Update it in place, and your account and settings are kept.',
     'dl.linux.guide': 'Install on Linux',
