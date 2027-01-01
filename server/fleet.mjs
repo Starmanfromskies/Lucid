@@ -508,7 +508,8 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
           }
           socket.send(JSON.stringify({ type: 'ack', relay: 1 }))
         } else if (m.type === 'access' && Number.isSafeInteger(m.uid) && Number.isSafeInteger(m.cid)) {
-          const answer = access(m.uid, m.cid, nid)
+          const login = m.login === undefined ? undefined : String(m.login)
+          const answer = access(m.uid, m.cid, nid, login)
           socket.send(
             JSON.stringify({
               request: m.request,

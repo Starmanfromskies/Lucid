@@ -9,6 +9,40 @@ import (
 	"time"
 )
 
+func TestMemberLimit(t *testing.T) {
+	g := &generator{slots: make(chan struct{}, maxPorts), members: map[string]int{}}
+	var held []func()
+	for i := 0; i < maxMemberPorts; i++ {
+		// Each credential has its own expiry, channel and nonce. All count for member 7.
+		release, err := g.take(strconv.Itoa(i) + ":7:" + strconv.Itoa(i) + ":nonce")
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, release)
+	}
+	if _, err := g.take("1:7:2:other"); err == nil {
+		t.Fatal("member limit ignored")
+	}
+	other, err := g.take("1:8:2:nonce")
+	if err != nil {
+		t.Fatal("one member used up the ports of another")
+	}
+	held[0]()
+	held[0]()
+	if _, err = g.take("1:7:2:other"); err != nil {
+		t.Fatal("released port not available")
+	}
+	if _, err = g.take("1:7:2:other"); err == nil {
+		t.Fatal("port released twice")
+	}
+	for _, release := range append(held, other) {
+		release()
+	}
+	if len(g.slots) != 1 || len(g.members) != 1 {
+		t.Fatal("ports leaked")
+	}
+}
+
 func TestCoreMedia(t *testing.T) {
 	key := mac([]byte("test"), "lucid-turn-v1")
 	user := strconv.FormatInt(time.Now().Unix()+120, 10) + ":1:2:nonce"

@@ -21,6 +21,13 @@ import (
 
 const realm = "lucid"
 
+// Every relay port belongs to one member. A call needs a few for each network adapter, and a
+// reconnect leaves some behind until they expire.
+const (
+	maxPorts       = 4096
+	maxMemberPorts = 64
+)
+
 func mac(key []byte, s string) []byte {
 	h := hmac.New(sha256.New, key)
 	h.Write([]byte(s))
@@ -67,9 +74,40 @@ func (s mediaSocket) ReadFrom(p []byte) (int, net.Addr, error) {
 
 type generator struct {
 	*turn.RelayAddressGeneratorStatic
-	target *net.UDPAddr
-	slots  chan struct{}
+	target  *net.UDPAddr
+	slots   chan struct{}
+	mu      sync.Mutex
+	members map[string]int
 }
+
+// The member ID is the second part of the signed username, see turnAccess in relay.mjs.
+func (g *generator) take(user string) (func(), error) {
+	fields := strings.Split(user, ":")
+	if len(fields) != 4 {
+		return nil, errors.New("unknown member")
+	}
+	member := fields[1]
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.members[member] >= maxMemberPorts {
+		return nil, errors.New("member limit reached")
+	}
+	select {
+	case g.slots <- struct{}{}:
+	default:
+		return nil, errors.New("capacity reached")
+	}
+	g.members[member]++
+	return sync.OnceFunc(func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		<-g.slots
+		if g.members[member]--; g.members[member] == 0 {
+			delete(g.members, member)
+		}
+	}), nil
+}
+
 type limited struct {
 	mediaSocket
 	release func()
@@ -80,17 +118,16 @@ func (g *generator) AllocatePacketConn(c turn.AllocateListenerConfig) (net.Packe
 	if c.RequestedPort != 0 {
 		return nil, nil, errors.New("reserved ports disabled")
 	}
-	select {
-	case g.slots <- struct{}{}:
-	default:
-		return nil, nil, errors.New("capacity reached")
+	release, err := g.take(c.UserID)
+	if err != nil {
+		return nil, nil, err
 	}
 	conn, addr, err := g.RelayAddressGeneratorStatic.AllocatePacketConn(c)
 	if err != nil {
-		<-g.slots
+		release()
 		return nil, nil, err
 	}
-	return &limited{mediaSocket{conn, g.target}, sync.OnceFunc(func() { <-g.slots })}, addr, nil
+	return &limited{mediaSocket{conn, g.target}, release}, addr, nil
 }
 
 // The TCP listener carries TURN frames only. RFC 6062 TCP allocations are disabled.
@@ -102,7 +139,12 @@ func (g *generator) AllocateConn(turn.AllocateConnConfig) (net.Conn, error) {
 }
 func serve(udp net.PacketConn, tcp net.Listener, ip net.IP, dst *net.UDPAddr, key []byte) (*turn.Server, error) {
 	allow := func(_ net.Addr, ip net.IP) bool { return ip.Equal(dst.IP) }
-	gen := &generator{&turn.RelayAddressGeneratorStatic{RelayAddress: ip, Address: "0.0.0.0"}, dst, make(chan struct{}, 4096)}
+	gen := &generator{
+		RelayAddressGeneratorStatic: &turn.RelayAddressGeneratorStatic{RelayAddress: ip, Address: "0.0.0.0"},
+		target:                      dst,
+		slots:                       make(chan struct{}, maxPorts),
+		members:                     map[string]int{},
+	}
 	return turn.NewServer(turn.ServerConfig{
 		Realm: realm, AuthHandler: auth(key),
 		PacketConnConfigs: []turn.PacketConnConfig{{PacketConn: udp, RelayAddressGenerator: gen, PermissionHandler: allow}},

@@ -415,8 +415,9 @@ export function start(config) {
   })
   updateSync.start()
   // Null: may not be in this room at all. False: allowed, but not through this call server right now.
-  const access = (uid, cid, nid) =>
-    !store.voiceAccess(uid, cid)
+  // The sign-in is known only while someone connects. Gateways before core 1.0.55 do not send it.
+  const access = (uid, cid, nid, login) =>
+    !store.voiceAccess(uid, cid) || (login !== undefined && !store.callLogin(uid, login))
       ? null
       : store.fleet.allowed(uid, cid, nid) && { grant: store.callGrant(uid) }
   // Tells the member why their picture stopped.
@@ -427,7 +428,7 @@ export function start(config) {
   }
   const rtc = livekit(
     config,
-    { voiceAccess: (uid, cid) => access(uid, cid, 0), streamStopped },
+    { voiceAccess: (uid, cid, login) => access(uid, cid, 0, login), streamStopped },
     (rx, tx, uid) => store.traffic.record('media', rx, tx, uid),
   )
   function accessChanged() {

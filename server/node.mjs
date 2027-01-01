@@ -113,7 +113,7 @@ export function startNode(config) {
   const rtc = livekit(
     config,
     {
-      voiceAccess(uid, cid) {
+      voiceAccess(uid, cid, login) {
         if (ws?.readyState !== 1 || !ready) return false
         const request = ++serial
         return new Promise((resolve) => {
@@ -127,7 +127,7 @@ export function startNode(config) {
             pending.delete(request)
             resolve(allowed)
           })
-          ws.send(JSON.stringify({ type: 'access', uid, cid, request }))
+          ws.send(JSON.stringify({ type: 'access', uid, cid, login, request }))
         })
       },
       streamStopped(uid, cid, { height, mbps }) {

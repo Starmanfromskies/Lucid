@@ -1,5 +1,6 @@
 import { createHash, randomUUID, verify, X509Certificate } from 'node:crypto'
-import { createWriteStream, readFileSync } from 'node:fs'
+import { once } from 'node:events'
+import { createReadStream, createWriteStream, readFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
@@ -34,6 +35,7 @@ export function resolveReleasePublicKey(config = {}) {
 
 const MANIFESTS = ['latest.json', 'admin-latest.json', 'linux-latest.json']
 const MAX_MANIFEST_BYTES = 65536
+const MISSING_MS = 15000
 const MAX_ASSET_BYTES = 2 * 1024 ** 3
 const SEMVER_RE = /^\d+\.\d+\.\d+$/
 const SHA256_RE = /^[a-f0-9]{64}$/
@@ -172,6 +174,27 @@ export function verifySignedManifest(name, rawText, releasePublicKey) {
   return parseAndVerify(name, rawText, releasePublicKey, true)
 }
 
+const DELTA = Buffer.from('lucid-delta-v2\n')
+/**
+ * The manifest signs only the small update. That file starts its delta with the hash and the size
+ * of the full installer, see readDelta in ops/receive-release.cjs, so the signature covers both.
+ */
+async function signedFull(updateFile) {
+  let tail = Buffer.alloc(0)
+  for await (const chunk of createReadStream(updateFile, { highWaterMark: 1024 * 1024 })) {
+    const data = Buffer.concat([tail, chunk])
+    const at = data.indexOf(DELTA)
+    const from = at + DELTA.length
+    if (at >= 0 && data.length >= from + 36)
+      return {
+        sha256: data.subarray(from, from + 32).toString('hex'),
+        size: data.readInt32LE(from + 32),
+      }
+    tail = data.subarray(at >= 0 ? at : Math.max(0, data.length - DELTA.length + 1))
+  }
+  return null
+}
+
 function manifestForAsset(filename) {
   if (/^Driftcall-(?:Setup|Full)-/i.test(filename)) return 'latest.json'
   if (/^LucidAdmin-(?:Setup|Full)-/i.test(filename)) return 'admin-latest.json'
@@ -222,6 +245,25 @@ export function createUpdateSync({
   const activeRequests = new Set()
   const inFlight = new Map()
   const manifestCheckedAt = new Map()
+  // Files the origin does not have. Without this every request for one goes on to the origin.
+  const missing = new Map()
+  const isMissing = (name) => (missing.get(name) ?? 0) > Date.now()
+  function setMissing(name) {
+    if (missing.size >= 1000) missing.clear()
+    missing.set(name, Date.now() + MISSING_MS)
+  }
+  let fullOf = null
+
+  // Null when nothing signed tells what the full installer must be.
+  async function expectedFull(asset) {
+    const file = join(folder, asset.file.replace('-Full-', '-Setup-'))
+    const info = await stat(file).catch(() => null)
+    if (!info?.isFile()) return null
+    const key = [file, info.size, info.mtimeMs].join(':')
+    if (fullOf?.key !== key) fullOf = { key, found: signedFull(file).catch(() => null) }
+    const found = await fullOf.found
+    return found && found.size > 0 ? { ...asset, ...found } : null
+  }
 
   const state = {
     syncing: false,
@@ -365,12 +407,8 @@ export function createUpdateSync({
               throw new Error(`Asset ${filename} exceeded expected size`)
             }
             hash.update(chunk)
-            if (!out.write(chunk)) {
-              await new Promise((resolve, reject) => {
-                out.once('drain', resolve)
-                out.once('error', reject)
-              })
-            }
+            // once() also takes its error listener away again.
+            if (!out.write(chunk)) await once(out, 'drain')
           }
           await new Promise((resolve, reject) => {
             out.end((err) => (err ? reject(err) : resolve()))
@@ -510,12 +548,12 @@ export function createUpdateSync({
             continue
           }
 
-          for (const asset of parsed.assets) {
+          for (const listed of parsed.assets) {
+            const asset = listed.optional ? await expectedFull(listed) : listed
+            if (!asset) continue
             const existing = await stat(join(folder, asset.file)).catch(() => null)
             if (!force && existing?.isFile()) {
-              if (asset.optional ? existing.size > 0 : existing.size === asset.size) {
-                continue
-              }
+              if (existing.size === asset.size) continue
             }
             const res = await downloadAsset(origin, asset.file, asset)
             if (res.status === 404) {
@@ -561,7 +599,7 @@ export function createUpdateSync({
         const raw = await readFile(join(folder, manifestName), 'utf8')
         const parsed = verifySignedManifest(manifestName, raw, publicKey)
         const match = parsed.assets.find((a) => a.file === filename)
-        if (match) return { found: true, asset: match }
+        if (match) return { found: true, asset: match, update: parsed.assets[0] }
       } catch {}
       return { found: false, asset: null }
     }
@@ -571,7 +609,7 @@ export function createUpdateSync({
       const refreshed = await refreshManifest(origin, manifestName, 3500)
       if (refreshed) {
         const match = refreshed.parsed.assets.find((a) => a.file === filename)
-        if (match) return { found: true, asset: match }
+        if (match) return { found: true, asset: match, update: refreshed.parsed.assets[0] }
       }
     } catch (err) {
       state.error = err.message
@@ -617,14 +655,24 @@ export function createUpdateSync({
     }
 
     // Pull on-demand from Preferred Origin (deduplicated via inFlight)
-    const { found, asset } = await findExpectedAsset(origin, name)
+    if (isMissing(name)) return await serveDisk(req, res, folder, name, onTx)
+    const { found, asset: listed, update } = await findExpectedAsset(origin, name)
     if (!found) {
+      setMissing(name)
       return await serveDisk(req, res, folder, name, onTx)
     }
     try {
-      await downloadAsset(origin, name, asset)
+      let asset = listed
+      if (listed.optional) {
+        const local = await stat(join(folder, update.file)).catch(() => null)
+        if (!local?.isFile()) await downloadAsset(origin, update.file, update)
+        asset = await expectedFull(listed)
+      }
+      const result = asset && (await downloadAsset(origin, name, asset))
+      if (result?.status !== 200) setMissing(name)
       state.error = ''
     } catch (err) {
+      setMissing(name)
       state.error = err.message
       log('On-demand asset pull failed for ' + name + ': ' + err.message)
     }
@@ -635,6 +683,7 @@ export function createUpdateSync({
     overrideOrigin = origin
     state.originHost = origin?.host || ''
     manifestCheckedAt.clear()
+    missing.clear()
   }
 
   function setReleasePublicKey(key) {

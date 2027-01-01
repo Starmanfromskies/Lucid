@@ -137,6 +137,13 @@ The `state` event goes only to members who can see the change. The pause between
 - **Transfers.** One member can send four large files and receive eight file answers at the same time. The next answers wait. A transfer that moves less than 16 KB in a minute ends. Request bodies still arriving may use 40 MiB per member and 384 MiB in total. Only a Lucid Admin session may send an `admin` body above 64 KiB.
 - **Sockets.** One member has up to 12 chat sockets and the oldest is closed with 4000. The frame limit counts all sockets of a member together.
 
+### Calls and mirrors (1.0.55)
+
+- **Call tokens.** The `metadata` of a call token names the sign-in it was made for, as a hash that opens nothing. LiveKit renews tokens during a call and keeps it. Connecting to a call fails with 403 after that sign-in ended through sign-out, `logoutAll`, a changed password or a suspension. Gateways before 1.0.55 do not send it to the core, so there the old rule applies until their upgrade.
+- **TURN ports.** One member can hold 64 of the 4096 relay ports of a gateway. The [TURN service](turn/main.go) takes the member from the signed username.
+- **Mirrors.** The manifest signs the small update, and that file names the hash and the size of the full installer. A mirror stores a full installer only when both match. It remembers for 15 seconds that the origin does not have a file.
+- **Site downloads.** `/download/<file>?anything` redirects to the address without the query, so the CDN keeps one copy.
+
 ## Update downloads
 
 GET and HEAD under `/updates/` serve the signed manifest and installer files. Installer GET requests accept a single bytes range. A valid range returns 206 and Content-Range. An impossible offset returns 416. Full downloads and manifest requests return 200. Clients must verify the assembled bytes against the signed digest.

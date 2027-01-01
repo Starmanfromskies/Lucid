@@ -373,10 +373,18 @@ test('only members stay in a call, whatever their app sends', { timeout: 40000 }
   await pause(200)
   media.calls.length = 0
   const change = { current: 'correct-horse-1', next: 'correct-horse-2' }
+  // LiveKit renews a token inside a call, so the time limit in it never ends one by itself.
+  const mine = (await call('voice', { channelId: own }, again)).token
+  const stolen = (await call('login', { username: 'mallory', password: 'correct-horse-1' })).token
+  const theirs = (await call('voice', { channelId: own }, stolen)).token
+  assert.equal(await raw('/rtc?access_token=' + theirs), 101)
   assert.equal((await call('password', change, again)).status, 200)
+  assert.equal(await raw('/rtc?access_token=' + theirs), 403)
+  assert.equal(await raw('/rtc?access_token=' + mine), 101)
   await until(() => removed(4711))
   assert.equal(removed(own), false)
   await call('logoutAll', {}, again)
+  assert.equal(await raw('/rtc?access_token=' + mine), 403)
   await until(() => removed(own))
   for (const client of clients) client.destroy()
 })

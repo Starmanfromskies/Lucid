@@ -57,7 +57,8 @@ export function livekit(config, store, onTraffic) {
 
   async function upgrade(req, client, head) {
     // Re-check membership on reconnection, including after a kick, a deleted
-    // channel or a block between the two people in a direct call.
+    // channel or a block between the two people in a direct call. LiveKit renews tokens by itself
+    // and keeps the metadata, which names the sign-in that the call belongs to.
     let uid = null
     let leave = () => {}
     let path
@@ -69,7 +70,10 @@ export function livekit(config, store, onTraffic) {
       const claims = await verify.verify(token)
       const channelId = Number(/^channel-(\d+)$/.exec(claims.video?.room)?.[1])
       const parsedUid = Number(claims.sub)
-      const allowed = claims.video?.roomJoin && channelId && (await store.voiceAccess(parsedUid, channelId))
+      const allowed =
+        claims.video?.roomJoin &&
+        channelId &&
+        (await store.voiceAccess(parsedUid, channelId, claims.metadata ?? ''))
       if (!allowed || (allowed.grant && !tokenFits(claims.video, allowed.grant))) throw Error()
       if (Number.isSafeInteger(parsedUid) && parsedUid > 0) uid = parsedUid
       if (!client.destroyed) {

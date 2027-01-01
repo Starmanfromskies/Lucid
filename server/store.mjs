@@ -197,6 +197,13 @@ export function createStore(config, events) {
     return get('SELECT hash,userId,expires FROM sessions WHERE hash=? AND expires>?', hash, Date.now())
   }
 
+  // Names a sign-in inside a call token without giving away anything that opens the account.
+  const loginTag = (hash) => digest('call:' + hash).slice(0, 32)
+  const callLogin = (uid, tag) =>
+    all('SELECT hash FROM sessions WHERE userId=? AND expires>?', uid, Date.now()).some(
+      ({ hash }) => loginTag(hash) === tag,
+    )
+
   function nextId(kind) {
     return get('UPDATE id_counters SET last=last+1 WHERE kind=? RETURNING last', kind).last
   }
@@ -1174,6 +1181,7 @@ export function createStore(config, events) {
           identity: String(me),
           name: displayName,
           ttl: '5m',
+          metadata: loginTag(session.hash),
         })
         token.addGrant({
           roomJoin: true,
@@ -1222,6 +1230,7 @@ export function createStore(config, events) {
     blocked,
     entranceSound: looks.entranceSound,
     voiceAccess,
+    callLogin,
     lastSeen(uid) {
       run(
         'INSERT INTO user_activity VALUES(?,?) ON CONFLICT(userId) DO UPDATE SET lastSeen=excluded.lastSeen',

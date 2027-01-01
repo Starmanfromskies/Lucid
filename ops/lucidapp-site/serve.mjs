@@ -215,6 +215,11 @@ const server = createServer(async (req, res) => {
       })
       return res.end(req.method === 'HEAD' ? undefined : worker ? retiredWorker : retiredPage)
     }
+    // The CDN keeps one copy for every different query, and each would fetch the whole file here.
+    if (path.startsWith('/download/') && req.url.includes('?')) {
+      res.writeHead(301, { Location: encodeURI(path), 'Cache-Control': cacheFor('.html'), ...headers })
+      return res.end()
+    }
     if (path.startsWith('/download/')) return await serveDownload(req, res, path.slice(10))
     if (path.endsWith('/')) path += 'index.html'
     const file = normalize(join(root, path))

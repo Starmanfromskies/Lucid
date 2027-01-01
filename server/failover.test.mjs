@@ -223,8 +223,17 @@ test('server/updateSync.mjs verifies Ed25519 manifests, rejects tampered/unsigne
   const upstreamTls = makeCert(dir, 'upstream', '203.0.113.77')
   const wrongTls = makeCert(dir, 'wrong', '203.0.113.77')
 
-  const winSetup = Buffer.alloc(65536, 0x41)
+  // The update names the full installer. Put the name across two reads of the file.
   const winFull = Buffer.alloc(4096, 0x42)
+  const fullSize = Buffer.alloc(4)
+  fullSize.writeInt32LE(winFull.length)
+  const winSetup = Buffer.concat([
+    Buffer.alloc(1024 * 1024 - 5, 0x41),
+    Buffer.from('lucid-delta-v2\n'),
+    createHash('sha256').update(winFull).digest(),
+    fullSize,
+    Buffer.alloc(65536, 0x41),
+  ])
   const adminSetup = Buffer.alloc(32768, 0x43)
   const linuxAppImage = Buffer.alloc(16384, 0x44)
   const linuxDeb = Buffer.alloc(12288, 0x45)
@@ -401,6 +410,26 @@ test('server/updateSync.mjs verifies Ed25519 manifests, rejects tampered/unsigne
     1,
     'Concurrent pull-through downloads must deduplicate via inFlight Map',
   )
+
+  // A full installer that differs from the one named in the signed update is refused.
+  const fullUrl = '/updates/Driftcall-Full-1.0.40.exe'
+  const getFull = () => httpsFetch('127.0.0.1', bridgePort, bridgeTls.cert, fullUrl)
+  writeFileSync(join(originDir, 'Driftcall-Full-1.0.40.exe'), Buffer.alloc(4096, 0x66))
+  assert.equal((await getFull()).status, 404)
+  assert.equal(existsSync(join(pullDir, 'Driftcall-Full-1.0.40.exe')), false)
+  const hits = () => [...upstreamHits.values()].reduce((a, b) => a + b, 0)
+  const before = hits()
+  const unknown = '/updates/Driftcall-Setup-7.7.7.exe'
+  assert.equal((await getFull()).status, 404)
+  assert.equal((await httpsFetch('127.0.0.1', bridgePort, bridgeTls.cert, unknown)).status, 404)
+  const once404 = hits()
+  for (let i = 0; i < 5; i++)
+    assert.equal((await httpsFetch('127.0.0.1', bridgePort, bridgeTls.cert, unknown)).status, 404)
+  assert.equal(hits(), once404, 'A missing file must not reach the origin again at once')
+  assert.ok(once404 - before <= 1)
+  writeFileSync(join(originDir, 'Driftcall-Full-1.0.40.exe'), winFull)
+  pullSync.setOrigin(pasargadOrigin)
+  assert.deepEqual((await getFull()).body, winFull)
 
   // 5. Take upstream Preferred Origin OFFLINE -> bridge falls back cleanly to locally cached manifest & binary!
   await closeServer(upstreamServer)

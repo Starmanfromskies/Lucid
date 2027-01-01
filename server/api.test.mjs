@@ -1246,6 +1246,22 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
         remote.send('call')
         assert.equal(String((await echo)[0]), 'call')
         remote.close()
+        // A call token works only as long as the sign-in it was made for, also through a gateway.
+        const signIn = (await anon('login', { username: 'kai', password })).token
+        const leaving = call(signIn)
+        const ended = await leaving('voice', { channelId, pings: { 0: 1, [nodeId]: 30 } })
+        const enter = async () => {
+          const socket = new WebSocket(
+            'wss://127.0.0.1:' + node.address().port + '/rtc?access_token=' + ended.token,
+            { ca },
+          )
+          sockets.push(socket)
+          await once(socket, 'open')
+          socket.close()
+        }
+        await enter()
+        await leaving('logout')
+        await assert.rejects(enter(), /403/)
         // The gateway has no accounts. It gets the limits from the core and reports back to it.
         await admin('userFeatureOverride', { userId: k, feature: 'stream.uhd4k', state: 'locked' })
         const own = await client('voice', { channelId, pings: { 0: 1, [nodeId]: 30 } })
