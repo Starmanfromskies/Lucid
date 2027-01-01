@@ -47,7 +47,7 @@ type State = {me:number,ownerId:number,canShare:boolean,features?:Record<string,
 | kick | {serverId,userId} | admin can kick members, owner can kick admins. Rotates the invite |
 | friend | {username} | sends or accepts request |
 | unfriend | {userId} | declines, cancels or removes |
-| block | {userId,block:boolean} | 1.0.7. true blocks and removes any friendship or pending request between you. false unblocks. Blocked users stay in `users`. While either person has blocked the other, `send` and `upload` to their DM, creating a DM, friend requests, a DM `voice` token and DM call signaling return 403. A call already in progress between them ends. An existing DM has `readOnly: true` for both parties. History and attachments stay readable. Edits, pins and reactions return 403. Authors can still delete their own messages via the API. |
+| block | {userId,block:boolean} | 1.0.7. true blocks and removes any friendship or pending request between you. From 1.0.54 this needs someone you share a server, DM, request or block with. false unblocks. Blocked users stay in `users`. While either person has blocked the other, `send` and `upload` to their DM, creating a DM, friend requests, a DM `voice` token and DM call signaling return 403. A call already in progress between them ends. An existing DM has `readOnly: true` for both parties. History and attachments stay readable. Edits, pins and reactions return 403. Authors can still delete their own messages via the API. |
 | dm | {userId} | {channelId} for friend or shared server member |
 | messages | {channelId,before?,after?,search?,pinned?} | {messages:Message[]} 100 ascending, before or after an exclusive message ID. Returns newest by default, oldest matching when after is given. Search lowercases text and terms with JavaScript Unicode rules and matches text or filename. |
 | send | {channelId,text,replyTo?,file?:{name,data}} | {message:Message} data raw base64, max 8 MiB decoded |
@@ -114,12 +114,12 @@ For screen sharing, send the complete `StreamQuality` object to set a starting s
 
 ## Storage limits
 
-The quota and free-space checks cover large uploads only. Large attachments are the files sent with `upload`. They are stored in the `attachments` directory beside the database.
+Large attachments are the files sent with `upload`. They are stored in the `attachments` directory beside the database.
 
 | Setting | Default | Effect |
 |---|---|---|
 | USER_QUOTA_BYTES | 10000000000 (10 GB) | Total size of one member's attachments of any size, including uploads in progress. Deleting a message frees its share. |
-| MIN_FREE_BYTES | 2000000000 (2 GB) | Free space that must remain after an upload of any size, also for profile images, after subtracting uploads in progress. |
+| MIN_FREE_BYTES | 2000000000 (2 GB) | Free space that must remain after an upload of any size, also for profile images. A large upload checks this again every 32 MB while it arrives. |
 
 Set either value in service.env as a whole number of bytes. A missing, empty or invalid value uses the default. Restart driftcall.service after a change. The server discards the body of a refused upload without writing it to disk. Attachments of 8 MiB or less stay in SQLite and count toward USER_QUOTA_BYTES from 1.0.53. Profile images have their own limit of 64 MiB.
 
@@ -129,13 +129,21 @@ Set either value in service.env as a whole number of bytes. A missing, empty or 
 
 The `state` event goes only to members who can see the change. The pause between two events grows with the number of clients that must reload, up to 3 seconds. `state` answers are compressed when the client accepts gzip.
 
+### Abuse protection (1.0.54)
+
+- **Calls.** The core and its gateways never pass the original signaling URL to LiveKit, because LiveKit reads some characters differently and a second token could hide there. Suspension, sign-out, a changed password and **Disconnect** in Lucid Admin ask LiveKit for the open rooms and remove the member there, whatever their app reports. A clear no of the core ends a call at the next check, eight seconds apart by default. A gateway needs its own upgrade for this. While it is linked to a fallback core it never ends a call by itself.
+- **Pictures.** [pictures.mts](pictures.mts) reads the announced size from the content. Stills above 40 megapixels are refused with 413. Photos up to 120 megapixels pass when the file has at least one byte for 16 pixels. Animations may have 9 megapixels and profile pictures 25. Only names that Lucid opens as a picture are checked.
+- **Names and text.** Signs that turn the reading direction (U+202A to U+202E and U+2066 to U+2069) are removed from every text. The zero width non-joiner stays.
+- **Transfers.** One member can send four large files and receive eight file answers at the same time. The next answers wait. A transfer that moves less than 16 KB in a minute ends. Request bodies still arriving may use 40 MiB per member and 384 MiB in total. Only a Lucid Admin session may send an `admin` body above 64 KiB.
+- **Sockets.** One member has up to 12 chat sockets and the oldest is closed with 4000. The frame limit counts all sockets of a member together.
+
 ## Update downloads
 
 GET and HEAD under `/updates/` serve the signed manifest and installer files. Installer GET requests accept a single bytes range. A valid range returns 206 and Content-Range. An impossible offset returns 416. Full downloads and manifest requests return 200. Clients must verify the assembled bytes against the signed digest.
 
 ## Accounts and events
 
-Username 2–32 ASCII letters/digits or dot, dash, underscore. Password 8–256 characters. Text and search max 4000 characters. File-only messages may use an empty text string. Names max 48, status 100. Registration is open without an invite code; an optional valid server invite code joins that server during sign-up. First registration owns The Hangout. Subsequent startups load its current invite from SQLite. New servers have #general and Lounge. The state includes all users known to you (friends, requests, DMs, shared server members and users you blocked). Register and login share a limit of 30 requests per minute per address, in addition to the per-username limit on failed sign-ins.
+Username 2–32 ASCII letters/digits or dot, dash, underscore. Password 8–256 characters. Text and search max 4000 characters. File-only messages may use an empty text string. Names max 48, status 100. Registration is open without an invite code; an optional valid server invite code joins that server during sign-up. First registration owns The Hangout. Subsequent startups load its current invite from SQLite. New servers have #general and Lounge. The state includes all users known to you (friends, requests, DMs, shared server members and users you blocked). From 1.0.54 people you only blocked, or who have not accepted your request, come with a name and a picture and always appear offline. Register and login share a limit of 30 requests per minute per address, in addition to the per-username limit on failed sign-ins.
 
 WebSocket /ws sends JSON strings. Authenticate by sending {type:"auth",token} first. Server responds {type:"ready"}, then {type:"state"} to refetch state, {type:"messages",channelId,userId,messageId,action} to refetch messages on send / edit / delete / pin / react, or {type:"typing",channelId,userId}. Typing is echoed to the sender. Reconnect and refetch after a disconnect. 4001 means invalid auth. The first state change after a quiet period sends {type:"state"} at once. Further changes within the next 50 ms share one more event at the end of that interval, so the state fetched after the last event includes them all. Typing and voice events in a DM where either person blocked the other are ignored. {type:"entrance",userId,serverId,channelId,soundId} follows a member who enters a voice room of a community server and has an entrance sound. Coming online, joining a server and returning to the same room within 20 seconds send nothing. {type:"portal",revision} asks clients to refetch /portal/manifest after a change and when a scheduled announcement starts or ends.
 

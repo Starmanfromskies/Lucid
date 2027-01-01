@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -42,7 +42,15 @@ test('the website server serves the page and retires the web version', { timeout
   probe.close()
   await once(probe, 'close')
   const child = spawn(process.execPath, [join(dir, 'serve.mjs')], {
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', SITE_CACHE: '1', DOWNLOADS: updates },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      SITE_CACHE: '1',
+      DOWNLOADS: updates,
+      MAX_DOWNLOADS: '2',
+      STALL_MS: '700',
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   t.after(async () => {
@@ -56,7 +64,16 @@ test('the website server serves the page and retires the web version', { timeout
   assert.equal(page.status, 200)
   assert.match(await page.text(), /id="dl-windows"/)
   assert.equal((await get('/assets/site.js')).headers.get('cache-control'), 'public, max-age=3600')
-  for (const path of ['/serve.mjs', '/api/state', '/ws', '/health', '/routes', '/..%2Fserve.mjs', '/.hidden'])
+  for (const path of [
+    '/serve.mjs',
+    '/api/state',
+    '/ws',
+    '/health',
+    '/routes',
+    '/..%2Fserve.mjs',
+    '/assets/..%2fserve.mjs',
+    '/.hidden',
+  ])
     assert.equal((await get(path)).status, 404, path)
   assert.equal((await get('/api/login', { method: 'POST', body: '{}' })).status, 405)
 
@@ -119,6 +136,25 @@ test('the website server serves the page and retires the web version', { timeout
     assert.equal(size, name.length)
   }
   assert.equal((await get('/download/linux-latest.json')).status, 404)
+
+  // Visitors who stop reading take the free places for a moment only.
+  writeFileSync(join(updates, 'Driftcall-Full-2.0.0.exe'), Buffer.alloc(40e6))
+  const idle = [1, 2].map(() => {
+    const visitor = connect(port, '127.0.0.1', () => {
+      visitor.write('GET /download/Lucid-Setup-2.0.0.exe HTTP/1.1\r\nHost: x\r\n\r\n')
+      visitor.pause()
+    })
+    visitor.on('error', () => {})
+    return visitor
+  })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const full = await get(url)
+  assert.equal(full.status, 503)
+  assert.equal(full.headers.get('retry-after'), '30')
+  assert.equal((await get('/')).status, 200)
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  assert.equal(await (await get(url)).text(), '0123456789')
+  for (const visitor of idle) visitor.destroy()
 
   // An installed copy updates its worker from here. It must be valid script that removes itself.
   const worker = await get('/app/sw.js')

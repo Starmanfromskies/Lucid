@@ -72,9 +72,7 @@ export function startNode(config) {
   if (config.CORE_FALLBACKS) {
     try {
       const parsed =
-        typeof config.CORE_FALLBACKS === 'string'
-          ? JSON.parse(config.CORE_FALLBACKS)
-          : config.CORE_FALLBACKS
+        typeof config.CORE_FALLBACKS === 'string' ? JSON.parse(config.CORE_FALLBACKS) : config.CORE_FALLBACKS
       if (Array.isArray(parsed)) initialExtras.push(...parsed)
     } catch {}
   }
@@ -133,8 +131,7 @@ export function startNode(config) {
         })
       },
       streamStopped(uid, cid, { height, mbps }) {
-        if (ws?.readyState === 1)
-          ws.send(JSON.stringify({ type: 'streamStopped', uid, cid, height, mbps }))
+        if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'streamStopped', uid, cid, height, mbps }))
       },
     },
     (rx, tx) => nodeTraffic.record('media', rx, tx),
@@ -251,9 +248,14 @@ export function startNode(config) {
         } else if (m.type === 'cores') {
           updateFallbacks(m.cores)
         } else if (m.type === 'kick') rtc.kick(m.uid, [m.cid])
+        else if (m.type === 'kickAll') void rtc.kickAll(m.uid, m.except)
         else if (m.type === 'close') rtc.closeRoom(m.cid)
         else if (m.type === 'refresh') void rtc.refresh()
-        else pending.get(m.request)?.(m.allowed === true && { grant: m.grant })
+        else
+          pending.get(m.request)?.(
+            // A fallback core may not know this member yet, so only the first core can end a call.
+            m.denied === true && coreIndex === 0 ? null : m.allowed === true && { grant: m.grant },
+          )
       } catch {
         socket.terminate()
       }
@@ -296,7 +298,9 @@ export function startNode(config) {
             })
             if (req.method !== 'HEAD') nodeTraffic.record('chat', 0, Buffer.byteLength(payload))
             return res
-              .writeHead(ready || connected ? 200 : 503, { 'Content-Type': 'application/json; charset=utf-8' })
+              .writeHead(ready || connected ? 200 : 503, {
+                'Content-Type': 'application/json; charset=utf-8',
+              })
               .end(payload)
           }
           if (/^\/rtc(?:\/v1)?(?:\/validate)?$/.test(path)) return rtc.validate(req, res)

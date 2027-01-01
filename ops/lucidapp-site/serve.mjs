@@ -126,6 +126,12 @@ function rangeOf(header, size) {
   return start <= end && start < size ? { start, end } : false
 }
 
+// A visitor that stops reading still holds a connection and its buffers, and this service may use
+// only 192 MB. The CDN answers most downloads itself.
+const MAX_DOWNLOADS = Number(process.env.MAX_DOWNLOADS || 300)
+const STALL_MS = Number(process.env.STALL_MS || 30000)
+let downloadsOpen = 0
+
 async function serveDownload(req, res, name) {
   const head = req.method === 'HEAD'
   if (name === 'latest.json' || name === 'windows') {
@@ -167,6 +173,16 @@ async function serveDownload(req, res, name) {
     res.writeHead(416, { ...headers, 'Content-Range': `bytes */${info.size}` })
     return res.end()
   }
+  if (res.destroyed) return
+  if (!head) {
+    if (downloadsOpen >= MAX_DOWNLOADS) {
+      res.writeHead(503, { ...headers, 'Retry-After': '30', 'Cache-Control': 'no-store' })
+      return res.end('Too many downloads right now. Try again in a minute.')
+    }
+    downloadsOpen++
+    res.once('close', () => downloadsOpen--)
+    res.setTimeout(STALL_MS, () => res.destroy())
+  }
   const { start, end } = range ?? { start: 0, end: info.size - 1 }
   res.writeHead(range ? 206 : 200, {
     ...common,
@@ -202,7 +218,7 @@ const server = createServer(async (req, res) => {
     if (path.startsWith('/download/')) return await serveDownload(req, res, path.slice(10))
     if (path.endsWith('/')) path += 'index.html'
     const file = normalize(join(root, path))
-    const first = path.split('/').filter(Boolean)[0]
+    const first = file.slice(root.length).split(sep).filter(Boolean)[0]
     if (!file.startsWith(root) || file.slice(root.length - 1).includes(sep + '.') || hidden.has(first))
       throw Object.assign(new Error(), { code: 'ENOENT' })
     const info = await stat(file)
@@ -224,6 +240,7 @@ const server = createServer(async (req, res) => {
   }
 })
 
+server.maxConnections = 2000
 server.on('clientError', (_error, socket) => socket.destroy())
 server.listen(port, host, () => {
   console.log(`Lucid site on http://${host}:${port}${cache ? ' (cache headers on)' : ''}`)

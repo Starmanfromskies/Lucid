@@ -1,4 +1,4 @@
-import { firstFrame, moves } from './pictures.mts'
+import { firstFrame, moves, tooLarge } from './pictures.mts'
 
 const day = 86400000
 // A friend can try VIP once in this period. Taking a pass back within an hour does not count.
@@ -21,6 +21,7 @@ const lookFeature = {
 }
 // Added to a picture ID in place of an animation its owner may not show.
 const STILL = '.still'
+const STILLS_KEPT = 16 * 1024 * 1024
 // Per member: unsaved uploads and the decoded size of every stored image.
 const UNSAVED_PICTURES = 12
 const UNSAVED_GRACE = 10 * 60000
@@ -144,7 +145,8 @@ export function customization({
     if (writes !== outside) cards.clear()
     outside = writes
   }
-  function decorate(me, state) {
+  // `strangers` are people this member only blocked or asked. They show a name and a picture.
+  function decorate(me, state, strangers) {
     state.ownerId = ownerId()
     state.passes = all('SELECT userId,expires FROM passes WHERE sender=? AND expires>?', me, Date.now())
     if (entitlements) state.features = entitlements.featuresFor(me)
@@ -165,6 +167,10 @@ export function customization({
     }
     for (const u of state.users) {
       const { extra, looks } = card(u.id)
+      if (strangers?.has(u.id)) {
+        if (extra.avatar) u.avatar = extra.avatar
+        continue
+      }
       Object.assign(u, extra)
       if (u.id === me) {
         state.canShare = permanent(me) && (!entitlements || entitlements.allowed(me, 'app.friendPasses'))
@@ -206,6 +212,11 @@ export function customization({
         (fmt !== 'webp' || bytes.toString('ascii', 8, 12) === 'WEBP'),
       'Invalid image.',
     )
+    requireValue(
+      !tooLarge(bytes, bytes.length, true),
+      'This image has too many pixels. Choose one up to 25 megapixels, or an animation up to 4K.',
+      413,
+    )
     const key = random(18)
     transaction(() => {
       run(`DELETE FROM pictures WHERE ${unreferenced} AND created<?`, me, Date.now() - UNSAVED_GRACE)
@@ -230,6 +241,9 @@ export function customization({
     })
     return { id: key }
   }
+  // Still versions made before. Cutting one out of a large animation takes the whole core a moment.
+  const stills = new Map()
+  let stillBytes = 0
   function picture(me, body) {
     const asked = text(body.id, 32)
     const still = asked.endsWith(STILL)
@@ -258,10 +272,24 @@ export function customization({
     }
     const stored = get('SELECT data FROM pictures WHERE id=?', key)
     if (!still || !stored) return stored
+    const kept = stills.get(key)
+    if (kept) {
+      stills.delete(key)
+      stills.set(key, kept)
+      return kept
+    }
     const comma = stored.data.indexOf(',')
     const frame = firstFrame(Buffer.from(stored.data.slice(comma + 1), 'base64'))
     requireValue(frame, 'Image unavailable.', 404)
-    return { data: stored.data.slice(0, comma + 1) + frame.toString('base64') }
+    const cut = { data: stored.data.slice(0, comma + 1) + frame.toString('base64') }
+    stills.set(key, cut)
+    stillBytes += cut.data.length
+    for (const [old, { data }] of stills) {
+      if (stillBytes <= STILLS_KEPT) break
+      stills.delete(old)
+      stillBytes -= data.length
+    }
+    return cut
   }
   function update(me, body, internal = false) {
     // Older clients sent the current serverId even for a global status edit.

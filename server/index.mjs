@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream, readFileSync } from 'node:fs'
-import { unlink, stat } from 'node:fs/promises'
+import { open, unlink, stat } from 'node:fs/promises'
 import { ingress } from './relay.mjs'
 import { randomUUID, sign } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
@@ -9,27 +9,76 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { WebSocketServer, WebSocket } from 'ws'
-import { createStore, RequestError } from './store.mjs'
+import { createStore, PICTURE_TOO_LARGE, RequestError } from './store.mjs'
 import { livekit } from './livekit.mjs'
 import { coreBundleHash, coreVersion } from './version.mjs'
-import { createLimits } from './limits.mts'
+import {
+  ALL_BODY_BYTES,
+  createLanes,
+  createLimits,
+  MAX_FILE_ANSWERS,
+  MAX_SOCKETS,
+  MAX_WAITING_SOCKETS,
+  MEMBER_BODY_BYTES,
+  watchStall,
+} from './limits.mts'
+import { isPictureName, tooLarge } from './pictures.mts'
 import { createUpdateSync, resolveReleasePublicKey } from './updateSync.mjs'
 
 const MAX_BODY = 12 * 1024 * 1024
 // Coming back to the same voice room this soon counts as a reconnect, not a new entrance.
 const voiceReturnMs = 20000
-async function readJson(req, limit, onBytes) {
+// A body without an end must not stay open for the two hours that a large upload may take.
+const BODY_MS = 15 * 60000
+// Pictures above this size are ordinary files for the app, which never opens them by itself.
+const SHOWN_PICTURE = 50 * 1024 * 1024
+const DISK_CHECK_BYTES = 32 * 1024 * 1024
+// Connections that download an update at the same time, on a core or a gateway.
+const MAX_UPDATE_DOWNLOADS = 1000
+let updateDownloads = 0
+
+// Bodies that are still arriving, by member. `charge` refuses what would fill the memory.
+function bodyBudget() {
+  const members = new Map()
+  let total = 0
+  return {
+    charge(who, n) {
+      const used = (members.get(who) ?? 0) + n
+      if (used > MEMBER_BODY_BYTES) throw new RequestError('Too many uploads at the same time.', 429)
+      if (total + n > ALL_BODY_BYTES) throw new RequestError('The server is busy. Try again soon.', 503)
+      members.set(who, used)
+      total += n
+    },
+    free(who, n) {
+      total -= n
+      const left = (members.get(who) ?? 0) - n
+      if (left > 0) members.set(who, left)
+      else members.delete(who)
+    },
+  }
+}
+
+async function readJson(req, limit, onBytes, budget, who) {
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''))
     throw new RequestError('Expected JSON.', 415)
   if (Number(req.headers['content-length']) > limit) throw new RequestError('Request too large.', 413)
   let length = 0
+  let charged = 0
   const parts = []
+  const stall = watchStall(() => req.destroy())
+  const deadline = setTimeout(() => req.destroy(), BODY_MS).unref()
   try {
     for await (const chunk of req) {
       if ((length += chunk.length) > limit) throw new RequestError('Request too large.', 413)
+      budget?.charge(who, chunk.length)
+      charged += chunk.length
+      stall.seen(chunk.length)
       parts.push(chunk)
     }
   } finally {
+    stall.stop()
+    clearTimeout(deadline)
+    budget?.free(who, charged)
     if (length > 0 && typeof onBytes === 'function') onBytes(length)
   }
   try {
@@ -37,6 +86,44 @@ async function readJson(req, limit, onBytes) {
     if (body && typeof body === 'object' && !Array.isArray(body)) return body
   } catch {}
   throw new RequestError('Invalid JSON.')
+}
+
+// Writes an upload to disk. It ends when nothing arrives anymore or the disk runs low meanwhile.
+async function receive(req, path, size, checkSpace, onBytes) {
+  const out = createWriteStream(path, { flags: 'wx', mode: 0o600 })
+  let problem = null
+  const fail = (error) => {
+    problem ??= error
+    req.destroy(problem)
+  }
+  const stall = watchStall(() => fail(new RequestError('The upload stopped. Try again.', 408)))
+  let sinceCheck = 0
+  req.on('data', (chunk) => {
+    stall.seen(chunk.length)
+    if ((sinceCheck += chunk.length) < DISK_CHECK_BYTES) return
+    sinceCheck = 0
+    checkSpace().catch(fail)
+  })
+  try {
+    await pipeline(req, out)
+  } catch (error) {
+    throw problem ?? error
+  } finally {
+    stall.stop()
+    if (out.bytesWritten > 0) onBytes(out.bytesWritten)
+  }
+  if (out.bytesWritten !== size) throw new RequestError('Upload incomplete.')
+}
+
+async function refusePictureBomb(path, name, size) {
+  if (!isPictureName(String(name)) || size > SHOWN_PICTURE) return
+  const file = await open(path)
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(Math.min(size, 1024 * 1024)))
+    if (tooLarge(buffer.subarray(0, bytesRead), size)) throw new RequestError(PICTURE_TOO_LARGE, 413)
+  } finally {
+    await file.close()
+  }
 }
 
 function json(res, value = {}, status = 200, onSent) {
@@ -93,8 +180,18 @@ export async function serveUpdate(req, res, folder, name, onBytes) {
     }
     headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + file.size
   }
+  const sends = req.method !== 'HEAD' && file.size > 0
+  if (res.destroyed) return
+  if (sends && installer) {
+    if (updateDownloads >= MAX_UPDATE_DOWNLOADS)
+      throw new RequestError('Too many downloads right now. Try again in a minute.', 503)
+    updateDownloads++
+    res.once('close', () => updateDownloads--)
+    // A reader that takes nothing for a minute has gone.
+    res.setTimeout(60000, () => res.destroy())
+  }
   res.writeHead(range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1 })
-  if (req.method === 'HEAD' || !file.size) return res.end()
+  if (!sends) return res.end()
   const stream = createReadStream(path, { start, end })
   if (typeof onBytes === 'function') stream.on('data', (chunk) => onBytes(chunk.length))
   res.on('close', () => stream.destroy())
@@ -112,7 +209,11 @@ export function start(config) {
   const bundleHash = coreBundleHash()
   const releasePublicKey = resolveReleasePublicKey(config)
   const limits = createLimits()
+  const bodies = bodyBudget()
+  const fileLane = createLanes(MAX_FILE_ANSWERS)
   let updateSync = null
+  // Anyone may ask for this without an account, so the answer is kept for a moment.
+  let portalAnswer = null
   let server = null
   function sendWs(ws, data) {
     const payload = typeof data === 'string' ? data : JSON.stringify(data)
@@ -205,6 +306,7 @@ export function start(config) {
     changed,
     limits,
     portalChanged(revision) {
+      portalAnswer = null
       broadcast({ type: 'portal', revision })
     },
     message(channelId, userId, messageId, action, meta) {
@@ -261,6 +363,10 @@ export function start(config) {
     logout(hash) {
       for (const ws of wss.clients) if (ws.session?.hash === hash) ws.close(4001)
     },
+    // The voice room that the chat socket of this session reports.
+    voiceOf(hash) {
+      for (const ws of wss.clients) if (ws.session?.hash === hash && ws.voice) return ws.voice.voiceId
+    },
     kick(uid, channelIds) {
       for (const ws of wss.clients) {
         if (ws.session?.userId === uid && channelIds.includes(ws.voice?.voiceId)) {
@@ -270,6 +376,15 @@ export function start(config) {
       }
       store.fleet.moderate(uid, channelIds)
       rtc.kick(uid, channelIds)
+    },
+    // Ends every call of this member, also one that their app keeps quiet about.
+    endCalls(uid, except) {
+      const known = new Set(store.fleet.roomsOf(uid))
+      for (const ws of sockets.get(uid) ?? none) if (ws.voice) known.add(ws.voice.voiceId)
+      known.delete(except)
+      this.kick(uid, [...known])
+      store.fleet.kickAll(uid, except)
+      void rtc.kickAll(uid, except)
     },
     closeRooms(channelIds) {
       for (const ws of wss.clients) if (channelIds.includes(ws.voice?.voiceId)) ws.voice = null
@@ -299,8 +414,11 @@ export function start(config) {
     onTraffic: (rx, tx) => store.traffic.record('updates', rx, tx, null),
   })
   updateSync.start()
+  // Null: may not be in this room at all. False: allowed, but not through this call server right now.
   const access = (uid, cid, nid) =>
-    store.voiceAccess(uid, cid) && store.fleet.allowed(uid, cid, nid) && { grant: store.callGrant(uid) }
+    !store.voiceAccess(uid, cid)
+      ? null
+      : store.fleet.allowed(uid, cid, nid) && { grant: store.callGrant(uid) }
   // Tells the member why their picture stopped.
   function streamStopped(uid, cid, grant) {
     const event = { type: 'streamStopped', channelId: cid, height: grant.height, mbps: grant.mbps }
@@ -339,134 +457,164 @@ export function start(config) {
   }, 20000)
   heartbeat.unref()
 
-  wss.on('connection', (ws) => {
+  // An error in a handler of a socket would otherwise end the whole core.
+  const guarded = (ws, handle) => (value) => {
+    try {
+      handle(value)
+    } catch (error) {
+      console.error('Socket event failed.', error.code || error.name)
+      ws.terminate()
+    }
+  }
+  const waitingFrom = new Map()
+  wss.on('connection', (ws, address) => {
     ws.alive = true
+    const waiting = (waitingFrom.get(address) ?? 0) + 1
+    waitingFrom.set(address, waiting)
+    let counted = true
+    const arrived = () => {
+      clearTimeout(timeout)
+      if (!counted) return
+      counted = false
+      const left = waitingFrom.get(address) - 1
+      if (left) waitingFrom.set(address, left)
+      else waitingFrom.delete(address)
+    }
     const timeout = setTimeout(() => ws.close(4001), 10000)
     ws.on('pong', () => {
       ws.alive = true
     })
     ws.on('error', () => ws.terminate())
-    ws.on('close', () => {
-      clearTimeout(timeout)
-      leftVoice(ws)
-      if (!ws.session) return
-      const { userId } = ws.session
-      const open = sockets.get(userId)
-      open?.delete(ws)
-      if (!open?.size) sockets.delete(userId)
-      if (server.listening) {
-        store.lastSeen(userId)
-        changedFor(userId)
-      }
-    })
-    ws.on('message', (raw) => {
-      if (ws.readyState !== WebSocket.OPEN) return
-      ws.limitKey ??= randomUUID()
-      if (!limits.take('frame', ws.limitKey)) return ws.close(1008)
-      const rxBytes = Buffer.isBuffer(raw) ? raw.length : Buffer.byteLength(String(raw))
-      if (ws.session) store.traffic.record('chat', rxBytes, 0, ws.session.userId)
-      if (ws.session?.expires <= Date.now()) return ws.close(4001)
-      let event
-      try {
-        event = JSON.parse(raw.toString())
-      } catch {
-        if (!ws.session) store.traffic.record('chat', rxBytes, 0, null)
-        return ws.close(1007)
-      }
-      if (!ws.session) {
-        const candidate = event?.type === 'auth' && store.authenticate(event.token)
-        if (!candidate) {
-          store.traffic.record('chat', rxBytes, 0, null)
-          return ws.close(4001)
-        }
-        store.traffic.record('chat', rxBytes, 0, candidate.userId)
-        ws.session = candidate
-        if (!sockets.has(candidate.userId)) sockets.set(candidate.userId, new Set())
-        sockets.get(candidate.userId).add(ws)
-        ws.voiceActions = event.voiceActions === true
-        store.lastSeen(ws.session.userId)
-        clearTimeout(timeout)
-        sendWs(ws, { type: 'ready' })
-        changedFor(candidate.userId)
-        return
-      }
-      const userId = ws.session.userId
-      const channelId = event?.channelId
-      if (event?.type === 'game') {
-        const name =
-          store.entitlements.allowed(userId, 'app.gameActivity') && typeof event.name === 'string'
-            ? event.name.trim().slice(0, 100)
-            : ''
-        if (name && /[\x00-\x1f\\/]/.test(name)) return
-        if (name === (ws.game?.name ?? '')) return
-        const now = Date.now()
-        if (name && ws.lastGame && now - ws.lastGame < 3000) return
-        ws.lastGame = now
-        ws.game = name
-          ? {
-              name,
-              since: now,
-              total: Number.isSafeInteger(event.total) ? Math.max(0, Math.min(event.total, 3153600000)) : 0,
-            }
-          : undefined
-        changedFor(userId)
-        return
-      }
-      // Members of a room play the same song by the clock of this server.
-      if (event?.type === 'clock' && Number.isFinite(event.sent)) {
-        sendWs(ws, { type: 'clock', sent: event.sent, now: Date.now() })
-        return
-      }
-      if (event?.type === 'listening') {
-        const now = Date.now()
-        if (event.track && ws.lastListening && now - ws.lastListening < 1000) return
-        const next = store.addons.listening(userId, event.track)
-        const before = ws.listening
-        // A repeated report of the same song only matters when its position has moved.
-        if (before?.id === next?.id && Math.abs((before?.startedAt ?? 0) - (next?.startedAt ?? 0)) < 2500)
-          return
-        ws.lastListening = now
-        ws.listening = next
-        changedFor(userId)
-        return
-      }
-      if (
-        event?.type === 'pings' &&
-        event.pings &&
-        typeof event.pings === 'object' &&
-        !Array.isArray(event.pings)
-      ) {
-        ws.pings = event.pings
-        ws.measured = Date.now()
-        return
-      }
-      if (event?.type === 'voice' && ws.voice && ws.voice.voiceId !== channelId)
-        store.fleet.release(userId, ws.voice.voiceId, ws.voice.nodeId)
-      if (event?.type === 'voice' && channelId === null) {
+    ws.on(
+      'close',
+      guarded(ws, () => {
+        arrived()
         leftVoice(ws)
-        ws.voice = null
-        changedFor(userId)
-        return
-      }
-      if (!Number.isSafeInteger(channelId)) return
-      const channel = store.access(userId, channelId)
-      if (!channel || store.blockedChannel(channel)) return
-      if (event.type === 'typing' && (!ws.lastTyping || Date.now() - ws.lastTyping >= 400)) {
-        ws.lastTyping = Date.now()
-        broadcast({ type: 'typing', userId, channelId }, channelId)
-      } else if (event.type === 'voice' && channel.type !== 'text') {
-        const entered = ws.voice?.voiceId !== channelId && !returning(ws, channelId)
-        ws.voice = {
-          voiceId: channelId,
-          nodeId: store.fleet.assigned(channelId),
-          streaming: !!event.streaming,
-          muted: !!event.muted,
-          deafened: !!event.deafened,
+        if (!ws.session) return
+        const { userId } = ws.session
+        const open = sockets.get(userId)
+        open?.delete(ws)
+        if (!open?.size) sockets.delete(userId)
+        if (server.listening) {
+          store.lastSeen(userId)
+          changedFor(userId)
         }
-        changedFor(userId)
-        if (entered && channel.serverId) announceEntrance(userId, channel.serverId, channelId)
-      }
-    })
+      }),
+    )
+    if (waiting > MAX_WAITING_SOCKETS) return ws.terminate()
+    ws.on(
+      'message',
+      guarded(ws, (raw) => {
+        if (ws.readyState !== WebSocket.OPEN) return
+        ws.limitKey ??= randomUUID()
+        if (!limits.take('frame', ws.session ? 'user ' + ws.session.userId : ws.limitKey))
+          return ws.close(1008)
+        const rxBytes = Buffer.isBuffer(raw) ? raw.length : Buffer.byteLength(String(raw))
+        if (ws.session) store.traffic.record('chat', rxBytes, 0, ws.session.userId)
+        if (ws.session?.expires <= Date.now()) return ws.close(4001)
+        let event
+        try {
+          event = JSON.parse(raw.toString())
+        } catch {
+          if (!ws.session) store.traffic.record('chat', rxBytes, 0, null)
+          return ws.close(1007)
+        }
+        if (!ws.session) {
+          const candidate = event?.type === 'auth' && store.authenticate(event.token)
+          if (!candidate) {
+            store.traffic.record('chat', rxBytes, 0, null)
+            return ws.close(4001)
+          }
+          store.traffic.record('chat', rxBytes, 0, candidate.userId)
+          ws.session = candidate
+          if (!sockets.has(candidate.userId)) sockets.set(candidate.userId, new Set())
+          const open = sockets.get(candidate.userId).add(ws)
+          if (open.size > MAX_SOCKETS) open.values().next().value.close(4000)
+          ws.voiceActions = event.voiceActions === true
+          store.lastSeen(ws.session.userId)
+          arrived()
+          sendWs(ws, { type: 'ready' })
+          changedFor(candidate.userId)
+          return
+        }
+        const userId = ws.session.userId
+        const channelId = event?.channelId
+        if (event?.type === 'game') {
+          const name =
+            store.entitlements.allowed(userId, 'app.gameActivity') && typeof event.name === 'string'
+              ? event.name.trim().slice(0, 100)
+              : ''
+          if (name && /[\x00-\x1f\\/]/.test(name)) return
+          if (name === (ws.game?.name ?? '')) return
+          const now = Date.now()
+          if (name && ws.lastGame && now - ws.lastGame < 3000) return
+          ws.lastGame = now
+          ws.game = name
+            ? {
+                name,
+                since: now,
+                total: Number.isSafeInteger(event.total) ? Math.max(0, Math.min(event.total, 3153600000)) : 0,
+              }
+            : undefined
+          changedFor(userId)
+          return
+        }
+        // Members of a room play the same song by the clock of this server.
+        if (event?.type === 'clock' && Number.isFinite(event.sent)) {
+          sendWs(ws, { type: 'clock', sent: event.sent, now: Date.now() })
+          return
+        }
+        if (event?.type === 'listening') {
+          const now = Date.now()
+          if (event.track && ws.lastListening && now - ws.lastListening < 1000) return
+          const next = store.addons.listening(userId, event.track)
+          const before = ws.listening
+          // A repeated report of the same song only matters when its position has moved.
+          if (before?.id === next?.id && Math.abs((before?.startedAt ?? 0) - (next?.startedAt ?? 0)) < 2500)
+            return
+          ws.lastListening = now
+          ws.listening = next
+          changedFor(userId)
+          return
+        }
+        if (
+          event?.type === 'pings' &&
+          event.pings &&
+          typeof event.pings === 'object' &&
+          !Array.isArray(event.pings)
+        ) {
+          ws.pings = event.pings
+          ws.measured = Date.now()
+          return
+        }
+        if (event?.type === 'voice' && ws.voice && ws.voice.voiceId !== channelId)
+          store.fleet.release(userId, ws.voice.voiceId, ws.voice.nodeId)
+        if (event?.type === 'voice' && channelId === null) {
+          leftVoice(ws)
+          ws.voice = null
+          changedFor(userId)
+          return
+        }
+        if (!Number.isSafeInteger(channelId)) return
+        const channel = store.access(userId, channelId)
+        if (!channel || store.blockedChannel(channel)) return
+        if (event.type === 'typing' && (!ws.lastTyping || Date.now() - ws.lastTyping >= 400)) {
+          ws.lastTyping = Date.now()
+          broadcast({ type: 'typing', userId, channelId }, channelId)
+        } else if (event.type === 'voice' && channel.type !== 'text') {
+          const entered = ws.voice?.voiceId !== channelId && !returning(ws, channelId)
+          ws.voice = {
+            voiceId: channelId,
+            nodeId: store.fleet.assigned(channelId),
+            streaming: !!event.streaming,
+            muted: !!event.muted,
+            deafened: !!event.deafened,
+          }
+          changedFor(userId)
+          if (entered && channel.serverId) announceEntrance(userId, channel.serverId, channelId)
+        }
+      }),
+    )
   })
 
   const signingKey = readFileSync(config.TLS_KEY)
@@ -517,7 +665,7 @@ export function start(config) {
         const path = req.url.split('?')[0]
         if (req.method === 'OPTIONS') return res.writeHead(204).end()
         if (req.method === 'GET' || req.method === 'HEAD') {
-          if (path === '/health')
+          if (path === '/health') {
             return json(
               res,
               {
@@ -532,15 +680,22 @@ export function start(config) {
               200,
               onTx('chat', null),
             )
+          }
           if (path === '/routes') return json(res, directory(), 200, onTx('chat', null))
           if (path === '/portal/manifest') {
-            const manifest = store.portal.manifest()
-            const etag = '"portal-' + manifest.revision + '"'
+            if (!portalAnswer || portalAnswer.until <= Date.now()) {
+              const manifest = store.portal.manifest()
+              portalAnswer = {
+                until: Date.now() + 1000,
+                etag: '"portal-' + manifest.revision + '"',
+                payload: JSON.stringify(manifest),
+              }
+            }
+            const { etag, payload } = portalAnswer
             if (etagMatches(req.headers['if-none-match'], etag)) {
               res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' })
               return res.end()
             }
-            const payload = JSON.stringify(manifest)
             const length = Buffer.byteLength(payload)
             res.writeHead(200, {
               'Content-Type': 'application/json; charset=utf-8',
@@ -619,13 +774,10 @@ export function start(config) {
           const path = join(store.storage, storageKey)
           let result
           try {
-            const out = createWriteStream(path, { flags: 'wx', mode: 0o600 })
-            try {
-              await pipeline(req, out)
-            } finally {
-              if (out.bytesWritten > 0) store.traffic.record('files', out.bytesWritten, 0, session.userId)
-            }
-            if (out.bytesWritten !== size) throw new RequestError('Upload incomplete.')
+            await receive(req, path, size, store.checkSpace, (n) =>
+              store.traffic.record('files', n, 0, session.userId),
+            )
+            await refusePictureBomb(path, meta.name, size)
             if (!store.authenticate(bearer)) throw new RequestError('Please sign in again.', 401)
             result = store.send(
               session.userId,
@@ -656,13 +808,9 @@ export function start(config) {
           const upload = await store.addons.reserve(session.userId, meta, size)
           let result
           try {
-            const out = createWriteStream(upload.path, { flags: 'wx', mode: 0o600 })
-            try {
-              await pipeline(req, out)
-            } finally {
-              if (out.bytesWritten > 0) store.traffic.record('files', out.bytesWritten, 0, session.userId)
-            }
-            if (out.bytesWritten !== size) throw new RequestError('Upload incomplete.')
+            await receive(req, upload.path, size, store.checkSpace, (n) =>
+              store.traffic.record('files', n, 0, session.userId),
+            )
             if (!store.authenticate(bearer)) throw new RequestError('Please sign in again.', 401)
             result = await upload.finish()
           } catch (e) {
@@ -675,7 +823,7 @@ export function start(config) {
         }
         const body = await readJson(
           req,
-          action === 'send' || action === 'uploadPicture' || action === 'admin'
+          action === 'send' || action === 'uploadPicture' || (action === 'admin' && store.panel(session))
             ? MAX_BODY
             : action === 'diagReport'
               ? 131072
@@ -683,6 +831,8 @@ export function start(config) {
           (n) => {
             reqBytes = n
           },
+          bodies,
+          session.userId,
         )
         const category =
           action === 'uploadPicture' ||
@@ -700,7 +850,15 @@ export function start(config) {
         }
         // A slow upload can finish after the sender has signed out.
         if (!store.authenticate(bearer)) throw new RequestError('Please sign in again.', 401)
+        // The answers of several megabytes wait for their turn, and a reader that stopped is dropped.
+        if (['download', 'musicTrack', 'file', 'picture'].includes(action)) {
+          const leave = await fileLane(session.userId)
+          if (res.destroyed) return leave()
+          res.once('close', leave)
+          res.setTimeout(60000, () => res.destroy())
+        }
         if (action === 'download' || action === 'musicTrack') {
+          store.allow('read', session.userId)
           const file =
             action === 'download'
               ? store.download(session.userId, body.messageId)
@@ -759,7 +917,8 @@ export function start(config) {
         ws.on('error', () => ws.terminate())
         store.fleet.attach(ws, secret, access, streamStopped)
       })
-    } else if (path === '/ws') wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws))
+    } else if (path === '/ws')
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, relay.address(req.socket)))
     else if (/^\/rtc(?:\/v1)?$/.test(path)) rtc.upgrade(req, socket, head).catch(() => socket.destroy())
     else socket.destroy()
   })

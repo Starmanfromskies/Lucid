@@ -86,15 +86,26 @@ export function exceeds(track: Track, grant: CallGrant) {
 
 type Options = {
   rooms: Pick<RoomServiceClient, 'listParticipants' | 'updateParticipant'>
-  /** Asks the core again. Falsy while the answer is unknown, for example without a link to the core. */
+  /**
+   * Asks the core again. Null when the core says that this member may not be in the room. False while
+   * the answer is unknown, for example without a link to the core, which never ends a call.
+   */
   access: (uid: number, cid: number) => unknown
   onStopped?: (uid: number, cid: number, grant: CallGrant) => void
+  onDenied?: (uid: number, cid: number) => void
   intervalMs?: number
   /** How long a stopped member cannot publish that source again. */
   pauseMs?: number
 }
 
-export function callGuard({ rooms, access, onStopped, intervalMs = 8000, pauseMs = 60000 }: Options) {
+export function callGuard({
+  rooms,
+  access,
+  onStopped,
+  onDenied,
+  intervalMs = 8000,
+  pauseMs = 60000,
+}: Options) {
   type Member = {
     uid: number
     cid: number
@@ -176,7 +187,9 @@ export function callGuard({ rooms, access, onStopped, intervalMs = 8000, pauseMs
           if (!m.paused || m.paused.until <= Date.now()) members.delete(key)
           return
         }
-        const grant = parseGrant(((await access(m.uid, m.cid)) as any)?.grant)
+        const answer = await access(m.uid, m.cid)
+        if (answer === null && m.links > 0) return onDenied?.(m.uid, m.cid)
+        const grant = parseGrant((answer as any)?.grant)
         if (grant) m.grant = grant
         if (m.links > 0) await apply(m)
       }),

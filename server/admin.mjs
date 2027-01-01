@@ -149,14 +149,7 @@ export function administration({
     }
   }
   function end(uid) {
-    for (const { id: cid } of all(
-      "SELECT id FROM channels WHERE type!='text' AND (a=? OR b=? OR serverId IN (SELECT serverId FROM members WHERE userId=?))",
-      uid,
-      uid,
-      uid,
-    )) {
-      if (events.inRoom(uid, cid) || fleet.allowed(uid, cid, fleet.assigned(cid))) events.kick(uid, [cid])
-    }
+    events.endCalls(uid)
     for (const row of all('DELETE FROM sessions WHERE userId=? RETURNING hash', uid)) events.logout(row.hash)
   }
   async function admin(session, b) {
@@ -505,11 +498,9 @@ export function administration({
         case 'unlock':
           unlock(user.username)
           break
-        case 'disconnect': {
-          const cid = events.presence(uid).voice?.voiceId
-          if (cid) events.kick(uid, [cid])
+        case 'disconnect':
+          events.endCalls(uid)
           break
-        }
         case 'suspend':
           check(uid !== owner(), 'Cannot suspend the Lucid owner.')
           run('INSERT OR IGNORE INTO suspended VALUES(?)', uid)

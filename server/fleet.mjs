@@ -509,7 +509,14 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
           socket.send(JSON.stringify({ type: 'ack', relay: 1 }))
         } else if (m.type === 'access' && Number.isSafeInteger(m.uid) && Number.isSafeInteger(m.cid)) {
           const answer = access(m.uid, m.cid, nid)
-          socket.send(JSON.stringify({ request: m.request, allowed: !!answer, grant: answer?.grant }))
+          socket.send(
+            JSON.stringify({
+              request: m.request,
+              allowed: !!answer,
+              denied: answer === null,
+              grant: answer?.grant,
+            }),
+          )
         } else if (m.type === 'streamStopped' && access(m.uid, m.cid, nid)) {
           streamStopped?.(m.uid, m.cid, { height: Number(m.height) || 0, mbps: Number(m.mbps) || 0 })
         }
@@ -545,6 +552,12 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
         room?.gateways.delete(uid)
       }
     }
+  }
+  /** The rooms this member was let into. */
+  const roomsOf = (uid) => [...rooms].filter(([, room]) => room.members.has(uid)).map(([cid]) => cid)
+  // Gateways before core 1.0.54 ignore this. They still get a kick for each room known here.
+  function kickAll(uid, except) {
+    for (const nid of peers.keys()) command(nid, { type: 'kickAll', uid, except })
   }
   function active(cid) {
     const room = rooms.get(cid)
@@ -1015,6 +1028,8 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
   return {
     select,
     allowed,
+    roomsOf,
+    kickAll,
     release,
     assigned,
     command,

@@ -1,6 +1,6 @@
 {
   "private": true,
-  "version": "1.0.53",
+  "version": "1.0.54",
   "type": "module",
   "dependencies": {
     "livekit-server-sdk": "2.20.2",

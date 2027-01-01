@@ -175,7 +175,8 @@ test('the size in the video counts and not the announced one', async (t) => {
 test('a changed lock reaches a call in progress and an unknown answer changes nothing', async (t) => {
   const { state, rooms } = room()
   let answer = { grant: grantFor(features()) }
-  const guard = callGuard({ rooms, access: async () => answer })
+  const denied = []
+  const guard = callGuard({ rooms, access: async () => answer, onDenied: (...who) => denied.push(who) })
   t.after(guard.stop)
   guard.enter(7, 9, answer.grant, {})
   await guard.refresh()
@@ -197,6 +198,12 @@ test('a changed lock reaches a call in progress and an unknown answer changes no
   answer = { grant: grantFor(features()) }
   await guard.refresh()
   assert.deepEqual(state.updates.at(-1).canPublishSources, [])
+  assert.deepEqual(denied, [])
+
+  // A clear no of the core ends the call.
+  answer = null
+  await guard.refresh()
+  assert.deepEqual(denied, [[7, 9]])
 })
 
 test('a member of an older core without grants is never touched', async (t) => {

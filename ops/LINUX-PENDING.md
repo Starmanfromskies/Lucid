@@ -6,7 +6,7 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | --- | --- |
 | Last published Linux version | 1.0.50 |
 | Newest Windows version when this was written | 1.0.58 |
-| Core | 1.0.53 |
+| Core | 1.0.54 |
 
 ## While the hold lasts
 

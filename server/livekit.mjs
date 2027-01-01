@@ -2,6 +2,16 @@ import { request as upstreamRequest } from 'node:http'
 import { RoomServiceClient, TokenVerifier } from 'livekit-server-sdk'
 import { callGuard, tokenFits } from './callGuard.mts'
 
+// LiveKit reads a URL by other rules than we do: it skips a part with ';' and reads on after '#'.
+// It must never see the original text, or a second token hidden in there passes our check.
+// The result holds only what was read here, written out again with every such sign encoded.
+function signaling(req) {
+  const { pathname, searchParams } = new URL(req.url, 'https://localhost')
+  const tokens = searchParams.getAll('access_token')
+  if (tokens.length > 1 || (tokens[0] && !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(tokens[0]))) throw Error()
+  return { token: tokens[0], path: pathname + '?' + searchParams }
+}
+
 // LiveKit accepts signaling on a private HTTP port. Forward only signaling,
 // never the server administration routes or arbitrary request headers.
 export function livekit(config, store, onTraffic) {
@@ -12,19 +22,27 @@ export function livekit(config, store, onTraffic) {
     rooms,
     access: store.voiceAccess,
     onStopped: store.streamStopped,
+    // Lost the membership or the account, whatever their app reports about the call.
+    onDenied: (uid, cid) => kick(uid, [cid]),
     intervalMs: Number(config.CALL_CHECK_MS) || undefined,
   })
-  const params = (req) => ({
+  const params = (req, path) => ({
     hostname: '127.0.0.1',
     port,
-    path: req.url,
+    path,
     method: 'GET',
     agent: false,
     headers: { 'X-Forwarded-For': req.socket.remoteAddress, 'X-Forwarded-Proto': 'https' },
   })
 
   function validate(req, res) {
-    const upstream = upstreamRequest(params(req), (response) => {
+    let path
+    try {
+      path = signaling(req).path
+    } catch {
+      return res.writeHead(400).end()
+    }
+    const upstream = upstreamRequest(params(req, path), (response) => {
       res.writeHead(response.statusCode, { 'Content-Type': response.headers['content-type'] || 'text/plain' })
       response.pipe(res)
       if (onTraffic) response.on('data', (c) => onTraffic(0, c.length, null))
@@ -42,10 +60,12 @@ export function livekit(config, store, onTraffic) {
     // channel or a block between the two people in a direct call.
     let uid = null
     let leave = () => {}
+    let path
     try {
-      const params = new URL(req.url, 'https://localhost').searchParams
-      const token = params.get('access_token')
-      if (!token || params.getAll('access_token').length !== 1) throw Error()
+      const asked = signaling(req)
+      const { token } = asked
+      path = asked.path
+      if (!token) throw Error()
       const claims = await verify.verify(token)
       const channelId = Number(/^channel-(\d+)$/.exec(claims.video?.room)?.[1])
       const parsedUid = Number(claims.sub)
@@ -60,7 +80,7 @@ export function livekit(config, store, onTraffic) {
       client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
-    const options = params(req)
+    const options = params(req, path)
     Object.assign(options.headers, { Connection: 'Upgrade', Upgrade: 'websocket' })
     for (const [k, v] of Object.entries(req.headers)) {
       if (k.startsWith('sec-websocket-')) options.headers[k] = v
@@ -105,11 +125,24 @@ export function livekit(config, store, onTraffic) {
       })
     }
   }
+  // Ends every call of one member on this call server. It asks LiveKit for the open rooms, because
+  // neither the app nor the signaling connection has to tell the truth about a running call.
+  async function kickAll(uid, except) {
+    try {
+      const open = (await rooms.listRooms()).map((room) => Number(/^channel-(\d+)$/.exec(room.name)?.[1]))
+      kick(
+        uid,
+        open.filter((cid) => cid && cid !== except),
+      )
+    } catch (e) {
+      console.warn('LiveKit room list failed.', e?.code)
+    }
+  }
   // Disconnects everyone in a deleted channel or a blocked direct call.
   function closeRoom(cid) {
     rooms.deleteRoom(`channel-${cid}`).catch((e) => {
       if (e.code !== 'not_found' && e.status !== 404) console.warn('LiveKit room removal failed.', e.code)
     })
   }
-  return { validate, upgrade, kick, closeRoom, refresh: guard.refresh, stop: guard.stop }
+  return { validate, upgrade, kick, kickAll, closeRoom, refresh: guard.refresh, stop: guard.stop }
 }

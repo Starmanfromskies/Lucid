@@ -12,7 +12,8 @@ import { createAddons } from './addons.mts'
 import { grantFor, tokenSources } from './callGuard.mts'
 import { createPortal } from './portal.mjs'
 import { createCoreTraffic } from './traffic.mjs'
-import { MAX_OWNED_SERVERS, MAX_SERVER_CHANNELS } from './limits.mts'
+import { MAX_OWNED_SERVERS, MAX_SERVER_CHANNELS, MAX_UPLOADS } from './limits.mts'
+import { isPictureName, tooLarge } from './pictures.mts'
 import { statfsSync } from 'node:fs'
 import { mkdir, statfs, unlink } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
@@ -29,6 +30,8 @@ function byteLimit(value, fallback) {
     ? n
     : fallback
 }
+export const PICTURE_TOO_LARGE =
+  'This picture has too many pixels to open safely for everyone. Make it smaller and send it again.'
 const gigabytes = (n) => (n >= 1e9 ? `${Number((n / 1e9).toFixed(1))} GB` : `${Math.ceil(n / 1e6)} MB`)
 
 export class RequestError extends Error {
@@ -46,7 +49,9 @@ function id(value) {
 }
 function text(value, max = 48, min = 1) {
   requireValue(typeof value === 'string' && !value.includes('\0'))
-  value = value.trim()
+  // Signs that turn the reading direction can disguise a name, a link or the end of a filename.
+  // Persian needs none of them. The zero width non-joiner stays.
+  value = value.replace(/[\u202a-\u202e\u2066-\u2069]/g, '').trim()
   requireValue(value.length >= min && value.length <= max, `Enter ${min}–${max} characters.`)
   return value
 }
@@ -389,6 +394,16 @@ export function createStore(config, events) {
   }
   const blocked = (x, y) =>
     !!get('SELECT 1 FROM blocks WHERE (userId=? AND blockedId=?) OR (userId=? AND blockedId=?)', x, y, y, x)
+  /** They share a server, a conversation or a friend request, or one of them blocked the other. */
+  const related = (x, y) =>
+    !!get(
+      `SELECT 1 WHERE EXISTS(SELECT 1 FROM members a JOIN members b USING(serverId) WHERE a.userId=?1 AND b.userId=?2)
+       OR EXISTS(SELECT 1 FROM friends WHERE a=min(?1,?2) AND b=max(?1,?2))
+       OR EXISTS(SELECT 1 FROM channels WHERE a=min(?1,?2) AND b=max(?1,?2))
+       OR EXISTS(SELECT 1 FROM blocks WHERE (userId=?1 AND blockedId=?2) OR (userId=?2 AND blockedId=?1))`,
+      x,
+      y,
+    )
   const blockedChannel = (c) => c.type === 'dm' && blocked(c.a, c.b)
   // Media signaling for a direct call also stops while either side blocks the other.
   function voiceAccess(uid, cid) {
@@ -454,16 +469,27 @@ export function createStore(config, events) {
       outgoing = []
     for (const { a, b, sender } of all('SELECT * FROM friends WHERE a=? OR b=?', me, me)) {
       const uid = a === me ? b : a
-      known.add(uid)
+      // Someone who has not accepted yet shows only a name and a picture, see below.
+      if (sender !== me) known.add(uid)
       const list = sender === null ? friends : sender === me ? outgoing : incoming
       list.push(uid)
     }
     const blocks = all('SELECT blockedId FROM blocks WHERE userId=? ORDER BY blockedId', me).map(
       (r) => r.blockedId,
     )
-    for (const uid of blocks) known.add(uid)
-    const users = [...known].map((uid) => {
+    const strangers = new Set([...blocks, ...outgoing].filter((uid) => !known.has(uid)))
+    const users = [...known, ...strangers].map((uid) => {
       const { user } = looks.card(uid)
+      if (strangers.has(uid))
+        return {
+          ...user,
+          status: '',
+          online: false,
+          voiceId: null,
+          streaming: false,
+          muted: false,
+          deafened: false,
+        }
       const { online, voice, game, listening } = events.presence(uid)
       const showActivity = uid === me || !blocked(me, uid)
       const visible = voice && access(me, voice.voiceId) && access(uid, voice.voiceId)
@@ -482,18 +508,22 @@ export function createStore(config, events) {
         ...(visible && voice),
       }
     })
-    const view = looks.decorate(me, {
+    const view = looks.decorate(
       me,
-      users,
-      servers,
-      dms,
-      friends,
-      incoming,
-      outgoing,
-      blocked: blocks,
-      nodes: fleet.publicNodes(),
-      subscriptions: subscriptions.mine(me),
-    })
+      {
+        me,
+        users,
+        servers,
+        dms,
+        friends,
+        incoming,
+        outgoing,
+        blocked: blocks,
+        nodes: fleet.publicNodes(),
+        subscriptions: subscriptions.mine(me),
+      },
+      strangers,
+    )
     return addons.decorate(me, view)
   }
 
@@ -565,6 +595,7 @@ export function createStore(config, events) {
           bytes.length <= 8 * 1024 * 1024 && bytes.toString('base64') === data,
           'Invalid attachment or size exceeds 8 MiB.',
         )
+        requireValue(!isPictureName(name) || !tooLarge(bytes), PICTURE_TOO_LARGE, 413)
         checkQuota(me, bytes.length)
         checkSpace(statfsSync(dirname(config.DB)), bytes.length)
       }
@@ -594,7 +625,7 @@ export function createStore(config, events) {
   // Checked before a large upload streams to disk. The returned function
   // releases the reservation once the upload has been stored or refused.
   const uploading = new Map()
-  let uploadingTotal = 0
+  const uploads = new Map()
   function checkQuota(uid, size) {
     const quota = byteLimit(config.USER_QUOTA_BYTES, 10e9)
     const used =
@@ -610,9 +641,11 @@ export function createStore(config, events) {
       413,
     )
   }
-  function checkSpace({ bavail, bsize }, size) {
+  // Unfinished uploads of others do not count, or a few idle ones could stop everybody.
+  // Instead a large upload asks again while it arrives, see `index.mjs`.
+  function checkSpace({ bavail, bsize }, size = 0) {
     requireValue(
-      Number(bavail) * Number(bsize) - uploadingTotal - size >= byteLimit(config.MIN_FREE_BYTES, 2e9),
+      Number(bavail) * Number(bsize) - size >= byteLimit(config.MIN_FREE_BYTES, 2e9),
       'The server is running low on storage space. Try a smaller file or try again later.',
       507,
     )
@@ -624,10 +657,15 @@ export function createStore(config, events) {
     requireValue(!blockedChannel(c), 'You cannot message this user.', 403)
     await mkdir(storage, { recursive: true })
     const disk = await statfs(storage)
+    requireValue(
+      (uploads.get(uid) ?? 0) < MAX_UPLOADS,
+      `You can upload ${MAX_UPLOADS} large files at the same time. Wait for one to finish.`,
+      429,
+    )
     checkQuota(uid, size)
     checkSpace(disk, size)
     uploading.set(uid, (uploading.get(uid) ?? 0) + size)
-    uploadingTotal += size
+    uploads.set(uid, (uploads.get(uid) ?? 0) + 1)
     let released = false
     return () => {
       if (released) return
@@ -635,7 +673,9 @@ export function createStore(config, events) {
       const left = uploading.get(uid) - size
       if (left > 0) uploading.set(uid, left)
       else uploading.delete(uid)
-      uploadingTotal -= size
+      const open = uploads.get(uid) - 1
+      if (open) uploads.set(uid, open)
+      else uploads.delete(uid)
     }
   }
   async function messageAction(me, action, body) {
@@ -719,12 +759,14 @@ export function createStore(config, events) {
     'diagReport',
     'uploadPicture',
   ])
+  const reads = new Set(['picture', 'file', 'messages', 'voice', 'musicLibrary'])
   async function api(session, action, body, via) {
     const { userId: me } = session
     let result = {}
     if (action in ruleFor) allow(ruleFor[action], me)
     else if (!quiet.has(action)) allow('change', me)
-    if (action === 'messages' && body.search) allow('search', me)
+    if (reads.has(action)) allow('read', me)
+    if (action === 'messages' && (body.search || body.pinned)) allow('search', me)
     const before = quiet.has(action) || action in ruleFor ? null : audience(me)
     switch (action) {
       case 'admin':
@@ -733,10 +775,7 @@ export function createStore(config, events) {
         run('DELETE FROM sessions WHERE hash=?', session.hash)
         const remaining = get('SELECT 1 FROM sessions WHERE userId=? AND expires>?', me, Date.now())
         events.logout(session.hash)
-        if (!remaining) {
-          const voiceId = events.presence(me).voice?.voiceId
-          if (voiceId) events.kick(me, [voiceId])
-        }
+        if (!remaining) events.endCalls(me)
         return
       }
       case 'logoutAll': {
@@ -745,8 +784,7 @@ export function createStore(config, events) {
           run('DELETE FROM sessions WHERE userId=?', me)
           return rows
         })
-        const voiceId = events.presence(me).voice?.voiceId
-        if (voiceId) events.kick(me, [voiceId])
+        events.endCalls(me)
         for (const { hash } of hashes) events.logout(hash)
         return
       }
@@ -779,6 +817,8 @@ export function createStore(config, events) {
           run('DELETE FROM sessions WHERE userId=? AND hash!=?', me, session.hash)
           return rows
         })
+        // Someone with the old password may be in a call. The call of this session goes on.
+        events.endCalls(me, events.voiceOf(session.hash))
         for (const row of others) events.logout(row.hash)
         return
       }
@@ -996,6 +1036,8 @@ export function createStore(config, events) {
         requireValue(uid !== me && get('SELECT id FROM users WHERE id=?', uid), 'Choose another user.')
         const a = Math.min(me, uid),
           b = Math.max(me, uid)
+        // User IDs are consecutive. Nobody may walk through them to list the members of Lucid.
+        requireValue(!body.block || related(me, uid), 'Choose another user.')
         if (!body.block) {
           run('DELETE FROM blocks WHERE userId=? AND blockedId=?', me, uid)
           break
@@ -1164,6 +1206,9 @@ export function createStore(config, events) {
     entitlements,
     subscriptions,
     addons,
+    allow,
+    checkSpace: async () => checkSpace(await statfs(dirname(config.DB))),
+    panel: (session) => !!get('SELECT 1 FROM admin_sessions WHERE hash=?', session.hash),
     callGrant,
     traffic,
     portal,
