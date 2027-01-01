@@ -27,6 +27,7 @@ const types = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 }
 const hidden = new Set(['serve.mjs', 'tools', 'README.md'])
 const headers = {
@@ -199,13 +200,24 @@ function cacheFor(ext) {
   return ext === '.html' || ext === '.json' ? 'no-cache' : 'public, max-age=3600'
 }
 
+/** The English title, description and share texts for ?lang=en. Apps that show a shared link run no script. */
+function englishHead(html) {
+  const end = html.indexOf('</head>')
+  const head = html
+    .slice(0, end)
+    .replace(/<title data-en="([^"]*)">([^<]*)<\/title>/, '<title data-fa="$2" data-en="$1">$1</title>')
+    .replace(/(content|href)="([^"]*)" data-en="([^"]*)"/g, '$1="$3" data-fa="$2" data-en="$3"')
+  return head + html.slice(end)
+}
+
 const server = createServer(async (req, res) => {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD', ...headers })
       return res.end()
     }
-    let path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+    const address = new URL(req.url, 'http://x')
+    let path = decodeURIComponent(address.pathname)
     if (path === '/app' || path.startsWith('/app/')) {
       const worker = path === '/app/sw.js'
       res.writeHead(worker ? 200 : 410, {
@@ -229,14 +241,16 @@ const server = createServer(async (req, res) => {
     const info = await stat(file)
     if (!info.isFile()) throw Object.assign(new Error(), { code: 'ENOENT' })
     const ext = extname(file).toLowerCase()
+    const english = path === '/index.html' && address.searchParams.get('lang') === 'en'
+    const body = english ? Buffer.from(englishHead(await readFile(file, 'utf8'))) : null
     res.writeHead(200, {
       'Content-Type': types[ext] || 'application/octet-stream',
-      'Content-Length': info.size,
+      'Content-Length': body ? body.length : info.size,
       'Cache-Control': cacheFor(ext),
       'Last-Modified': info.mtime.toUTCString(),
       ...headers,
     })
-    res.end(req.method === 'HEAD' ? undefined : await readFile(file))
+    res.end(req.method === 'HEAD' ? undefined : (body ?? (await readFile(file))))
   } catch (error) {
     if (res.headersSent) return res.destroy()
     const missing = error.code === 'ENOENT' || error instanceof URIError

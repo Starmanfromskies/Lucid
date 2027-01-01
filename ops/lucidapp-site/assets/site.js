@@ -21,26 +21,37 @@
       const [attr, key] = pair.split('=')
       fa[key] ??= el.getAttribute(attr)
     }
-  fa['meta.title'] = document.title
-  fa['meta.desc'] = $('meta[name="description"]')?.content || ''
+  // Texts for search engines and shared links. The English ones are in data-en.
+  const valueOf = (el) => (el.tagName === 'TITLE' ? 'textContent' : el.tagName === 'LINK' ? 'href' : 'content')
+  const heads = $$('head [data-en]').map((el) => {
+    // serve.mjs has already swapped the two when the address asks for English.
+    return { el, fa: el.dataset.fa ?? el[valueOf(el)], en: el.dataset.en }
+  })
 
   const en = {
-    'meta.title': 'Lucid — Your squad’s cozy gaming hub for voice, streams & chat',
-    'meta.desc':
-      'Lucid is a featherweight app for Windows and Linux: crystal voice with neural keyboard filtering, joinable pop-out game streams with separate audio, smart low-ping relay, and snappy chat.',
     skip: 'Skip to content',
     'nav.label': 'Sections',
     'nav.menu': 'Menu',
     'nav.privacy': 'Privacy',
-    'hero.p4': 'End-to-end encrypted',
-    'sec.title': 'Your privacy matters',
-    'sec.lead': 'Your messages, files, calls and streams are end-to-end encrypted. Even we cannot open them.',
+    'sec.title': 'Your conversations, only for you',
+    'sec.lead':
+      'Messages, files, voice calls, cameras and screen shares in Lucid are end-to-end encrypted. Everything locks on your PC and opens only for the people in that conversation. Even we cannot read or hear it.',
     'sec.you': 'You',
     'sec.server': 'Your team’s private server',
     'sec.message': 'Be ready at 9',
-    'sec.p1': 'End-to-end encryption',
-    'sec.p1b':
-      'Conversations lock on your PC and open only for the people in them. Keys are protected with <bdi>X25519</bdi> and <bdi>ML-KEM-768</bdi>, and every call gets new ones.',
+    'sec.calls': 'New keys for every call',
+    'sec.callsb': 'Every call has its own keys, and they change whenever somebody leaves.',
+    'sec.future': 'Ready for the future',
+    'sec.futureb':
+      'Conversation keys are protected by <bdi>X25519</bdi> combined with <bdi>ML-KEM-768</bdi>, a method designed to resist quantum computers.',
+    'sec.device': 'New PC, same conversations',
+    'sec.deviceb':
+      'Sign in with your username and password to open your conversations. If you forget the password, your 30-character recovery key brings them back.',
+    'sec.verify': 'See for yourself',
+    'sec.verifyb': 'Compare the safety number with your friend to know that nobody is between you.',
+    'sec.promise': 'You first, features second',
+    'sec.promiseb':
+      'Nothing matters more to the Lucid team than <b>your privacy</b> and <b>making it easy for Iranian gamers to reach their friends</b>, so playing together feels better. For us, this comes before every feature in Lucid.',
     'sec.p2': 'No email or phone number',
     'sec.p2b': 'You are not asked for contact details to create an account.',
     'sec.p3': 'Processed on your own PC',
@@ -53,9 +64,6 @@
     'hero.title': '<b class="hero-name">Lucid</b> means',
     'hero.lead':
       'Hear your teammates clearly, watch their game live, and stay in sync.',
-    'hero.p1': 'Smart noise cancellation',
-    'hero.p2': 'Pop-out streams',
-    'hero.p3': 'Low-ping connection',
     'hero.cta': 'Download for Linux & Windows',
     'features.title': 'Why Lucid?',
     'features.lead': 'The essential tools for team communication, with a standard account and no ads.',
@@ -73,16 +81,13 @@
       'Reply, react, pin and edit with a right-click, and share files, screenshots and clips.',
     'f.route.title': 'The most stable route',
     'f.route.body':
-      'Routes are checked before you sign in, and the stable one with the lowest ping is chosen, with or without a VPN.',
+      'Routes are checked before you sign in, and the stable one with the lowest ping is chosen.',
     'f.servers.title': 'A private server for your team',
     'f.servers.body':
       'Create text and voice channels and add teammates with an invite code. Special roles are optional.',
     'f.profile.title': 'Show what you are playing',
     'f.profile.body':
       'Steam, Epic, GOG and Linux games are detected on your own PC and shown on your profile.',
-    'f.updates.title': 'Automatic, signed updates',
-    'f.updates.body':
-      'Every version is verified with <bdi>Ed25519</bdi> and <bdi>SHA-256</bdi> before it is installed, on Windows and Linux.',
     'viz.chat1': 'One more round?',
     'viz.chat2': 'I’m ready',
     'viz.chat3': 'Let’s start, then',
@@ -109,7 +114,7 @@
     'dl.linux.title': 'Linux',
     'dl.linux.req': 'x64 · Debian / Ubuntu or AppImage',
     'dl.linux.more': 'Install guide and terminal commands',
-    'dl.linux.n1': 'Updates are signed with Ed25519 and installed from inside the app.',
+    'dl.linux.n1': 'Updates are installed from inside the app.',
     'dl.linux.n2': 'Supports PipeWire and Wayland, XDG autostart, and the desktop keyring.',
     'dl.source': 'All official versions are also available on Lucid’s GitHub Releases page.',
     'v.title': 'All versions',
@@ -124,7 +129,7 @@
     q3: 'Is the app available in Persian?',
     a3: 'The app interface is currently in English, but Persian text, names and statuses are shown right-to-left and clearly in chat and profiles.',
     q4: 'How do updates work?',
-    a4: 'Lucid checks for a new version when it starts and verifies its <bdi>Ed25519</bdi> signature and <bdi>SHA-256</bdi> checksum before installing. To install, open <kbd>Settings → About</kbd> and choose <kbd>Install &amp; restart</kbd>.',
+    a4: 'Lucid checks for a new version when it starts. To install, open <kbd>Settings → About</kbd> and choose <kbd>Install &amp; restart</kbd>.',
     q5: 'Are messages end-to-end encrypted?',
     a5: 'Yes. Messages, files, calls and streams are end-to-end encrypted from version 1.0.61 on. The server sees only things like the sender, time, size, reactions and profiles. Older messages and songs of the music bot are not included. Choose a strong password, because it opens your chats on a new PC.',
     q6: 'Is there a Mac or mobile version?',
@@ -320,6 +325,22 @@
   }
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(rotate, 3800)
 
+  // The questions for search engines always say what the page says.
+  function describeFaq() {
+    const holder = $('#structured-data')
+    if (!holder) return
+    const data = JSON.parse(holder.textContent)
+    const faq = data['@graph'].find((part) => part['@type'] === 'FAQPage')
+    const say = (key) => $(`[data-i18n="${key}"]`, $('.ask-body')).textContent.replace(/\s+/g, ' ').trim()
+    faq.inLanguage = lang
+    faq.mainEntity = faq.mainEntity.map((_, i) => ({
+      '@type': 'Question',
+      name: say('q' + (i + 1)),
+      acceptedAnswer: { '@type': 'Answer', text: say('a' + (i + 1)) },
+    }))
+    holder.textContent = JSON.stringify(data)
+  }
+
   function applyLang() {
     root.lang = lang
     root.dir = lang === 'fa' ? 'rtl' : 'ltr'
@@ -333,9 +354,8 @@
         const [attr, key] = pair.split('=')
         if (dict[key] != null) el.setAttribute(attr, dict[key])
       }
-    document.title = dict['meta.title']
-    const metaDesc = $('meta[name="description"]')
-    if (metaDesc) metaDesc.content = dict['meta.desc']
+    for (const head of heads) head.el[valueOf(head.el)] = head[lang]
+    describeFaq()
     for (const b of $$('[data-lang-toggle]')) {
       b.textContent = t('langLabel')
       b.lang = lang === 'fa' ? 'en' : 'fa'
@@ -1203,8 +1223,9 @@
       seen.observe(card)
       card.addEventListener('pointermove', (e) => {
         const box = card.getBoundingClientRect()
-        card.style.setProperty('--mx', `${e.clientX - box.left}px`)
-        card.style.setProperty('--my', `${e.clientY - box.top}px`)
+        const zoom = card.currentCSSZoom ?? 1
+        card.style.setProperty('--mx', `${(e.clientX - box.left) / zoom}px`)
+        card.style.setProperty('--my', `${(e.clientY - box.top) / zoom}px`)
       })
     }
   }
@@ -1314,7 +1335,196 @@
     ).observe(end)
   }
 
+  /* ---------- one section per screen ---------- */
+
+  // A turn of the wheel or a key moves to the next section. Phones and small windows scroll as usual.
+  function setupPages() {
+    const pages = $$('.hero, .section, .foot')
+    const pager = $('.pager')
+    const still = matchMedia('(prefers-reduced-motion: reduce)')
+    const wide = matchMedia('(min-width: 1000px) and (min-height: 560px) and (hover: hover) and (pointer: fine)')
+    const SMALLEST = 0.78
+    const MOVE = 900
+    let frame = 0
+    let active = -1
+
+    const dots = pages.map((page, i) => {
+      const dot = h('button', { type: 'button', tabindex: '-1' })
+      dot.append(h('i'))
+      dot.addEventListener('click', () => moveTo(topOf(i)))
+      return dot
+    })
+    pager.append(...dots)
+
+    const end = () => root.scrollHeight - innerHeight
+    const topOf = (i) => (i ? Math.min(end(), pages[i].getBoundingClientRect().top + scrollY) : 0)
+
+    // A section taller than the screen gets more than one stop.
+    function stops() {
+      const all = []
+      for (const [i, page] of pages.entries()) {
+        const top = topOf(i)
+        const extra = page.getBoundingClientRect().bottom + scrollY - innerHeight - top
+        const parts = extra > 8 ? Math.ceil(extra / (innerHeight * 0.75)) : 0
+        for (let n = 0; n <= parts; n++) all.push(Math.min(end(), top + (parts && (extra * n) / parts)))
+      }
+      return all
+    }
+
+    function mark() {
+      const middle = innerHeight / 2
+      let now = pages.findLastIndex((page) => page.getBoundingClientRect().top <= middle)
+      if (now < 0) now = 0
+      if (now === active) return
+      active = now
+      for (const [i, page] of pages.entries()) {
+        page.classList.toggle('on', i === now)
+        dots[i].classList.toggle('on', i === now)
+      }
+    }
+
+    function moveTo(to) {
+      cancelAnimationFrame(frame)
+      frame = 0
+      if (still.matches) return scrollTo({ top: to, behavior: 'instant' })
+      const from = scrollY
+      const start = performance.now()
+      const step = (now) => {
+        const t = Math.min(1, Math.max(0, (now - start) / MOVE))
+        const eased = t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2
+        scrollTo({ top: from + (to - from) * eased, behavior: 'instant' })
+        frame = t < 1 ? requestAnimationFrame(step) : 0
+        if (!frame) arrived = now
+      }
+      frame = requestAnimationFrame(step)
+    }
+
+    function turn(forward) {
+      const y = scrollY
+      const to = forward ? stops().find((stop) => stop > y + 4) : stops().findLast((stop) => stop < y - 4)
+      if (to !== undefined) moveTo(to)
+    }
+
+    const paged = () => root.classList.contains('paged')
+    // Lists inside the page keep their own scrolling.
+    const scrollsInside = (el, down) => {
+      for (; el && el !== document.body; el = el.parentElement) {
+        if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue
+        if (down ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true
+      }
+      return false
+    }
+
+    let arrived = 0
+    let lastWheel = 0
+    let lastSize = 0
+    addEventListener(
+      'wheel',
+      (e) => {
+        if (!paged() || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+        if (!frame && scrollsInside(e.target, e.deltaY > 0)) return
+        e.preventDefault()
+        const now = performance.now()
+        const size = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 33 : 1)
+        // A touchpad keeps sending ever smaller steps after the fingers have left it.
+        const fresh =
+          now - lastWheel > 140 || size > lastSize * 1.6 + 8 || (size >= lastSize && size >= 80 && now - arrived > 200)
+        lastWheel = now
+        lastSize = size
+        if (!frame && fresh && size > 2 && !$('#intro')) turn(e.deltaY > 0)
+      },
+      { passive: false },
+    )
+
+    addEventListener('keydown', (e) => {
+      if (!paged() || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.target.closest('input, textarea, select, [contenteditable], [role="tab"]')) return
+      if (e.key === ' ' && e.target.closest('button, a, summary')) return
+      const down = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)
+      const up = e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)
+      if (!down && !up) return
+      e.preventDefault()
+      if (!frame && !$('#intro')) turn(down)
+    })
+
+    $('.hero-next').addEventListener('click', () => turn(true))
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('a[href^="#"]')) return
+      cancelAnimationFrame(frame)
+      frame = 0
+    })
+    addEventListener('scroll', mark, { passive: true })
+
+    // Sections a little taller than the screen become smaller until they fit.
+    function fit() {
+      const on = wide.matches
+      const keep = Math.max(0, active)
+      const wasAtTop = on && paged() && Math.abs(topOf(keep) - scrollY) < innerHeight / 2
+      root.classList.toggle('paged', on)
+      for (const page of pages) {
+        if (!page.matches('.section')) continue
+        const wrap = $('.wrap', page)
+        wrap.style.zoom = ''
+        wrap.style.maxWidth = ''
+        if (!on) continue
+        const width = parseFloat(getComputedStyle(wrap).maxWidth)
+        for (let zoom = 1; page.offsetHeight > innerHeight + 1 && zoom > SMALLEST; ) {
+          zoom = Math.max(SMALLEST, zoom - 0.02)
+          wrap.style.zoom = zoom
+          wrap.style.maxWidth = width / zoom + 'px'
+        }
+      }
+      if (wasAtTop && !frame) scrollTo({ top: topOf(keep), behavior: 'instant' })
+      mark()
+    }
+    addEventListener('resize', fit)
+    wide.addEventListener('change', fit)
+    new MutationObserver(fit).observe(root, { attributes: true, attributeFilter: ['lang'] })
+    document.fonts?.ready.then(fit)
+    fit()
+  }
+
+  /* ---------- the promise, told word by word ---------- */
+
+  function tellPromise() {
+    const promise = $('.promise')
+    if (!promise || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Persian letters join, so the text is split into words and never into letters.
+    function split() {
+      let at = 450
+      for (const part of $$('h2, p', promise)) {
+        const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT)
+        const texts = []
+        while (walker.nextNode()) texts.push(walker.currentNode)
+        for (const text of texts) {
+          if (text.parentElement.closest('.word')) continue
+          const pieces = text.data.split(/(\s+)/).map((piece) => {
+            if (!piece.trim()) return piece
+            const time = 75 + piece.length * 20
+            const word = h('span', { class: 'word', style: `--at: ${at}ms; --for: ${time}ms`, text: piece })
+            at += time + (/[.؛;،,]$/.test(piece) ? 320 : 0)
+            return word
+          })
+          text.replaceWith(...pieces)
+        }
+        at += 350
+      }
+    }
+    split()
+    new MutationObserver(split).observe(root, { attributes: true, attributeFilter: ['lang'] })
+    new IntersectionObserver(
+      (entries) => {
+        const { intersectionRatio } = entries[entries.length - 1]
+        if (intersectionRatio >= 0.6) promise.classList.add('telling')
+        else if (!intersectionRatio) promise.classList.remove('telling')
+      },
+      { threshold: [0, 0.6] },
+    ).observe($('p', promise))
+  }
+
   applyLang()
+  tellPromise()
+  setupPages()
   load()
   setupFooter()
   setupQuestions()

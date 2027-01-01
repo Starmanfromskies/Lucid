@@ -348,6 +348,10 @@ PY_CODE
 rc=0
 sync_static_file "index.html" "data-i18n=" || rc=1
 sync_static_file "assets/site.js" "Starmanfromskies/Lucid" || rc=1
+sync_static_file "robots.txt" "Sitemap:" || rc=1
+sync_static_file "sitemap.xml" "<urlset" || rc=1
+sync_static_file "assets/og.png" "PNG" || rc=1
+sync_static_file "assets/icon-180.png" "PNG" || rc=1
 sync_releases || rc=1
 exit "$rc"
 SYNC_SCRIPT

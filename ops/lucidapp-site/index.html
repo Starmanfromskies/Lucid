@@ -3,20 +3,141 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>لوسید — پاتوق گیمری اسکواد؛ ویس کریستالی، استریم روان و چت سریع</title>
-    <meta
-      name="description"
-      content="لوسید اپ دسکتاپ فوق‌سبک ویندوز و لینوکس برای گیمرها و رفقاست: ویس شفاف با حذف نویز هوشمند کیبورد، استریم جوین‌شدنی با پنجره جداگانه و ولوم مستقل، میکسر صدا و چت سریع توی سرورهای خصوصی."
-    />
+    <!-- data-en holds the English text. serve.mjs and site.js put it in place for ?lang=en. -->
+    <title data-en="Lucid | Encrypted voice, streaming and chat for gamers">لوسید | ویس، استریم و چت رمزنگاری‌شده برای گیمرها</title>
+    <meta name="description" content="با لوسید دوستانتان را واضح بشنوید، بازی‌شان را زنده ببینید و راحت چت کنید. رمزنگاری سرتاسری، حذف نویز هوشمند و اتصال کم‌پینگ؛ برای ویندوز و لینوکس." data-en="Hear your friends clearly, watch their games live and chat with ease. End-to-end encryption, smart noise cancellation and low ping, for Windows and Linux." />
+    <link rel="canonical" href="https://lucidapp.ir/" data-en="https://lucidapp.ir/?lang=en" />
+    <link rel="alternate" hreflang="fa" href="https://lucidapp.ir/" />
+    <link rel="alternate" hreflang="en" href="https://lucidapp.ir/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="https://lucidapp.ir/" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#101114" />
     <meta name="color-scheme" content="dark" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Lucid — لوسید" />
-    <meta
-      property="og:description"
-      content="Crystal-clear squad voice, joinable pop-out game streams with separate audio, smart low-ping relay, and snappy chat for Windows and Linux."
-    />
+    <meta property="og:site_name" content="Lucid" />
+    <meta property="og:url" content="https://lucidapp.ir/" data-en="https://lucidapp.ir/?lang=en" />
+    <meta property="og:title" content="لوسید | ویس، استریم و چت رمزنگاری‌شده برای گیمرها" data-en="Lucid | Encrypted voice, streaming and chat for gamers" />
+    <meta property="og:description" content="با لوسید دوستانتان را واضح بشنوید، بازی‌شان را زنده ببینید و راحت چت کنید. رمزنگاری سرتاسری، حذف نویز هوشمند و اتصال کم‌پینگ؛ برای ویندوز و لینوکس." data-en="Hear your friends clearly, watch their games live and chat with ease. End-to-end encryption, smart noise cancellation and low ping, for Windows and Linux." />
+    <meta property="og:locale" content="fa_IR" data-en="en_US" />
+    <meta property="og:locale:alternate" content="en_US" data-en="fa_IR" />
+    <meta property="og:image" content="https://lucidapp.ir/assets/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="لوسید؛ ویس، استریم و چت برای گیمرها" data-en="Lucid: voice, streaming and chat for gamers" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="apple-touch-icon" href="assets/icon-180.png" />
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+    <script type="application/ld+json" id="structured-data">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://lucidapp.ir/#org",
+            "name": "Lucid",
+            "alternateName": "لوسید",
+            "url": "https://lucidapp.ir/",
+            "logo": "https://lucidapp.ir/assets/icon-180.png",
+            "sameAs": [
+              "https://github.com/Starmanfromskies/Lucid"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://lucidapp.ir/#site",
+            "name": "Lucid",
+            "alternateName": [
+              "لوسید",
+              "lucidapp.ir"
+            ],
+            "url": "https://lucidapp.ir/",
+            "inLanguage": [
+              "fa",
+              "en"
+            ],
+            "publisher": {
+              "@id": "https://lucidapp.ir/#org"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://lucidapp.ir/#app",
+            "name": "Lucid",
+            "alternateName": "لوسید",
+            "description": "با لوسید دوستانتان را واضح بشنوید، بازی‌شان را زنده ببینید و راحت چت کنید. رمزنگاری سرتاسری، حذف نویز هوشمند و اتصال کم‌پینگ؛ برای ویندوز و لینوکس.",
+            "url": "https://lucidapp.ir/",
+            "image": "https://lucidapp.ir/assets/og.png",
+            "applicationCategory": "CommunicationApplication",
+            "operatingSystem": "Windows 10, Windows 11, Linux",
+            "downloadUrl": "https://lucidapp.ir/#download",
+            "offers": {
+              "@type": "Offer",
+              "price": 0,
+              "priceCurrency": "USD"
+            },
+            "publisher": {
+              "@id": "https://lucidapp.ir/#org"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://lucidapp.ir/#faq",
+            "inLanguage": "fa",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "حساب عادی چه امکاناتی دارد؟",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "گفتگوی صوتی با حذف نویز، میکسر صدا، استریم در پنجره‌ی جدا، چت، تشخیص بازی و سرور خصوصی. نقش‌های ویژه مثل Plus، Pro و VIP نشان متحرک و امکانات بیشتری دارند."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "چگونه عضو یک سرور شوم؟",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "پس از ساخت حساب، دکمه‌ی + و سپس Join with an invite code را بزنید و کد دعوت را وارد کنید. سرور خودتان را هم می‌توانید بسازید."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "آیا خود برنامه فارسی است؟",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "رابط برنامه در حال حاضر انگلیسی است، اما متن، نام و وضعیت فارسی در چت و پروفایل راست‌به‌چپ و خوانا نمایش داده می‌شود."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "به‌روزرسانی چگونه انجام می‌شود؟",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "لوسید هنگام اجرا نسخه‌ی جدید را بررسی می‌کند. برای نصب، از Settings → About گزینه‌ی Install & restart را بزنید."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "پیام‌ها رمزنگاری سرتاسری دارند؟",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "بله. پیام‌ها، فایل‌ها، تماس‌ها و استریم‌ها از نسخه‌ی ۱.۰.۶۱ رمزنگاری سرتاسری دارند. سرور فقط اطلاعاتی مثل فرستنده، زمان، حجم، واکنش‌ها و پروفایل‌ها را می‌بیند. پیام‌های قدیمی‌تر و آهنگ‌های ربات موسیقی شامل این رمزنگاری نیستند. رمز عبور قوی انتخاب کنید، چون گفتگوهای شما را روی سیستم جدید باز می‌کند."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "نسخه‌ی مک یا موبایل دارد؟",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "در حال حاضر خیر. لوسید برای ویندوز ۱۰ و ۱۱ و لینوکس، هر دو ۶۴ بیتی، منتشر شده است."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="preload" href="fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/site.css?v=20261215c" />
     <style>
@@ -193,21 +314,6 @@
       html[lang='fa'] .hero h1 .rotator {
         font-size: clamp(44px, 5.9vw, 70px);
       }
-      .hero-points {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px 22px;
-        margin-top: 20px;
-        font-size: 15px;
-      }
-      .hero-points li {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .hero-points .ic {
-        color: var(--green);
-      }
       .hero-name,
       .rotator .word {
         display: inline-block;
@@ -365,18 +471,418 @@
       .vault-points {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 32px;
+        gap: 40px 32px;
         margin-top: 44px;
         padding-top: 32px;
         border-top: 1px solid var(--g-line);
       }
-      .vault-points .ic {
-        width: 26px;
-        height: 26px;
+      .promise .wrap {
+        max-width: 1000px;
+        text-align: center;
+      }
+      .promise h2 {
+        color: var(--green);
+        font-size: clamp(19px, 1.8vw, 24px);
+        font-weight: 600;
+      }
+      .promise p {
+        margin-top: 20px;
+        color: var(--quiet);
+        font-size: clamp(22px, 3.1vw, 42px);
+        font-weight: 500;
+        line-height: 1.75;
+        text-wrap: balance;
+      }
+      html[lang='en'] .promise p {
+        line-height: 1.4;
+      }
+      .promise b {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      /* The words fill one after another, in reading order. site.js wraps and times them. */
+      .promise .word {
+        --full: var(--text);
+        padding-block: 0.25em;
+        background: linear-gradient(to right, var(--full) 46%, #ffffff26 54%) 100% 0 / 220% 100% no-repeat;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .promise h2 .word,
+      .promise b .word {
+        --full: var(--green);
+      }
+      html[dir='rtl'] .promise .word {
+        background-image: linear-gradient(to left, var(--full) 46%, #ffffff26 54%);
+        background-position: 0 0;
+      }
+      .promise.telling .word {
+        animation: word-fill var(--for) linear var(--at) both;
+      }
+      html[dir='rtl'] .promise.telling .word {
+        animation-name: word-fill-rtl;
+      }
+      @keyframes word-fill {
+        from {
+          background-position: 100% 0;
+        }
+        to {
+          background-position: 0 0;
+        }
+      }
+      @keyframes word-fill-rtl {
+        from {
+          background-position: 0 0;
+        }
+        to {
+          background-position: 100% 0;
+        }
+      }
+
+      /* One section per screen. site.js adds .paged on computers with a mouse. */
+      .pager,
+      .hero-next {
+        display: none;
+      }
+      html.paged {
+        scroll-padding-top: 0;
+        scrollbar-width: none;
+      }
+      html.paged::-webkit-scrollbar {
+        display: none;
+      }
+      /* The bar becomes smaller after the first section. That must not move the page. */
+      .paged .top {
+        height: 72px;
+      }
+      .paged .hero,
+      .paged .section {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 88px 0 32px;
+        border: 0;
+      }
+      .paged .hero {
+        min-height: calc(100vh - 72px);
+        padding: 24px 0 88px;
+      }
+      .paged .section > .wrap,
+      .paged .hero > .wrap {
+        width: 100%;
+      }
+      .paged .section-download {
+        background: none;
+      }
+      .paged .section-head {
+        margin-bottom: 32px;
+      }
+      .paged .vault {
+        padding-top: 36px;
+      }
+      .paged .vault-points {
+        gap: 28px 32px;
+        margin-top: 28px;
+        padding-top: 28px;
+      }
+      .paged .pt {
+        max-width: 220px;
+      }
+      .paged .why .viz {
+        height: 124px;
+      }
+      .paged .viz-chat {
+        gap: 6px;
+      }
+      .paged .viz-chat span {
+        padding: 4px 13px;
+        font-size: 13px;
+      }
+      .paged .foot {
+        min-height: 100vh;
+      }
+      .paged .pager {
+        position: fixed;
+        inset-inline-end: 14px;
+        top: 50%;
+        z-index: 20;
+        display: grid;
+        transform: translateY(-50%);
+      }
+      .pager button {
+        display: grid;
+        justify-items: end;
+        align-items: center;
+        width: 34px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+      .pager i {
+        width: 12px;
+        height: 3px;
+        border-radius: 3px;
+        background: #ffffff38;
+        transition:
+          width 400ms var(--ease),
+          background 400ms var(--ease);
+      }
+      .pager button:hover i {
+        width: 20px;
+        background: var(--text);
+      }
+      .pager .on i {
+        width: 28px;
+        background: var(--green);
+      }
+      .paged .hero-next {
+        position: absolute;
+        bottom: 24px;
+        left: 50%;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin-left: -22px;
+        border: 0;
+        background: none;
+        color: var(--quiet);
+        cursor: pointer;
+      }
+      .hero-next:hover {
         color: var(--green);
       }
+      .hero-next .ic {
+        width: 26px;
+        height: 26px;
+      }
+      @media (max-height: 800px) {
+        .paged .section {
+          padding: 76px 0 20px;
+        }
+        .paged .section-head {
+          margin-bottom: 20px;
+        }
+        .paged .vault {
+          padding: 24px 32px 20px;
+        }
+        .paged .vault-points {
+          gap: 18px 32px;
+          margin-top: 18px;
+          padding-top: 18px;
+        }
+        .paged .pt {
+          max-width: 160px;
+        }
+        .paged .vault-points h3 {
+          margin-top: 10px;
+        }
+        .paged .why .viz {
+          height: 88px;
+          margin-bottom: 10px;
+        }
+        .paged .why .card {
+          padding-block: 14px;
+        }
+        .paged .viz-mixer {
+          gap: 8px;
+        }
+        .paged .viz-mixer b {
+          width: 24px;
+          height: 24px;
+          font-size: 12px;
+        }
+        .paged .viz-server {
+          gap: 10px;
+        }
+        .paged .viz-chat {
+          gap: 4px;
+        }
+        .paged .viz-chat span {
+          padding-block: 1px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .paged .section > .wrap {
+          transition:
+            opacity 600ms var(--ease),
+            transform 900ms var(--ease);
+        }
+        .paged .section:not(.on) > .wrap {
+          opacity: 0;
+          transform: translateY(56px);
+        }
+        .hero-next .ic {
+          animation: next-nudge 2s ease-in-out infinite;
+        }
+      }
+      @keyframes next-nudge {
+        50% {
+          transform: translateY(7px);
+        }
+      }
+      .pt {
+        display: block;
+        width: 100%;
+        max-width: 290px;
+        height: auto;
+        overflow: visible;
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      /* Without motion every drawing rests on its last picture. */
+      .pt g,
+      .pt-wave,
+      .pt-ok-ring,
+      .pt-bar {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .pt text {
+        fill: var(--text);
+        stroke: none;
+        font: 600 13px 'Inter', system-ui, sans-serif;
+        text-anchor: middle;
+      }
+      .pt .pt-name {
+        fill: var(--green-ink);
+        font-weight: 700;
+      }
+      .pt .pt-name,
+      .pt circle[fill] {
+        stroke: none;
+      }
+      .pt-wire {
+        stroke: #b5f36966;
+      }
+      .pt-gone,
+      .pt-leaver {
+        opacity: 0.2;
+      }
+      .pt-ring {
+        fill: #15171c;
+      }
+      .pt-key-old {
+        stroke: #8d929c;
+        opacity: 0;
+      }
+      .pt-wave,
+      .pt-hit,
+      .pt-beam,
+      .pt-scan,
+      .pt-pass,
+      .pt-strike {
+        opacity: 0;
+      }
+      .pt-atom {
+        stroke: #8a76c9;
+        stroke-opacity: 0.55;
+        stroke-width: 1.5;
+      }
+      .pt-electrons {
+        stroke: #c9bcf5;
+        stroke-width: 6;
+        stroke-dasharray: 0.1 99.9;
+      }
+      .pt-electrons ellipse:nth-child(2) {
+        stroke-dashoffset: -35;
+      }
+      .pt-electrons ellipse:nth-child(3) {
+        stroke-dashoffset: -70;
+      }
+      .pt-core {
+        fill: #c9bcf5;
+        stroke: none;
+      }
+      .pt-beam {
+        stroke: #c9bcf5;
+        stroke-width: 3;
+        stroke-dasharray: 22 200;
+      }
+      .pt-layer {
+        fill: #b5f3690d;
+        stroke: #b5f36980;
+      }
+      .pt-outer {
+        stroke-dasharray: 10 7;
+      }
+      .pt-hit {
+        stroke-width: 4;
+      }
+      .pt-screen {
+        fill: #ffffff0a;
+        stroke: #ffffff33;
+      }
+      .pt-screen.pt-on {
+        stroke: #b5f36999;
+      }
+      .pt-talk {
+        stroke: #6f727c;
+        stroke-width: 7;
+      }
+      .pt-talk.mine {
+        stroke: var(--green);
+      }
+      .pt-pass rect {
+        fill: #15171c;
+        stroke: #ffffff33;
+      }
+      .pt-pass circle {
+        fill: var(--text);
+        stroke: none;
+      }
+      .pt-pair rect {
+        fill: #b5f3691a;
+      }
+      .pt-pair path {
+        stroke-dasharray: 1 5;
+      }
+      .pt-ok-ring {
+        fill: #b5f3691a;
+      }
+      .pt-ok,
+      .pt-typed,
+      .pt-tick,
+      .pt-strike {
+        stroke-dasharray: 100 200;
+      }
+      .pt-ok {
+        stroke-width: 3;
+      }
+      .pt-field {
+        stroke: #8d929c;
+      }
+      .pt-field rect {
+        fill: #ffffff0a;
+        stroke: #ffffff26;
+      }
+      .pt-drop {
+        opacity: 0.25;
+      }
+      .pt-user,
+      .pt-user rect {
+        stroke: var(--green);
+      }
+      .pt-strike {
+        stroke: var(--red);
+      }
+      .pt-bar {
+        stroke-width: 5;
+        transform: scaleY(var(--h));
+      }
+      .pt-scan {
+        stroke: var(--text);
+      }
       .vault-points h3 {
-        margin-top: 10px;
+        margin-top: 18px;
         font-size: 19px;
         font-weight: 600;
       }
@@ -430,6 +936,74 @@
         .vault-to span {
           animation: vault-arrive 5s var(--ease) infinite both;
         }
+        .pt-leaver {
+          animation: pt-leave 6s var(--ease) infinite both;
+        }
+        .pt-gone {
+          animation: pt-unwire 6s infinite both;
+        }
+        .pt-key-old {
+          animation: pt-key-old 6s var(--ease) infinite both;
+        }
+        .pt-key-new {
+          animation: pt-key-new 6s var(--ease) infinite both;
+        }
+        .pt-wave {
+          animation: pt-wave 6s ease-out infinite both;
+        }
+        .pt-electrons ellipse {
+          animation: pt-orbit 2.4s linear infinite;
+        }
+        .pt-beam {
+          animation: pt-beam 2.4s linear infinite both;
+        }
+        .pt-hit {
+          animation: pt-hit 2.4s ease-out infinite both;
+        }
+        .pt-outer {
+          transform-origin: 182px 60px;
+          animation: pt-turn 24s linear infinite;
+        }
+        .pt-pass {
+          animation: pt-pass 7s infinite both;
+        }
+        .pt-pass circle {
+          animation: pt-type 7s calc(var(--i) * 260ms) infinite both;
+        }
+        .pt-back {
+          animation: pt-back 7s calc(var(--i) * 220ms) var(--ease) infinite both;
+        }
+        .pt-pair rect {
+          animation: pt-match 6s calc(var(--i) * 600ms) infinite both;
+        }
+        .pt-pair path {
+          animation: pt-link 6s calc(var(--i) * 600ms) infinite both;
+        }
+        .pt-ok-ring {
+          animation: pt-ok-ring 6s var(--ease) infinite both;
+        }
+        .pt-ok {
+          animation: pt-ok 6s infinite both;
+        }
+        .pt-drop {
+          animation: pt-drop 6.5s calc(var(--i) * 700ms) infinite both;
+        }
+        .pt-strike {
+          animation: pt-strike 6.5s calc(var(--i) * 700ms) infinite both;
+        }
+        .pt-user {
+          animation: pt-user 6.5s var(--ease) infinite both;
+        }
+        .pt-tick {
+          animation: pt-tick 6.5s infinite both;
+        }
+        .pt-bar {
+          animation: pt-bar 5s calc(var(--i) * 125ms) infinite both;
+        }
+        .pt-scan {
+          animation: pt-scan 5s linear infinite both;
+        }
+        .vault:not(.in) .vault-points *,
         .vault:not(.in) .vault-flow * {
           animation-play-state: paused;
         }
@@ -448,6 +1022,367 @@
         }
       }
       /* One 5s story: the message goes in (to 26%), the lock shuts (30%), the cipher comes out (34-60%). */
+      @keyframes pt-leave {
+        0%,
+        22% {
+          opacity: 1;
+          transform: none;
+        }
+        36%,
+        88% {
+          opacity: 0;
+          transform: translateX(26px);
+        }
+        97%,
+        100% {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes pt-unwire {
+        0%,
+        20% {
+          opacity: 1;
+        }
+        30%,
+        92% {
+          opacity: 0;
+        }
+        99%,
+        100% {
+          opacity: 1;
+        }
+      }
+      @keyframes pt-key-old {
+        0%,
+        36% {
+          opacity: 1;
+          transform: none;
+        }
+        46%,
+        92% {
+          opacity: 0;
+          transform: rotate(90deg) scale(.4);
+        }
+        93% {
+          opacity: 0;
+          transform: none;
+        }
+        100% {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes pt-key-new {
+        0%,
+        40% {
+          opacity: 0;
+          transform: rotate(-90deg) scale(.4);
+        }
+        54%,
+        92% {
+          opacity: 1;
+          transform: none;
+        }
+        99%,
+        100% {
+          opacity: 0;
+          transform: none;
+        }
+      }
+      @keyframes pt-wave {
+        0%,
+        44% {
+          opacity: 0;
+          transform: none;
+        }
+        46% {
+          opacity: .9;
+          transform: none;
+        }
+        66%,
+        100% {
+          opacity: 0;
+          transform: scale(1.7);
+        }
+      }
+      @keyframes pt-orbit {
+        to {
+          stroke-dashoffset: -100;
+        }
+      }
+      @keyframes pt-beam {
+        0%,
+        12% {
+          opacity: 0;
+          stroke-dashoffset: 0;
+        }
+        16% {
+          opacity: 1;
+        }
+        46% {
+          opacity: 1;
+          stroke-dashoffset: -78;
+        }
+        50%,
+        100% {
+          opacity: 0;
+          stroke-dashoffset: -100;
+        }
+      }
+      @keyframes pt-hit {
+        0%,
+        45% {
+          opacity: 0;
+        }
+        49% {
+          opacity: 1;
+        }
+        80%,
+        100% {
+          opacity: 0;
+        }
+      }
+      @keyframes pt-turn {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes pt-pass {
+        0%,
+        4% {
+          opacity: 0;
+        }
+        9%,
+        36% {
+          opacity: 1;
+        }
+        42%,
+        100% {
+          opacity: 0;
+        }
+      }
+      @keyframes pt-type {
+        0%,
+        11% {
+          opacity: 0;
+        }
+        13%,
+        100% {
+          opacity: 1;
+        }
+      }
+      @keyframes pt-back {
+        0%,
+        42% {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        50%,
+        88% {
+          opacity: 1;
+          transform: none;
+        }
+        94%,
+        100% {
+          opacity: 0;
+          transform: none;
+        }
+      }
+      @keyframes pt-match {
+        0%,
+        10% {
+          fill: #ffffff0a;
+          stroke: #ffffff26;
+        }
+        16%,
+        72% {
+          fill: #b5f3691a;
+          stroke: #b5f369;
+        }
+        80%,
+        100% {
+          fill: #ffffff0a;
+          stroke: #ffffff26;
+        }
+      }
+      @keyframes pt-link {
+        0%,
+        10% {
+          opacity: 0;
+        }
+        16%,
+        72% {
+          opacity: 1;
+        }
+        80%,
+        100% {
+          opacity: 0;
+        }
+      }
+      @keyframes pt-ok-ring {
+        0%,
+        40% {
+          opacity: 0;
+          transform: scale(.5);
+        }
+        50%,
+        80% {
+          opacity: 1;
+          transform: none;
+        }
+        88%,
+        100% {
+          opacity: 0;
+          transform: none;
+        }
+      }
+      @keyframes pt-ok {
+        0%,
+        46% {
+          opacity: 0;
+          stroke-dashoffset: 100;
+        }
+        47% {
+          opacity: 1;
+          stroke-dashoffset: 100;
+        }
+        56%,
+        80% {
+          opacity: 1;
+          stroke-dashoffset: 0;
+        }
+        88%,
+        100% {
+          opacity: 0;
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes pt-drop {
+        0%,
+        24% {
+          opacity: 1;
+          transform: none;
+        }
+        34%,
+        80% {
+          opacity: 0;
+          transform: translateX(18px);
+        }
+        81% {
+          opacity: 0;
+          transform: none;
+        }
+        88%,
+        100% {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes pt-strike {
+        0%,
+        12% {
+          opacity: 0;
+          stroke-dashoffset: 100;
+        }
+        13% {
+          opacity: 1;
+          stroke-dashoffset: 100;
+        }
+        22%,
+        34% {
+          opacity: 1;
+          stroke-dashoffset: 0;
+        }
+        35%,
+        100% {
+          opacity: 0;
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes pt-user {
+        0%,
+        42% {
+          transform: none;
+        }
+        52%,
+        80% {
+          transform: translateY(39px);
+        }
+        90%,
+        100% {
+          transform: none;
+        }
+      }
+      @keyframes pt-tick {
+        0%,
+        52% {
+          opacity: 0;
+          stroke-dashoffset: 100;
+        }
+        53% {
+          opacity: 1;
+          stroke-dashoffset: 100;
+        }
+        60%,
+        80% {
+          opacity: 1;
+          stroke-dashoffset: 0;
+        }
+        86%,
+        100% {
+          opacity: 0;
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes pt-bar {
+        0% {
+          stroke: #6f727c;
+          transform: scaleY(.95);
+        }
+        3% {
+          transform: scaleY(.55);
+        }
+        6% {
+          transform: scaleY(1);
+        }
+        9% {
+          transform: scaleY(.6);
+        }
+        12% {
+          stroke: #6f727c;
+          transform: scaleY(.95);
+        }
+        18%,
+        60% {
+          stroke: #b5f369;
+          transform: scaleY(var(--h));
+        }
+        68%,
+        100% {
+          stroke: #6f727c;
+          transform: scaleY(.95);
+        }
+      }
+      @keyframes pt-scan {
+        0%,
+        11% {
+          opacity: 0;
+          transform: none;
+        }
+        13% {
+          opacity: 1;
+        }
+        43% {
+          opacity: 1;
+          transform: translateX(144px);
+        }
+        46%,
+        100% {
+          opacity: 0;
+          transform: translateX(144px);
+        }
+      }
       @keyframes vault-enter {
         0%,
         3% {
@@ -660,13 +1595,6 @@
       .why .why-4 {
         grid-column: span 4;
       }
-      .why .why-6 {
-        grid-column: 1 / -1;
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        gap: 32px;
-      }
       .why h3 {
         margin: 0;
         font-size: 20px;
@@ -734,8 +1662,7 @@
         align-items: center;
         gap: 12px;
       }
-      .viz-mixer i,
-      .viz-update i {
+      .viz-mixer i {
         flex: 1;
         height: 6px;
         border-radius: 6px;
@@ -894,35 +1821,6 @@
         height: 26px;
         fill: var(--green);
       }
-      .viz-update {
-        display: flex;
-        flex: 0 1 380px;
-        gap: 16px;
-        height: auto;
-        margin: 0;
-      }
-      .viz-update u {
-        display: block;
-        height: 100%;
-        border-radius: inherit;
-        background: var(--green);
-      }
-      .viz-update > svg {
-        flex: none;
-        width: 48px;
-        height: 48px;
-        fill: none;
-        stroke: var(--green);
-        stroke-width: 3;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .viz-update circle {
-        stroke-opacity: 0.3;
-      }
-      .viz-update path {
-        stroke-dasharray: 100;
-      }
       @media (max-width: 1020px) {
         .why .why-2,
         .why .why-3,
@@ -940,13 +1838,6 @@
       @media (max-width: 760px) {
         .why .card {
           grid-column: 1 / -1;
-        }
-        .why .why-6 {
-          flex-direction: column;
-          align-items: stretch;
-        }
-        .viz-update {
-          flex: none;
         }
       }
       @media (prefers-reduced-motion: no-preference) {
@@ -986,12 +1877,6 @@
         }
         .play-bars rect {
           animation: intro-bar 1600ms ease-in-out calc(var(--i) * -380ms) infinite alternate;
-        }
-        .viz-update u {
-          animation: viz-load 5s infinite;
-        }
-        .viz-update path {
-          animation: viz-check 5s infinite;
         }
         .why .card:not(.in) .viz * {
           animation-play-state: paused;
@@ -1089,32 +1974,6 @@
       @keyframes viz-shine {
         to {
           background-position: 0 0;
-        }
-      }
-      @keyframes viz-load {
-        0% {
-          width: 0;
-          animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
-        }
-        45%,
-        100% {
-          width: 100%;
-        }
-      }
-      @keyframes viz-check {
-        0%,
-        45% {
-          stroke-dashoffset: 100;
-          opacity: 0;
-        }
-        46% {
-          stroke-dashoffset: 100;
-          opacity: 1;
-        }
-        58%,
-        100% {
-          stroke-dashoffset: 0;
-          opacity: 1;
         }
       }
       .dl-intro {
@@ -2195,7 +3054,6 @@
         .hero-sign {
           margin-inline: auto;
         }
-        .hero-points,
         .hero-actions {
           justify-content: center;
         }
@@ -2273,17 +3131,11 @@
         .nav-line {
           display: none;
         }
-        .why .why-6 {
-          gap: 22px;
-        }
         .viz {
           height: 160px;
         }
         .viz:has(.viz-voice) {
           height: 120px;
-        }
-        .viz-update {
-          height: auto;
         }
         .foot-cta {
           padding: 24px 0 64px;
@@ -2392,7 +3244,7 @@
         }
       })()
     </script>
-    <script src="assets/site.js?v=20270102b" defer></script>
+    <script src="assets/site.js?v=20270102j" defer></script>
   </head>
   <body>
     <div class="intro" id="intro" aria-hidden="true">
@@ -2450,12 +3302,6 @@
         <path d="M16 3.128a4 4 0 0 1 0 7.744" />
         <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
         <circle cx="9" cy="7" r="4" />
-      </symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24">
-        <path
-          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
-        />
-        <path d="m9 12 2 2 4-4" />
       </symbol>
       <symbol id="i-lock" viewBox="0 0 24 24">
         <rect width="18" height="11" x="3" y="11" rx="2" />
@@ -2554,6 +3400,9 @@
 
     <main id="main">
       <section class="hero">
+        <button class="hero-next" type="button" tabindex="-1" aria-hidden="true">
+          <svg class="ic"><use href="#i-chevron" /></svg>
+        </button>
         <div class="wrap hero-grid">
           <div class="hero-copy">
             <h1>
@@ -2583,24 +3432,6 @@
             <p class="hero-lead" data-i18n="hero.lead">
               هم‌تیمی‌هایتان را واضح بشنوید، بازی‌شان را زنده ببینید و هماهنگ بمانید.
             </p>
-            <ul class="hero-points">
-              <li>
-                <svg class="ic" aria-hidden="true"><use href="#i-mic" /></svg>
-                <span data-i18n="hero.p1">حذف نویز هوشمند</span>
-              </li>
-              <li>
-                <svg class="ic" aria-hidden="true"><use href="#i-share" /></svg>
-                <span data-i18n="hero.p2">استریم در پنجره‌ی جدا</span>
-              </li>
-              <li>
-                <svg class="ic" aria-hidden="true"><use href="#i-route" /></svg>
-                <span data-i18n="hero.p3">اتصال کم‌پینگ</span>
-              </li>
-              <li>
-                <svg class="ic" aria-hidden="true"><use href="#i-lock" /></svg>
-                <span data-i18n="hero.p4">رمزنگاری سرتاسری</span>
-              </li>
-            </ul>
             <div class="hero-actions">
               <a
                 class="btn btn-primary btn-large"
@@ -2730,11 +3561,21 @@
         </div>
       </section>
 
+      <section class="section promise" aria-labelledby="promise-title">
+        <div class="wrap">
+          <h2 id="promise-title" data-i18n="sec.promise">اول شما، بعد امکانات</h2>
+          <p data-i18n="sec.promiseb">
+            برای تیم لوسید هیچ‌چیز مهم‌تر از <b>حریم خصوصی شما</b> و <b>وصل شدن آسان گیمرهای ایرانی به دوستانشان</b>
+            نیست؛ تا بازی کنار هم قشنگ‌تر شود. این برای ما پیش از همه‌ی امکانات لوسید می‌آید.
+          </p>
+        </div>
+      </section>
+
       <section class="section" id="privacy" aria-labelledby="privacy-title">
         <div class="wrap">
           <div class="section-head dl-intro">
-            <h2 id="privacy-title" data-i18n="sec.title">حریم خصوصی شما مهم است</h2>
-            <p data-i18n="sec.lead">پیام‌ها، فایل‌ها، تماس‌ها و استریم‌های شما رمزنگاری سرتاسری دارند. حتی ما هم نمی‌توانیم آن‌ها را باز کنیم.</p>
+            <h2 id="privacy-title" data-i18n="sec.title">گفتگوی شما، فقط برای شما</h2>
+            <p data-i18n="sec.lead">پیام‌ها، فایل‌ها، تماس‌های صوتی، دوربین و اشتراک صفحه در لوسید رمزنگاری سرتاسری دارند. همه‌چیز روی سیستم شما قفل می‌شود و فقط برای اعضای همان گفتگو باز می‌شود. حتی ما هم نمی‌توانیم آن‌ها را بخوانیم یا بشنویم.</p>
           </div>
 
           <div class="vault">
@@ -2764,24 +3605,78 @@
 
             <ul class="vault-points">
               <li>
-                <svg class="ic" aria-hidden="true"><use href="#i-lock" /></svg>
-                <h3 data-i18n="sec.p1">رمزنگاری سرتاسری</h3>
-                <p data-i18n="sec.p1b">
-                  گفتگو روی سیستم شما قفل می‌شود و فقط برای اعضای همان گفتگو باز می‌شود. کلیدها با
-                  <bdi>X25519</bdi> و <bdi>ML-KEM-768</bdi> محافظت می‌شوند و هر تماس کلید تازه دارد.
-                </p>
+                <svg class="pt pt-calls" viewBox="0 0 240 120" direction="ltr" aria-hidden="true">
+                  <path class="pt-wire" d="M55 60H92M145 46L186 30" />
+                  <path class="pt-wire pt-gone" d="M145 74L186 90" />
+                  <g><circle cx="40" cy="60" r="15" fill="#e58c5a" /><text class="pt-name" x="40" y="64.5">S</text></g>
+                  <g><circle cx="200" cy="26" r="15" fill="#6aa8e8" /><text class="pt-name" x="200" y="30.5">A</text></g>
+                  <g class="pt-leaver"><circle cx="200" cy="94" r="15" fill="#5cc8a8" /><text class="pt-name" x="200" y="98.5">N</text></g>
+                  <circle class="pt-wave" cx="120" cy="60" r="28" />
+                  <circle class="pt-ring" cx="120" cy="60" r="28" />
+                  <g transform="translate(108 48)"><g class="pt-key pt-key-old"><circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3" /></g></g>
+                  <g transform="translate(108 48)"><g class="pt-key pt-key-new"><circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3" /></g></g>
+                </svg>
+                <h3 data-i18n="sec.calls">کلید تازه برای هر تماس</h3>
+                <p data-i18n="sec.callsb">هر تماس کلیدهای خودش را دارد و با رفتن هر نفر، کلیدها عوض می‌شوند.</p>
               </li>
               <li>
-                <svg class="ic" aria-hidden="true"><use href="#i-shield" /></svg>
+                <svg class="pt pt-future" viewBox="0 0 240 120" direction="ltr" aria-hidden="true">
+                  <g class="pt-atom"><ellipse cx="48" cy="60" rx="32" ry="12" /><ellipse cx="48" cy="60" rx="32" ry="12" transform="rotate(60 48 60)" /><ellipse cx="48" cy="60" rx="32" ry="12" transform="rotate(120 48 60)" /></g>
+                  <g class="pt-electrons"><ellipse cx="48" cy="60" rx="32" ry="12" pathLength="100" /><ellipse cx="48" cy="60" rx="32" ry="12" pathLength="100" transform="rotate(60 48 60)" /><ellipse cx="48" cy="60" rx="32" ry="12" pathLength="100" transform="rotate(120 48 60)" /></g>
+                  <circle class="pt-core" cx="48" cy="60" r="5" />
+                  <path class="pt-beam" d="M86 60H132" pathLength="100" />
+                  <circle class="pt-layer pt-outer" cx="182" cy="60" r="44" />
+                  <circle class="pt-layer pt-inner" cx="182" cy="60" r="32" />
+                  <path class="pt-hit" d="M147 33A44 44 0 0 0 147 87" />
+                  <g transform="translate(170 48)" class="pt-lock"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></g>
+                </svg>
+                <h3 data-i18n="sec.future">آماده برای آینده</h3>
+                <p data-i18n="sec.futureb">کلید گفتگوها با ترکیب <bdi>X25519</bdi> و <bdi>ML-KEM-768</bdi> محافظت می‌شود؛ روشی که برای مقاومت در برابر کامپیوترهای کوانتومی طراحی شده است.</p>
+              </li>
+              <li>
+                <svg class="pt pt-device" viewBox="0 0 240 120" direction="ltr" aria-hidden="true">
+                  <g class="pt-screen"><rect x="8" y="22" width="92" height="62" rx="8" /><path d="M54 84V98M38 98H70" /></g>
+                  <g class="pt-screen pt-on"><rect x="140" y="22" width="92" height="62" rx="8" /><path d="M186 84V98M170 98H202" /></g>
+                  <path class="pt-talk" d="M22 38H58M22 68H50" /><path class="pt-talk mine" d="M54 53H86" />
+                  <g class="pt-pass"><rect x="154" y="43" width="64" height="20" rx="10" /><circle style="--i: 0" cx="168" cy="53" r="3" /><circle style="--i: 1" cx="180" cy="53" r="3" /><circle style="--i: 2" cx="192" cy="53" r="3" /><circle style="--i: 3" cx="204" cy="53" r="3" /></g>
+                  <path class="pt-talk pt-back" style="--i: 0" d="M154 38H190" /><path class="pt-talk mine pt-back" style="--i: 1" d="M186 53H218" /><path class="pt-talk pt-back" style="--i: 2" d="M154 68H182" />
+                </svg>
+                <h3 data-i18n="sec.device">سیستم جدید، همان گفتگوها</h3>
+                <p data-i18n="sec.deviceb">با نام کاربری و رمز عبورتان وارد شوید تا گفتگوهایتان باز شوند. اگر رمز را فراموش کردید، کلید بازیابی ۳۰ حرفی آن‌ها را برمی‌گرداند.</p>
+              </li>
+              <li>
+                <svg class="pt pt-verify" viewBox="0 0 240 120" direction="ltr" aria-hidden="true">
+                  <g><circle cx="22" cy="36" r="15" fill="#e58c5a" /><text class="pt-name" x="22" y="40.5">S</text></g>
+                  <g><circle cx="22" cy="84" r="15" fill="#6aa8e8" /><text class="pt-name" x="22" y="88.5">A</text></g>
+                  <g class="pt-pair" style="--i: 0"><path d="M69 49V71" /><rect x="48" y="23" width="42" height="26" rx="8" /><rect x="48" y="71" width="42" height="26" rx="8" /><text x="69" y="41">482</text><text x="69" y="89">482</text></g>
+                  <g class="pt-pair" style="--i: 1"><path d="M117 49V71" /><rect x="96" y="23" width="42" height="26" rx="8" /><rect x="96" y="71" width="42" height="26" rx="8" /><text x="117" y="41">915</text><text x="117" y="89">915</text></g>
+                  <g class="pt-pair" style="--i: 2"><path d="M165 49V71" /><rect x="144" y="23" width="42" height="26" rx="8" /><rect x="144" y="71" width="42" height="26" rx="8" /><text x="165" y="41">307</text><text x="165" y="89">307</text></g>
+                  <circle class="pt-ok-ring" cx="217" cy="60" r="16" />
+                  <path class="pt-ok" d="m210 60 5 5 9-10" pathLength="100" />
+                </svg>
+                <h3 data-i18n="sec.verify">خودتان مطمئن شوید</h3>
+                <p data-i18n="sec.verifyb">شماره‌ی امنیتی را با دوستتان مقایسه کنید تا بدانید کسی بین شما نیست.</p>
+              </li>
+              <li>
+                <svg class="pt pt-p2" viewBox="0 0 240 120" direction="ltr" aria-hidden="true">
+                  <g class="pt-field pt-user"><rect x="40" y="6" width="160" height="30" rx="10" /><circle cx="58" cy="17.5" r="3.5" /><path d="M51.5 28a6.5 6.5 0 0 1 13 0" /><path class="pt-typed" d="M76 21H136" pathLength="100" /><path class="pt-tick" d="m176 21 4 4 8-8" pathLength="100" /></g>
+                  <g class="pt-field pt-drop" style="--i: 0"><rect x="40" y="45" width="160" height="30" rx="10" /><path d="M51 54.5H65V65.5H51ZM51 55.5 58 61 65 55.5M76 60H120" /><path class="pt-strike" d="M46 60H194" pathLength="100" /></g>
+                  <g class="pt-field pt-drop" style="--i: 1"><rect x="40" y="84" width="160" height="30" rx="10" /><path d="M54 91H62V107H54ZM57.5 104H58.5M76 99H108" /><path class="pt-strike" d="M46 99H194" pathLength="100" /></g>
+                </svg>
                 <h3 data-i18n="sec.p2">بدون ایمیل و شماره تلفن</h3>
                 <p data-i18n="sec.p2b">برای ساخت حساب، اطلاعات تماس از شما خواسته نمی‌شود.</p>
               </li>
               <li>
-                <svg class="ic" aria-hidden="true"><use href="#i-monitor" /></svg>
+                <svg class="pt pt-p3" viewBox="0 0 240 120" direction="ltr" aria-hidden="true">
+                  <g class="pt-screen pt-on"><rect x="36" y="8" width="168" height="84" rx="10" /><path d="M120 92V110M96 110H144" /></g>
+                  <path class="pt-bar" style="--i: 0; --h: 0.3" d="M54 24V76" /><path class="pt-bar" style="--i: 1; --h: 0.5" d="M66 24V76" /><path class="pt-bar" style="--i: 2; --h: 0.75" d="M78 24V76" /><path class="pt-bar" style="--i: 3; --h: 1" d="M90 24V76" /><path class="pt-bar" style="--i: 4; --h: 0.7" d="M102 24V76" /><path class="pt-bar" style="--i: 5; --h: 0.4" d="M114 24V76" /><path class="pt-bar" style="--i: 6; --h: 0.35" d="M126 24V76" /><path class="pt-bar" style="--i: 7; --h: 0.6" d="M138 24V76" /><path class="pt-bar" style="--i: 8; --h: 0.9" d="M150 24V76" /><path class="pt-bar" style="--i: 9; --h: 0.65" d="M162 24V76" /><path class="pt-bar" style="--i: 10; --h: 0.4" d="M174 24V76" /><path class="pt-bar" style="--i: 11; --h: 0.25" d="M186 24V76" />
+                  <path class="pt-scan" d="M48 18V82" />
+                </svg>
                 <h3 data-i18n="sec.p3">پردازش روی سیستم خودتان</h3>
                 <p data-i18n="sec.p3b">حذف نویز و تشخیص بازی روی سیستم خود شما انجام می‌شود.</p>
               </li>
-            </ul>          </div>
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -2870,7 +3765,7 @@
               </div>
               <h3 data-i18n="f.route.title">پایدارترین مسیر اتصال</h3>
               <p data-i18n="f.route.body">
-                پیش از ورود، مسیرها بررسی می‌شوند و کم‌پینگ‌ترین مسیر پایدار انتخاب می‌شود؛ با VPN یا بدون آن.
+                پیش از ورود، مسیرها بررسی می‌شوند و کم‌پینگ‌ترین مسیر پایدار انتخاب می‌شود.
               </p>
             </article>
 
@@ -2909,22 +3804,6 @@
               <p data-i18n="f.profile.body">
                 بازی‌های Steam، Epic، GOG و لینوکس روی سیستم خودتان شناسایی و در پروفایل شما نمایش داده می‌شوند.
               </p>
-            </article>
-
-            <article class="card why-6">
-              <div>
-                <h3 data-i18n="f.updates.title">به‌روزرسانی خودکار و امضاشده</h3>
-                <p data-i18n="f.updates.body">
-                  هر نسخه پیش از نصب با <bdi>Ed25519</bdi> و <bdi>SHA-256</bdi> بررسی می‌شود؛ در ویندوز و لینوکس.
-                </p>
-              </div>
-              <div class="viz viz-update" aria-hidden="true">
-                <i><u></u></i>
-                <svg viewBox="0 0 48 48">
-                  <circle cx="24" cy="24" r="21" />
-                  <path pathLength="100" d="M15 24.5L21.5 31L33.5 18" />
-                </svg>
-              </div>
             </article>
           </div>
         </div>
@@ -3040,7 +3919,7 @@
                   <h4 data-i18n="dl.linux.guide">نصب در لینوکس</h4>
                   <div class="cmds" data-slot="cmds"></div>
                   <p class="guide-note" data-i18n="dl.linux.n1">
-                    به‌روزرسانی‌ها با امضای Ed25519 و از داخل خود برنامه انجام می‌شوند.
+                    به‌روزرسانی‌ها از داخل خود برنامه انجام می‌شوند.
                   </p>
                   <p class="guide-note" data-i18n="dl.linux.n2">
                     از PipeWire و Wayland، اجرای خودکار XDG و Keyring دسکتاپ پشتیبانی می‌شود.
@@ -3136,8 +4015,7 @@
                   <div class="ask-a">
                     <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
                     <p data-i18n="a4">
-                      لوسید هنگام اجرا نسخه‌ی جدید را بررسی می‌کند و پیش از نصب، امضای <bdi>Ed25519</bdi> و
-                      <bdi>SHA-256</bdi> آن را می‌سنجد. برای نصب، از <kbd>Settings → About</kbd> گزینه‌ی
+                      لوسید هنگام اجرا نسخه‌ی جدید را بررسی می‌کند. برای نصب، از <kbd>Settings → About</kbd> گزینه‌ی
                       <kbd>Install &amp; restart</kbd> را بزنید.
                     </p>
                   </div>
@@ -3169,6 +4047,8 @@
         </div>
       </section>
     </main>
+
+    <div class="pager" aria-hidden="true"></div>
 
     <footer class="foot">
       <div class="wrap">

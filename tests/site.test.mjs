@@ -27,6 +27,22 @@ test('lucidapp.ir offers the desktop downloads and no web app', () => {
   const known = new Set([...english.matchAll(/^    '?([\w.]+)'?:/gm)].map((m) => m[1]))
   for (const key of used) assert.ok(known.has(key), 'No English text for ' + key)
   execFileSync(process.execPath, ['--check', site('assets/site.js')], { stdio: 'pipe' })
+
+  // Search engines read the same questions and answers that visitors see.
+  const data = JSON.parse(/id="structured-data">([\s\S]*?)<\/script>/.exec(html)[1])
+  const plain = (key) =>
+    new RegExp(`<p[^>]*data-i18n="${key}">([\\s\\S]*?)</p>`)
+      .exec(html)[1]
+      .replace(/<[^>]+>/g, '')
+      .replaceAll('&amp;', '&')
+      .replace(/\s+/g, ' ')
+      .trim()
+  for (const [i, entry] of data['@graph'].find((part) => part['@type'] === 'FAQPage').mainEntity.entries()) {
+    assert.equal(entry.name, plain('q' + (i + 1)))
+    assert.equal(entry.acceptedAnswer.text, plain('a' + (i + 1)))
+  }
+  for (const name of ['og.png', 'icon-180.png'])
+    assert.equal(readFileSync(site('assets/' + name)).toString('latin1', 1, 4), 'PNG', name)
 })
 
 test('the website server serves the page and retires the web version', { timeout: 30000 }, async (t) => {
@@ -62,7 +78,16 @@ test('the website server serves the page and retires the web version', { timeout
 
   const page = await get('/')
   assert.equal(page.status, 200)
-  assert.match(await page.text(), /id="dl-windows"/)
+  const persian = await page.text()
+  assert.match(persian, /id="dl-windows"/)
+  assert.match(persian, /<link rel="canonical" href="https:\/\/lucidapp\.ir\/" /)
+  const englishPage = await get('/?lang=en')
+  const english = await englishPage.text()
+  assert.equal(Number(englishPage.headers.get('content-length')), Buffer.byteLength(english))
+  assert.match(english, /<title [^>]*>Lucid \| /)
+  assert.match(english, /<link rel="canonical" href="https:\/\/lucidapp\.ir\/\?lang=en" /)
+  assert.match((await get('/sitemap.xml')).headers.get('content-type'), /^application\/xml/)
+  assert.match(await (await get('/robots.txt')).text(), /^Sitemap: https:\/\/lucidapp\.ir\/sitemap\.xml$/m)
   assert.equal((await get('/assets/site.js')).headers.get('cache-control'), 'public, max-age=3600')
   for (const path of [
     '/serve.mjs',
