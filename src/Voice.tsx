@@ -69,9 +69,11 @@ import {
   AUDIENCE_COLORS,
   AUDIENCE_TOPIC,
   AudienceStore,
+  createRate,
   DEFAULT_AUDIENCE_PERMISSIONS,
   decodeAudiencePacket,
   publishAudiencePacket,
+  sanitizeAuthorName,
   type AudiencePacket,
   type AudiencePermissions,
   type AudienceTool,
@@ -1184,6 +1186,7 @@ export default memo(function Voice({
   const screenShareState = useFeature('stream.screenShare')
   const popoutState = useFeature('stream.popout')
   const audienceState = useFeature('stream.audienceTools')
+  const usersRef = useRef(new Map<string, User>())
   const systemAudioState = useFeature('stream.systemAudio')
   const cameraState = useFeature('stream.camera')
   const cameraBgState = useFeature('stream.cameraBackground')
@@ -1717,7 +1720,17 @@ export default memo(function Voice({
     const audioContext = new AudioContext({ sampleRate: 48000 })
     // Keep dynacast off for single-layer hardware screen sharing so Windows encoders never
     // stall on pause/resume when friends join opt-in streams (unwatching peers stay unsubscribed).
-    const client = new Room({ adaptiveStream: false, dynacast: false, webAudioMix: { audioContext } })
+    const audiencePackets = createRate(90, 300)
+    const audienceBytes = createRate(200_000, 800_000)
+    let permsSentAt = 0
+    let permsTimer = 0
+    const client = new Room({
+      adaptiveStream: false,
+      dynacast: false,
+      webAudioMix: { audioContext },
+      // The longest sound has 160 KB. Without these limits one member could fill everyone's memory.
+      dataStream: { maxPayloadByteLength: 200_000, maxOpenStreamsPerParticipant: 4 },
+    })
     const resumeAudio = () => {
       if (disposed || document.hidden) return
       if (audioContext.state === 'suspended' || (audioContext.state as string) === 'interrupted')
@@ -1837,8 +1850,17 @@ export default memo(function Voice({
       })
       .on(RoomEvent.DataReceived, (payload, participant, _kind, receivedTopic) => {
         if (disposed || receivedTopic !== AUDIENCE_TOPIC || !participant) return
+        const sender = participant.identity
+        if (!audiencePackets(sender) || !audienceBytes(sender, payload.byteLength)) return
         const packet = decodeAudiencePacket(payload)
         if (!packet) return
+        // Only people in this call have a stream to draw on.
+        if (packet.h !== client.localParticipant.identity && !client.remoteParticipants.has(packet.h)) return
+        // The name comes from the call, not from the packet.
+        if (packet.t === 's' || packet.t === 'x')
+          packet.n = sanitizeAuthorName(
+            usersRef.current.get(sender)?.displayName || participant.name || sender,
+          )
         const store = audienceStoreRef.current!
         const res = store.applyPacket(packet, participant.identity)
         if (
@@ -1847,8 +1869,18 @@ export default memo(function Voice({
           packet.h === client.localParticipant.identity &&
           client.localParticipant.isScreenShareEnabled
         ) {
-          const perms = store.getPermissions(client.localParticipant.identity)
-          void publishAudiencePacket(client, { t: 'm', h: client.localParticipant.identity, perms })
+          // One answer reaches everyone, so several questions share it.
+          if (permsTimer) return
+          permsTimer = window.setTimeout(
+            () => {
+              permsTimer = 0
+              if (disposed || !client.localParticipant.isScreenShareEnabled) return
+              permsSentAt = Date.now()
+              const h = client.localParticipant.identity
+              void publishAudiencePacket(client, { t: 'm', h, perms: store.getPermissions(h) })
+            },
+            Math.max(0, permsSentAt + 1000 - Date.now()),
+          )
         }
       })
     audienceStoreRef.current!.reset()
@@ -2383,6 +2415,7 @@ export default memo(function Voice({
   }, [toggleMute, toggleDeafen, toggleShare, shareBusy, panel])
 
   const userById = useMemo(() => new Map(users.map((u) => [String(u.id), u])), [users])
+  usersRef.current = userById
   const activeStreamList = useMemo(() => (streams ? streams.split(',') : []), [streams])
   // Streams seen in this connection. A reconnect starts with none, and the people sharing may
   // need a few seconds to publish again, so what was being watched is kept for that long.

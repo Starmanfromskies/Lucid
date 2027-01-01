@@ -6,7 +6,8 @@ const tls = require('node:tls')
 const path = require('node:path')
 const { createHash, verify } = require('node:crypto')
 const { spawn, execFile } = require('node:child_process')
-const hostDir = process.env.LUCID_HOST_DIR || __dirname
+// Only tests and development choose other servers. The installed app lives in app.asar.
+const hostDir = (!__dirname.includes('app.asar') && process.env.LUCID_HOST_DIR) || __dirname
 const { publicKey } = JSON.parse(readFileSync(path.join(hostDir, 'host.json'), 'utf8'))
 const { promisify } = require('node:util')
 
@@ -61,6 +62,8 @@ function validateManifest(manifest, current, format, key = publicKey) {
   }
 }
 
+const network = () => require('./network.cjs')
+
 function fetchHostFile({ host, ca, port = 443, agent, pin }, asset, offset = 0, timeout = 30000) {
   const headers = offset ? { Range: 'bytes=' + offset + '-' } : {}
   return new Promise((resolve, reject) => {
@@ -97,11 +100,10 @@ function fetchHostFile({ host, ca, port = 443, agent, pin }, asset, offset = 0, 
   })
 }
 
-async function fetchFromHost(asset, offset = 0, timeout) {
-  const network = require('./network.cjs')
+async function fetchFromHost(asset, offset = 0, timeout, from = network().origins()) {
   const effectiveTimeout = timeout ?? (asset.endsWith('.json') ? 10000 : 30000)
   let problem
-  for (const endpoint of network.origins()) {
+  for (const endpoint of from) {
     try {
       return await fetchHostFile(endpoint, asset, offset, effectiveTimeout)
     } catch (e) {
@@ -112,10 +114,9 @@ async function fetchFromHost(asset, offset = 0, timeout) {
 }
 
 async function checkHost(current, format = formats[process.env.APPIMAGE ? 0 : 1], key = publicKey) {
-  const network = require('./network.cjs')
-  await network.refresh(true)
+  await network().refresh(true)
   let problem
-  for (const endpoint of network.origins()) {
+  for (const endpoint of network().origins()) {
     try {
       const res = await fetchHostFile(endpoint, 'linux-latest.json', 0, 10000)
       let text = ''
@@ -230,17 +231,18 @@ async function install(info, progress) {
   )
   const dest = path.join(dir, file)
   try {
-    let stream
-    if (useHost) {
+    // Another server takes over when one breaks off or sends wrong bytes. GitHub is the last.
+    let done = false
+    for (const endpoint of useHost ? network().origins() : []) {
       try {
-        stream = await fetchFromHost(file)
+        await download(await fetchFromHost(file, 0, undefined, [endpoint]), item, dest, progress)
+        done = true
+        break
       } catch {
-        stream = await getGitHub(file, 600000)
+        await fs.rm(dest, { force: true })
       }
-    } else {
-      stream = await getGitHub(file, 600000)
     }
-    await download(stream, item, dest, progress)
+    if (!done) await download(await getGitHub(file, 600000), item, dest, progress)
     if (image) await replaceImage(dest, target)
     else {
       await promisify(execFile)('/usr/bin/pkexec', ['/usr/bin/dpkg', '--install', dest])

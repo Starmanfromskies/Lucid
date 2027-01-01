@@ -36,6 +36,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { shownLink } from './links'
 import { api } from './api'
 import { useMessageHistory, errorText, type Message } from './useMessageHistory'
 import { useLaunchReady } from './Launch'
@@ -268,9 +269,11 @@ function richText(text: string) {
         )
       if (part.startsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>
       if (part.startsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>
+      const link = shownLink(part)
+      if (!link) return part
       return (
-        <button key={i} className="dc-link" onClick={() => window.drift.open(part)}>
-          {part}
+        <button key={i} className="dc-link" title={link.title} onClick={() => window.drift.open(link.text)}>
+          {link.text}
         </button>
       )
     })

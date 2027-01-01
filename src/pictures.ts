@@ -9,6 +9,10 @@ const cache = createMediaCache({
   memoryBudget: 24 * 1024 ** 2,
 })
 
+// Runs for every end of a session, so the next person on this PC finds no pictures of the last one.
+export const clearPictures = () => cache.clear()
+if (typeof window !== 'undefined') window.addEventListener('session-expired', () => void clearPictures())
+
 function toBlob(data: string) {
   const comma = data.indexOf(',')
   const header = data.slice(0, comma)

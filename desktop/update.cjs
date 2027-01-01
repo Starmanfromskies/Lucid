@@ -6,20 +6,28 @@ const path = require('node:path')
 const { pipeline } = require('node:stream/promises')
 const network = require('./network.cjs')
 
-const hostDir = process.env.LUCID_HOST_DIR || __dirname
+// Only tests and development choose other servers. The installed app lives in app.asar.
+const hostDir = (!__dirname.includes('app.asar') && process.env.LUCID_HOST_DIR) || __dirname
 const { publicKey } = JSON.parse(fs.readFileSync(path.join(hostDir, 'host.json'), 'utf8'))
 
-async function download(name, offset = 0, timeout) {
+// Skips the servers in `bad`, which already sent wrong bytes.
+async function download(name, offset = 0, timeout, bad) {
   const effectiveTimeout = timeout ?? (name.endsWith('.json') ? 10000 : 30000)
   let problem
-  for (const endpoint of network.origins())
+  for (const endpoint of network.origins()) {
+    if (bad?.has(endpointKey(endpoint))) continue
     try {
-      return await fetchFile(endpoint, name, offset, effectiveTimeout)
+      const res = await fetchFile(endpoint, name, offset, effectiveTimeout)
+      res.endpoint = endpointKey(endpoint)
+      return res
     } catch (e) {
       problem = e
     }
+  }
   throw problem || Error('Update service unavailable')
 }
+
+const endpointKey = ({ host, port = 443, agent }) => host + ':' + port + (agent ? ':relayed' : '')
 
 function fetchFile({ host, ca, port = 443, agent, pin }, name, offset, timeout = 30000) {
   const headers = offset ? { Range: 'bytes=' + offset + '-' } : {}
@@ -84,21 +92,45 @@ function verify(info, current, admin = false, key = publicKey) {
 
 async function check(current, admin = false, key = publicKey) {
   await network.refresh(true)
-  const manifestName = admin ? 'admin-latest.json' : 'latest.json'
+  return newest(network.origins(), current, admin, key)
+}
+
+async function manifest(endpoint, current, admin, key) {
+  const res = await fetchFile(endpoint, admin ? 'admin-latest.json' : 'latest.json', 0, 10000)
+  let text = ''
+  for await (const part of res) {
+    text += part
+    if (text.length > 16384) {
+      res.destroy()
+      throw Error('Invalid release information')
+    }
+  }
+  const info = JSON.parse(text)
+  return verify(info, current, admin, key) ? info : null
+}
+
+// The first answer counts when it offers an update. A server without one may be behind or hold the
+// update back, so the others get a moment to offer it.
+async function newest(endpoints, current, admin, key, moment = 1500) {
   let problem
-  for (const endpoint of network.origins()) {
+  for (let i = 0; i < endpoints.length; i++) {
     try {
-      const res = await fetchFile(endpoint, manifestName, 0, 10000)
-      let text = ''
-      for await (const part of res) {
-        text += part
-        if (text.length > 16384) {
-          res.destroy()
-          throw Error('Invalid release information')
-        }
-      }
-      const info = JSON.parse(text)
-      return verify(info, current, admin, key) ? info : null
+      const info = await manifest(endpoints[i], current, admin, key)
+      const rest = endpoints.slice(i + 1)
+      if (info || !rest.length) return info
+      return await new Promise((resolve) => {
+        const timer = setTimeout(resolve, moment, null)
+        const asked = rest.map((endpoint) =>
+          manifest(endpoint, current, admin, key).then(
+            (found) => found && resolve(found),
+            () => {},
+          ),
+        )
+        void Promise.all(asked).then(() => {
+          clearTimeout(timer)
+          resolve(null)
+        })
+      })
     } catch (e) {
       problem = e
     }
@@ -110,7 +142,7 @@ async function check(current, admin = false, key = publicKey) {
 // including the cached prefix, before giving the file an executable extension.
 async function install(info, dir, ...rest) {
   try {
-    return await fetchUpdate(info, dir, ...rest)
+    return await fetchFromAll(info, dir, ...rest)
   } catch (e) {
     // Windows reports a file that the virus protection holds back as UNKNOWN, or it is already gone.
     if (['UNKNOWN', 'ENOENT'].includes(e.code) && String(e.path).endsWith('.part'))
@@ -124,7 +156,26 @@ async function install(info, dir, ...rest) {
   }
 }
 
-async function fetchUpdate(info, dir, onProgress, get = download, admin = false) {
+// Another server continues when one breaks off or sends wrong bytes.
+async function fetchFromAll(info, dir, onProgress, get = download, admin = false) {
+  const bad = new Set()
+  let problem
+  for (let tries = 0; tries < 12; tries++) {
+    let source
+    try {
+      return await fetchUpdate(info, dir, onProgress, get, admin, bad, (from) => (source = from))
+    } catch (e) {
+      // Errors of this PC, and no server left to ask.
+      if (e.path || e.code === 'ENOSPC' || !source) throw problem && !e.path ? problem : e
+      problem = e
+      // A wrong beginning from an earlier server is gone now. Only a server that sent everything is bad.
+      if (!e.mixed) bad.add(source)
+    }
+  }
+  throw problem
+}
+
+async function fetchUpdate(info, dir, onProgress, get, admin, bad, from) {
   const { size, version, sha256 } = info
   if (
     !/^[a-f0-9]{64}$/.test(sha256) ||
@@ -140,12 +191,14 @@ async function fetchUpdate(info, dir, onProgress, get = download, admin = false)
     if (e.code !== 'ENOENT') throw e
   })
   let offset = cached?.size ?? 0
+  let mixed = false
   if (cached && (!cached.isFile() || !offset || offset > size)) {
     await fs.promises.rm(partial, { recursive: true, force: true })
     offset = 0
   }
   if (offset < size) {
-    const res = await get(name + '.exe', offset)
+    const res = await get(name + '.exe', offset, undefined, bad)
+    from(res.endpoint)
     if (res.statusCode === 200) {
       if (offset) await fs.promises.unlink(partial)
       offset = 0
@@ -158,6 +211,7 @@ async function fetchUpdate(info, dir, onProgress, get = download, admin = false)
       await fs.promises.rm(partial, { force: true })
       throw Error('Invalid download range')
     }
+    mixed = offset > 0
     let n = offset,
       last = -1
     res.on('data', (chunk) => {
@@ -175,7 +229,7 @@ async function fetchUpdate(info, dir, onProgress, get = download, admin = false)
   for await (const chunk of input) hash.update(chunk)
   if (input.bytesRead !== size || hash.digest('hex') !== sha256) {
     await fs.promises.rm(partial, { force: true })
-    throw Error('Incorrect download checksum')
+    throw Object.assign(Error('Incorrect download checksum'), { mixed })
   }
   await fs.promises.rename(partial, target)
   try {
@@ -190,4 +244,4 @@ async function fetchUpdate(info, dir, onProgress, get = download, admin = false)
   return target
 }
 
-module.exports = { check, install, verify, download, fetchFile }
+module.exports = { check, install, verify, download, fetchFile, newest }

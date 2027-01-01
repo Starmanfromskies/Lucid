@@ -6,7 +6,8 @@ const path = require('node:path')
 const { X509Certificate } = require('node:crypto')
 const transport = require('./transport.cjs')
 
-const hostDir = process.env.LUCID_HOST_DIR || __dirname
+// Only tests and development choose other servers. The installed app lives in app.asar.
+const hostDir = (!__dirname.includes('app.asar') && process.env.LUCID_HOST_DIR) || __dirname
 const hostConfig = JSON.parse(fs.readFileSync(path.join(hostDir, 'host.json'), 'utf8'))
 const host = hostConfig.host
 const pin = typeof hostConfig.pin === 'string' ? hostConfig.pin.toUpperCase() : ''

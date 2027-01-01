@@ -436,14 +436,18 @@
           ctx.lineTo(last[0], last[1])
         }
 
-        function samplePolyline(pts, spacing) {
+        // `most` limits the samples of a very long stroke, which otherwise cost time in every frame.
+        function samplePolyline(pts, spacing, most) {
           const samples = []
           if (!pts.length) return samples
           if (pts.length === 1) {
             samples.push({ x: pts[0][0], y: pts[0][1], nx: 0, ny: -1, dist: 0 })
             return samples
           }
-          const step = Math.max(2, spacing)
+          let length = 0
+          for (let i = 1; i < pts.length; i++)
+            length += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+          const step = Math.max(2, spacing, length / most)
           let totalDist = 0
           let nextEmit = 0
           let lastNx = 0
@@ -567,6 +571,36 @@
           ctx.restore()
         }
 
+        const FRAME_WORK = 1600
+        let frameWork = 0
+        // A glow costs as much as the rectangle around it. One over the whole screen counts like 40 small ones.
+        function glowWork(pts, from, to) {
+          let [left, top] = pts[from]
+          let [right, bottom] = pts[from]
+          for (let i = from + 1; i <= to; i++) {
+            left = Math.min(left, pts[i][0])
+            right = Math.max(right, pts[i][0])
+            top = Math.min(top, pts[i][1])
+            bottom = Math.max(bottom, pts[i][1])
+          }
+          return 1 + (39 * (right - left) * (bottom - top)) / (viewW * viewH)
+        }
+        function strokeWork(tool, pts) {
+          if (!['sparkle', 'rainbow', 'chalk', 'plasma', 'neon'].includes(tool)) return 0
+          const glow = glowWork(pts, 0, pts.length - 1)
+          if (tool === 'neon') return 3 * glow
+          if (tool === 'plasma') return 30 + 4 * glow
+          let length = 0
+          for (let i = 1; i < pts.length; i++)
+            length += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+          if (tool === 'sparkle') return glow + 2 * Math.min(160, length / 13)
+          if (tool === 'chalk') return Math.min(700, length / 3) / 4
+          // Each part of a rainbow is short, unless the whole stroke is extremely long.
+          const parts = Math.min(300, length / 5)
+          const part = length / Math.max(1, parts)
+          return parts * (1 + (39 * part * part) / 2 / (viewW * viewH))
+        }
+
         function drawStrokeItem(item, alpha, tSec, scale) {
           const rawPts = item.points
           if (!Array.isArray(rawPts) || rawPts.length === 0) return
@@ -577,7 +611,10 @@
           }
 
           const strokeW = resolveStrokeWidth(item.width, scale)
-          const tool = item.tool || 'pen'
+          let tool = item.tool || 'pen'
+          // Light effects are shared by all strokes of a frame. Further ones appear as a plain pen.
+          frameWork += strokeWork(tool, pts)
+          if (frameWork > FRAME_WORK) tool = 'pen'
           const color = item.color || '#b5f369'
           let pillColor = color
 
@@ -626,7 +663,7 @@
             ctx.lineWidth = Math.max(1.1, strokeW * 0.32)
             ctx.stroke()
 
-            const samples = samplePolyline(pts, Math.max(13 * scale, strokeW * 2.6))
+            const samples = samplePolyline(pts, Math.max(13 * scale, strokeW * 2.6), 160)
             const rand = mulberry32(item.seed || 1)
             for (let i = 0; i < samples.length; i++) {
               const s = samples[i]
@@ -663,7 +700,7 @@
               ctx.fill()
             }
           } else if (tool === 'plasma') {
-            const samples = samplePolyline(pts, Math.max(6 * scale, strokeW * 1.15))
+            const samples = samplePolyline(pts, Math.max(6 * scale, strokeW * 1.15), 400)
 
             // Outer glowing plasma sheath
             traceSmoothStroke(pts)
@@ -744,7 +781,7 @@
             ctx.lineWidth = strokeW + 2.6 * scale
             ctx.stroke()
 
-            const samples = samplePolyline(pts, Math.max(5 * scale, strokeW * 0.85))
+            const samples = samplePolyline(pts, Math.max(5 * scale, strokeW * 0.85), 300)
             if (samples.length <= 1) {
               ctx.globalAlpha = alpha
               ctx.fillStyle = pillColor
@@ -793,7 +830,7 @@
             ctx.lineWidth = strokeW * 1.15
             ctx.stroke()
 
-            const samples = samplePolyline(pts, Math.max(2.6 * scale, strokeW * 0.42))
+            const samples = samplePolyline(pts, Math.max(2.6 * scale, strokeW * 0.42), 700)
             const rand = mulberry32((item.seed || 1) ^ 0xc4a1)
             const grainsPerStep = Math.min(7, Math.max(3, Math.round(strokeW * 0.65)))
             for (let i = 0; i < samples.length; i++) {
@@ -1115,6 +1152,7 @@
           const scale = clamp(Math.min(viewW, viewH) / 720, 0.55, 2.5)
 
           const alive = []
+          frameWork = 0
           for (let i = 0; i < items.length; i++) {
             const item = items[i]
             if (localDraftItem && item.id === localDraftItem.id) continue

@@ -23,6 +23,7 @@ import './cosmetics/portal.css'
 import { applyTextScale } from './scale'
 import { api, setToken } from './api'
 import { clearAttachments } from './attachments'
+import { clearPictures } from './pictures'
 import { clearTracks } from './trackCache'
 import { diagnostics } from './diagnostics'
 import {
@@ -366,6 +367,7 @@ export function App() {
   useLaunchReady(initFailed || (!!version && !token))
   function clear() {
     void clearAttachments()
+    void clearPictures()
     clearTracks()
     setToken('')
     session('')

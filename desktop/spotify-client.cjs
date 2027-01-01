@@ -275,7 +275,13 @@ function createSpotify({
     const answer = new Promise((resolve, reject) => (settle = { resolve, reject }))
     answer.catch(() => {})
     const server = http.createServer((req, res) => {
-      const url = new URL(req.url, 'http://127.0.0.1')
+      let url
+      try {
+        url = new URL(req.url, 'http://127.0.0.1')
+      } catch {
+        // A program on this PC can send anything here, for example '//'.
+        return res.writeHead(400).end()
+      }
       const given = url.searchParams.get('state')
       if (req.method !== 'GET' || url.pathname !== REDIRECT_PATH || given !== state) {
         res.writeHead(404).end()

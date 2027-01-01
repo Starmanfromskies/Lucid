@@ -35,6 +35,7 @@ const {
 const { normal, minimum, destination, splashOptions } = require('./launch.cjs')
 const network = require('./network.cjs')
 const { createSessionStore } = require('./session-store.cjs')
+const { ownFile } = require('./own-files.cjs')
 const { appId, taskbarDetails, brandWindow } = require('./identity.cjs')
 const linux = process.platform === 'linux' ? require('./linux.cjs') : null
 const reducedMotion = () => systemPreferences.getAnimationSettings?.().prefersReducedMotion ?? false
@@ -224,6 +225,8 @@ async function start() {
     } catch {
       return done({ cancel: true })
     }
+    // The pages of Lucid come from its own folders. Any other file, also on a network share, stays closed.
+    if (url.protocol === 'file:') return done({ cancel: !ownFile(details.url) })
     if (!['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol)) return done({})
     const isCoreHost = url.hostname === network.core.host
     const endpoint = network.lookup(url.hostname)

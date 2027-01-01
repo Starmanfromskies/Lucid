@@ -8,6 +8,12 @@ import {
   AUDIENCE_STALE_MS,
   AUDIENCE_TOPIC,
   AudienceStore,
+  AUDIENCE_MAX_OPEN_ITEMS,
+  AUDIENCE_MAX_STREAM_POINTS,
+  AUDIENCE_MAX_STROKE_LENGTH,
+  AUDIENCE_MAX_VIEWER_ITEMS,
+  AUDIENCE_MAX_VIEWER_POINTS,
+  createRate,
   BRUSH_TOOLS,
   DEFAULT_AUDIENCE_PERMISSIONS,
   SHAPE_TOOLS,
@@ -1112,4 +1118,96 @@ test('normal pen and shapes render without neon shadow glow and thickness slider
   assert.equal(strokes[0].strokeStyle, '#b5f369')
   assert.equal(strokes[1].blur, 0)
   assert.equal(strokes[1].strokeStyle, '#38d9ff')
+})
+
+const start = (id, extra = {}) => ({
+  t: 's',
+  h: 'host',
+  id,
+  n: 'x',
+  c: '#ffffff',
+  tool: 'pen',
+  w: 2,
+  p: [0.1, 0.1],
+  ttl: 0,
+  seed: 1,
+  ...extra,
+})
+
+test('nobody takes over the drawing of someone else or fills a stream alone', () => {
+  const store = new AudienceStore()
+  store.applyPacket(start('mine'), 'ali', 1)
+  assert.equal(store.applyPacket(start('mine'), 'eve', 2).applied, false)
+  assert.equal(store.applyPacket(start('mine'), 'host', 2).applied, false)
+  assert.equal(store.getActiveItems('host', 3)[0].authorId, 'ali')
+
+  // Strokes that never end do not pile up.
+  for (let i = 0; i < 20; i++) store.applyPacket(start('open' + i), 'eve', 10 + i)
+  const open = store.getActiveItems('host', 40).filter((i) => i.authorId === 'eve' && i.finishedAt === null)
+  assert.equal(open.length, AUDIENCE_MAX_OPEN_ITEMS)
+  for (let i = 0; i < 200; i++) store.applyPacket(start('more' + i), 'eve', 50 + i)
+  const items = store.getActiveItems('host', 300)
+  assert.equal(items.filter((i) => i.authorId === 'eve').length, AUDIENCE_MAX_VIEWER_ITEMS)
+  assert.ok(items.some((i) => i.id === 'mine'))
+
+  const pts = Array.from({ length: 1200 }, (_, i) => (i % 7) / 100)
+  const points = (author) =>
+    store
+      .getActiveItems('host', 500)
+      .filter((i) => i.kind === 'stroke' && (!author || i.authorId === author))
+      .reduce((sum, i) => sum + i.points.length, 0)
+  for (const author of ['eve', 'bob', 'cat', 'dan', 'fay', 'host'])
+    for (let i = 0; i < 30; i++) {
+      store.applyPacket(start(author + i), author, 400)
+      store.applyPacket({ t: 'p', h: 'host', id: author + i, pts }, author, 400)
+    }
+  assert.ok(points('eve') <= AUDIENCE_MAX_VIEWER_POINTS)
+  assert.ok(points() <= AUDIENCE_MAX_STREAM_POINTS)
+  assert.ok(points('host') >= 600)
+
+  // Crossing the whole picture hundreds of times ends early as well.
+  const cross = Array.from({ length: 1200 }, (_, i) => (i >> 1) % 2)
+  store.applyPacket(start('cross'), 'eve', 450)
+  store.applyPacket({ t: 'p', h: 'host', id: 'cross', pts: cross }, 'eve', 450)
+  const long = store.getActiveItems('host', 500).find((i) => i.id === 'cross')
+  assert.ok(long.points.length <= 1 + AUDIENCE_MAX_STROKE_LENGTH)
+})
+
+test('a frame has a bounded number of effects and calls have a rate per person', () => {
+  let calls = 0
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_, key) => (key === 'measureText' ? () => ({ width: 10 }) : () => void calls++),
+      set: () => true,
+    },
+  )
+  const points = Array.from({ length: 600 }, (_, i) => [i % 2, (i % 3) / 2])
+  for (const tool of ['sparkle', 'rainbow', 'chalk', 'plasma', 'neon', 'pen']) {
+    calls = 0
+    const items = Array.from({ length: 40 }, (_, i) => ({
+      id: 'i' + i,
+      hostId: 'host',
+      authorId: 'eve',
+      authorName: 'Eve',
+      kind: 'stroke',
+      tool,
+      points,
+      color: '#ffffff',
+      width: 1,
+      startedAt: 0,
+      finishedAt: null,
+      ttlMs: 0,
+      seed: 5,
+    }))
+    renderAudienceFrame(ctx, 1920, 1080, items, 1000)
+    assert.ok(calls < 120_000, tool + ' ' + calls)
+  }
+
+  const allow = createRate(10, 5)
+  const sent = (who, now) => Array.from({ length: 8 }, () => allow(who, 1, now)).filter(Boolean).length
+  assert.equal(sent('eve', 0), 5)
+  assert.equal(sent('ali', 0), 5)
+  assert.equal(sent('eve', 200), 2)
+  assert.equal(sent('eve', 9000), 5)
 })

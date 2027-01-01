@@ -5,7 +5,7 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | | Version |
 | --- | --- |
 | Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.58 |
+| Newest Windows version when this was written | 1.0.59 |
 | Core | 1.0.54 |
 
 ## While the hold lasts
@@ -20,6 +20,13 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 Found on January 1, 2027 with a build of 1.0.58 (gnome-keyring 50, gcr 3.41.2). After Escape in the system prompt for a locked keyring, Lucid stays on **Unlock your keyring** for at least 50 seconds instead of showing the sign-in page. The button **Sign in with password** is on that screen. The `dismiss` phase of `tests/keyring-smoke.sh` fails there every time and passes on Ubuntu 24.04 in the GitHub workflow. The cause is not known. Look at it before the next Linux release.
 
 ## Missing on Linux
+
+### 1.0.59 (January 1, 2027)
+
+Limits for drawings and sounds in calls, honest links, pictures cleared on sign-out, Electron 45.8.3, and only Lucid's own files open in the app. [linux-update.cjs](../desktop/linux-update.cjs) now tries every server before GitHub. Check:
+
+- The packaged app starts, because [own-files.cjs](../desktop/own-files.cjs) decides which `file:` addresses load. Try the AppImage and the deb, and the camera background and noise filter, which load unpacked files.
+- An update from a server that sends wrong bytes continues on the next one. Only the Windows updater has a test for it.
 
 ### 1.0.58 (January 1, 2027)
 

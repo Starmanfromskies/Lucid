@@ -10,6 +10,18 @@ export const AUDIENCE_STALE_MS = 30_000
 export const AUDIENCE_MAX_TEXT_LENGTH = 140
 export const AUDIENCE_MAX_AUTHOR_LENGTH = 28
 export const AUDIENCE_MAX_PACKET_BYTES = 32_768
+// What one viewer and everyone together may have on one stream.
+export const AUDIENCE_MAX_VIEWER_ITEMS = 60
+export const AUDIENCE_MAX_VIEWER_POINTS = 6_000
+export const AUDIENCE_MAX_STREAM_POINTS = 24_000
+// The same for the length of the lines, measured in widths of the picture.
+export const AUDIENCE_MAX_STROKE_LENGTH = 40
+export const AUDIENCE_MAX_VIEWER_LENGTH = 60
+export const AUDIENCE_MAX_STREAM_LENGTH = 160
+// Drawings of one person that are still growing. Nobody draws more than one at a time.
+export const AUDIENCE_MAX_OPEN_ITEMS = 3
+// Light effects one frame may contain. Further strokes appear as a plain pen.
+export const AUDIENCE_FRAME_WORK = 1_600
 
 export type BrushTool = 'pen' | 'neon' | 'sparkle' | 'plasma' | 'rainbow' | 'highlighter' | 'chalk'
 export type ShapeTool = 'arrow' | 'rect' | 'ellipse' | 'line'
@@ -54,11 +66,15 @@ export const AUDIENCE_DEFAULT_WIDTH = 2
 
 export function sliderToAudienceWidth(slider: number): number {
   const clamped = Number.isFinite(slider) ? Math.max(0, Math.min(100, slider)) : 25
-  return Math.round((AUDIENCE_WIDTH_MIN + (clamped / 100) * (AUDIENCE_WIDTH_MAX - AUDIENCE_WIDTH_MIN)) * 100) / 100
+  return (
+    Math.round((AUDIENCE_WIDTH_MIN + (clamped / 100) * (AUDIENCE_WIDTH_MAX - AUDIENCE_WIDTH_MIN)) * 100) / 100
+  )
 }
 
 export function audienceWidthToSlider(width: number): number {
-  const clamped = Number.isFinite(width) ? Math.max(AUDIENCE_WIDTH_MIN, Math.min(AUDIENCE_WIDTH_MAX, width)) : AUDIENCE_DEFAULT_WIDTH
+  const clamped = Number.isFinite(width)
+    ? Math.max(AUDIENCE_WIDTH_MIN, Math.min(AUDIENCE_WIDTH_MAX, width))
+    : AUDIENCE_DEFAULT_WIDTH
   return Math.round(((clamped - AUDIENCE_WIDTH_MIN) / (AUDIENCE_WIDTH_MAX - AUDIENCE_WIDTH_MIN)) * 100)
 }
 
@@ -704,9 +720,23 @@ function effectiveTtlForSender(requestedTtlMs: number, perms: AudiencePermission
   return Math.min(requested, hostTtl)
 }
 
+/** Allows `burst` events at once and `perSecond` on average for every key. */
+export function createRate(perSecond: number, burst: number) {
+  const keys = new Map<string, { left: number; at: number }>()
+  return (key: string, cost = 1, now = Date.now()): boolean => {
+    const before = keys.get(key)
+    const passed = before ? Math.max(0, now - before.at) : 0
+    const left = before ? Math.min(burst, before.left + (passed / 1000) * perSecond) : burst
+    const allowed = left >= cost
+    keys.set(key, { left: allowed ? left - cost : left, at: now })
+    return allowed
+  }
+}
+
 export class AudienceStore {
   private readonly itemsByHost = new Map<string, Map<string, AudienceItem>>()
   private readonly permsByHost = new Map<string, AudiencePermissions>()
+  private readonly lengths = new WeakMap<AudienceItem, number>()
   private readonly lastActivity = new Map<string, number>()
   private readonly listeners = new Set<(hostId: string) => void>()
 
@@ -751,6 +781,57 @@ export class AudienceStore {
       map.delete(victimId)
       this.lastActivity.delete(this.activityKey(hostId, victimId))
     }
+  }
+
+  private remove(hostId: string, map: Map<string, AudienceItem>, id: string): void {
+    map.delete(id)
+    this.lastActivity.delete(this.activityKey(hostId, id))
+  }
+
+  // Makes room for a new drawing of this person at the cost of their own older ones.
+  private makeRoom(hostId: string, map: Map<string, AudienceItem>, senderId: string, now: number): void {
+    const own = Array.from(map.values()).filter((item) => item.authorId === senderId)
+    const open = own.filter((item) => item.finishedAt === null)
+    for (let i = 0; i <= open.length - AUDIENCE_MAX_OPEN_ITEMS; i++) open[i].finishedAt = now
+    if (senderId !== hostId)
+      for (let i = 0; i <= own.length - AUDIENCE_MAX_VIEWER_ITEMS; i++) this.remove(hostId, map, own[i].id)
+    this.evictIfNeeded(hostId, map, now)
+  }
+
+  // Long drawings cost the most time on every screen, so their points count together.
+  private addPoints(
+    hostId: string,
+    map: Map<string, AudienceItem>,
+    stroke: AudienceStrokeItem,
+    pts: readonly number[],
+  ): void {
+    const pairs = Math.min(AUDIENCE_MAX_POINTS - stroke.points.length, Math.floor(pts.length / 2))
+    let length = this.lengths.get(stroke) ?? 0
+    for (let i = 0; i < pairs; i++) {
+      const point: AudiencePoint = [round4(pts[i * 2]), round4(pts[i * 2 + 1])]
+      length += strokeLength([stroke.points[stroke.points.length - 1], point])
+      if (length > AUDIENCE_MAX_STROKE_LENGTH) break
+      stroke.points.push(point)
+    }
+    this.lengths.set(stroke, length)
+    const trim = (limit: number, longest: number, own: boolean) => {
+      const strokes = Array.from(map.values()).filter(
+        (item): item is AudienceStrokeItem =>
+          item.kind === 'stroke' && (!own || item.authorId === stroke.authorId),
+      )
+      let total = strokes.reduce((sum, item) => sum + item.points.length, 0)
+      const lengthOf = (item: AudienceItem) => this.lengths.get(item) ?? 0
+      let long = strokes.reduce((sum, item) => sum + lengthOf(item), 0)
+      for (const item of strokes) {
+        if (total <= limit && long <= longest) break
+        if (item === stroke) continue
+        total -= item.points.length
+        long -= lengthOf(item)
+        this.remove(hostId, map, item.id)
+      }
+    }
+    if (stroke.authorId !== hostId) trim(AUDIENCE_MAX_VIEWER_POINTS, AUDIENCE_MAX_VIEWER_LENGTH, true)
+    trim(AUDIENCE_MAX_STREAM_POINTS, AUDIENCE_MAX_STREAM_LENGTH, false)
   }
 
   getPermissions(hostId: string): AudiencePermissions {
@@ -877,7 +958,11 @@ export class AudienceStore {
         }
 
         const map = this.getOrCreateHostMap(hostId)
-        this.evictIfNeeded(hostId, map, now)
+        // An ID belongs to whoever used it first.
+        const taken = map.get(packet.id)
+        if (taken && taken.authorId !== senderId) return { applied: false, hostId }
+        if (taken) this.remove(hostId, map, packet.id)
+        this.makeRoom(hostId, map, senderId, now)
         const px = round4(packet.p[0])
         const py = round4(packet.p[1])
         const ttlMs = effectiveTtlForSender(packet.ttl, perms, isHost)
@@ -930,13 +1015,7 @@ export class AudienceStore {
         ) {
           return { applied: false, hostId }
         }
-        const remaining = AUDIENCE_MAX_POINTS - existing.points.length
-        if (remaining > 0) {
-          const pairs = Math.min(remaining, Math.floor(packet.pts.length / 2))
-          for (let i = 0; i < pairs; i++) {
-            existing.points.push([round4(packet.pts[i * 2]), round4(packet.pts[i * 2 + 1])])
-          }
-        }
+        if (map) this.addPoints(hostId, map, existing, packet.pts)
         this.lastActivity.set(this.activityKey(hostId, packet.id), now)
         this.notify(hostId)
         return { applied: true, hostId }
@@ -968,11 +1047,7 @@ export class AudienceStore {
           return { applied: false, hostId }
         }
         if (existing.kind === 'stroke' && packet.pts && packet.pts.length >= 2) {
-          const remaining = AUDIENCE_MAX_POINTS - existing.points.length
-          const pairs = Math.min(remaining, Math.floor(packet.pts.length / 2))
-          for (let i = 0; i < pairs; i++) {
-            existing.points.push([round4(packet.pts[i * 2]), round4(packet.pts[i * 2 + 1])])
-          }
+          if (map) this.addPoints(hostId, map, existing, packet.pts)
         } else if (existing.kind === 'shape' && packet.x2 !== undefined && packet.y2 !== undefined) {
           existing.x2 = round4(packet.x2)
           existing.y2 = round4(packet.y2)
@@ -1018,7 +1093,7 @@ export class AudienceStore {
           return { applied: false, hostId }
         }
 
-        this.evictIfNeeded(hostId, map, now)
+        this.makeRoom(hostId, map, senderId, now)
         const ttlMs = effectiveTtlForSender(packet.ttl, perms, isHost)
         const item: AudienceTextItem = {
           id: packet.id,
@@ -1266,6 +1341,54 @@ function traceSmoothPoints(ctx: Canvas2DLike, pts: Array<[number, number]>): voi
   ctx.lineTo(last[0], last[1])
 }
 
+function strokeLength(pts: ReadonlyArray<readonly [number, number]>): number {
+  let length = 0
+  for (let i = 1; i < pts.length; i++)
+    length += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+  return length
+}
+
+const MAX_STARS = 160
+const MAX_RAINBOW_PARTS = 200
+const MAX_CHALK_STEPS = 600
+
+// A glow costs as much as the rectangle around it. One over the whole picture counts like 40 small ones.
+function glowWork(pts: readonly AudiencePoint[], from: number, to: number): number {
+  let [left, top] = pts[from]
+  let [right, bottom] = pts[from]
+  for (let i = from + 1; i <= to; i++) {
+    left = Math.min(left, pts[i][0])
+    right = Math.max(right, pts[i][0])
+    top = Math.min(top, pts[i][1])
+    bottom = Math.max(bottom, pts[i][1])
+  }
+  return 1 + 39 * (right - left) * (bottom - top)
+}
+
+// What the effects of a stroke cost in every frame. The renderer limits its parts in the same way.
+function strokeWork(item: AudienceStrokeItem): number {
+  const pts = item.points
+  const last = pts.length - 1
+  switch (item.tool) {
+    case 'sparkle':
+      return glowWork(pts, 0, last) + 2 * Math.min(MAX_STARS, strokeLength(pts) * 60)
+    case 'rainbow': {
+      const group = Math.max(1, Math.ceil(last / MAX_RAINBOW_PARTS))
+      let work = 1
+      for (let from = 0; from < last; from += group) work += glowWork(pts, from, Math.min(last, from + group))
+      return work
+    }
+    case 'chalk':
+      return Math.min(MAX_CHALK_STEPS, pts.length + strokeLength(pts) * 400) / 4
+    case 'plasma':
+      return 30 + 3 * glowWork(pts, 0, last)
+    case 'neon':
+      return 3 * glowWork(pts, 0, last)
+    default:
+      return 0
+  }
+}
+
 function renderStrokeItem(
   ctx: Canvas2DLike,
   item: AudienceStrokeItem,
@@ -1338,7 +1461,7 @@ function renderStrokeItem(
       ctx.globalAlpha = alpha * 0.65
       ctx.stroke()
 
-      const spacing = Math.max(14 * scale, pxW * 2.8)
+      const spacing = Math.max(14 * scale, pxW * 2.8, strokeLength(pts) / MAX_STARS)
       let acc = 0
       let starIndex = 0
       const emitStar = (sx: number, sy: number, idx: number) => {
@@ -1465,19 +1588,18 @@ function renderStrokeItem(
         ctx.fill()
       } else {
         let dist = 0
-        for (let i = 1; i < pts.length; i++) {
-          const ax = pts[i - 1][0]
-          const ay = pts[i - 1][1]
-          const bx = pts[i][0]
-          const by = pts[i][1]
-          const seg = Math.hypot(bx - ax, by - ay)
+        // Very long strokes change their color every few points only.
+        const group = Math.ceil((pts.length - 1) / MAX_RAINBOW_PARTS)
+        for (let from = 0; from < pts.length - 1; from += group) {
+          const part = pts.slice(from, from + group + 1)
+          const seg = strokeLength(part)
           const hue = (((baseHue + dist * 0.55 - hueShift) % 360) + 360) % 360
           const color = `hsl(${hue.toFixed(1)}, 95%, 64%)`
           const core = `hsl(${hue.toFixed(1)}, 100%, 88%)`
 
           ctx.beginPath()
-          ctx.moveTo(ax, ay)
-          ctx.lineTo(bx, by)
+          ctx.moveTo(part[0][0], part[0][1])
+          for (let i = 1; i < part.length; i++) ctx.lineTo(part[i][0], part[i][1])
           ctx.strokeStyle = color
           ctx.shadowColor = color
           ctx.shadowBlur = 9 * scale
@@ -1517,7 +1639,7 @@ function renderStrokeItem(
       ctx.globalAlpha = alpha * 0.35
       ctx.stroke()
 
-      const stepPx = Math.max(2.4 * scale, pxW * 0.42)
+      const stepPx = Math.max(2.4 * scale, pxW * 0.42, strokeLength(pts) / MAX_CHALK_STEPS)
       const spread = pxW * 0.78
       ctx.fillStyle = item.color
       let grainIdx = 0
@@ -1832,6 +1954,7 @@ export function renderAudienceFrame(
 
   const scale = Math.max(0.55, Math.min(width, height) / 720)
 
+  let work = 0
   for (const item of items) {
     const alpha = computeItemAlpha(item, now)
     if (alpha <= 0.005) continue
@@ -1839,7 +1962,9 @@ export function renderAudienceFrame(
     let anchor: [number, number]
     let isText = false
     if (item.kind === 'stroke') {
-      anchor = renderStrokeItem(ctx, item, width, height, scale, alpha, now, reducedMotion)
+      work += strokeWork(item)
+      const shown = work > AUDIENCE_FRAME_WORK ? { ...item, tool: 'pen' as const } : item
+      anchor = renderStrokeItem(ctx, shown, width, height, scale, alpha, now, reducedMotion)
     } else if (item.kind === 'shape') {
       anchor = renderShapeItem(ctx, item, width, height, scale, alpha)
     } else {

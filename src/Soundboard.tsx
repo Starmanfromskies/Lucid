@@ -4,6 +4,7 @@ import type { Room } from 'livekit-client'
 import { FeatureGuard, useFeature } from './FeatureGate'
 import { builtinSounds, findBuiltinSound, soundGenres, type SoundGenre } from './soundLibrary'
 import { getBuiltinAudioBuffer } from './soundPlayer'
+import { createRate } from './audienceTools'
 import { claimCallClip, entersRoom, leaveRoom } from './entrances'
 import { entranceSoundGain, soundboardSoundScale, subscribeSoundSettings } from './sounds'
 
@@ -226,7 +227,9 @@ export default function Soundboard({
     let active = true
     let entered = false
     const fresh = entersRoom(room.name)
+    const allowed = createRate(3, 10)
     room.registerByteStreamHandler(topic, async (reader, { identity }) => {
+      if (!allowed(identity)) return
       try {
         const chunks: Uint8Array[] = []
         let length = 0
@@ -248,7 +251,7 @@ export default function Soundboard({
         const sound = bytes.length === 1 ? findBuiltinSound(bytes[0])?.id : undefined
         if (sound && !claimCallClip(identity, sound, entrance)) return
         if (!sender || !volume(identity, entrance)) return
-        announce({ label: (sender.name || identity) + ' played ' + reader.info.name })
+        announce({ label: (sender.name || identity) + ' played ' + String(reader.info.name).slice(0, 60) })
         await play(identity, bytes, entrance)
       } catch {
         if (active) onError('Sound interrupted during transfer.')

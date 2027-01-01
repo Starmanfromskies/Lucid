@@ -14,6 +14,29 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.59',
+    date: '2027-01-01',
+    title: 'Safer Calls, Links and Updates',
+    changes: [
+      {
+        kind: 'fixed',
+        text: 'Nobody can slow down your PC anymore by filling a stream with huge drawings or by sending too many sounds. Drawings also always carry the real name of the person who made them, and nobody can change the drawing of someone else.',
+      },
+      {
+        kind: 'improved',
+        text: 'A link that pretends to lead to another site now shows the address that really opens.',
+      },
+      {
+        kind: 'improved',
+        text: 'If one of our servers breaks off or sends a damaged file, the update continues from the next one on its own.',
+      },
+      {
+        kind: 'improved',
+        text: 'Signing out also removes the profile pictures kept on this PC, and the built-in browser engine has the newest security fixes.',
+      },
+    ],
+  },
+  {
     version: '1.0.58',
     date: '2027-01-01',
     title: 'A Simpler About Page',
