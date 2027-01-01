@@ -16,6 +16,7 @@
     <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/site.css" />
     <style>
+      /* The light, the bar, the headline and the circle of friends are the ones of the front page. */
       body {
         min-height: 100vh;
         min-height: 100dvh;
@@ -25,131 +26,287 @@
       [hidden] {
         display: none !important;
       }
-      .bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        height: 72px;
+      .top {
+        position: relative;
+      }
+      .top-row {
+        background: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        border-color: transparent;
+        box-shadow: none;
+        max-width: var(--max);
+        padding-inline: 24px;
+      }
+      .nav a {
+        white-space: nowrap;
       }
       .join {
         flex: 1;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
         align-items: center;
-        gap: 80px;
-        padding-block: 32px 72px;
+        gap: 72px;
+        padding-block: 16px 48px;
       }
+
+      /* Headline */
       .tell h1 {
-        font-size: clamp(30px, 4vw, 46px);
-        line-height: 1.35;
+        font-weight: 600;
         letter-spacing: var(--track-tight);
-        font-weight: 700;
       }
-      .tell > p {
-        max-width: 44ch;
-        margin-top: 12px;
+      .tell h1 > span {
+        display: block;
+      }
+      #title {
         color: var(--quiet);
+        font-size: clamp(22px, 2.5vw, 32px);
+        font-weight: 500;
+        line-height: 1.6;
+        letter-spacing: 0;
       }
-      .way {
-        display: grid;
-        margin-top: 36px;
-      }
-      .way li {
-        position: relative;
-        display: grid;
-        grid-template-columns: 32px 1fr;
-        gap: 16px;
-        padding-bottom: 24px;
-        color: var(--quiet);
-      }
-      .way li:not(:last-child)::before {
-        content: '';
-        position: absolute;
-        inset-block: 36px 4px;
-        inset-inline-start: 15px;
-        width: 2px;
-        background: var(--line);
-      }
-      .way i {
-        display: grid;
-        place-content: center;
-        width: 32px;
-        height: 32px;
-        border: 1px solid var(--line-hi);
-        border-radius: 50%;
-        font-style: normal;
-        font-size: 14px;
-        line-height: 1;
-      }
-      .way li.now {
+      #title b {
         color: var(--text);
+        font-weight: 750;
       }
-      .way li.now i {
-        border-color: var(--green);
-        background: var(--green);
-        color: var(--green-ink);
-      }
-      .way li.done i {
-        border-color: var(--green);
+      #title-big {
         color: var(--green);
+        font-size: clamp(33px, 4.9vw, 60px);
+        line-height: 1.4;
       }
-      .way a,
-      .box a:not(.btn) {
-        color: var(--green);
+      html[lang='en'] #title-big {
+        line-height: 1.15;
       }
+      .sign {
+        display: block;
+        width: 200px;
+        height: 20px;
+        margin-top: 10px;
+        overflow: visible;
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 100;
+      }
+      html[dir='rtl'] .sign {
+        transform: scaleX(-1);
+      }
+      #lead {
+        max-width: 46ch;
+        margin-top: 16px;
+        text-wrap: balance;
+        color: var(--quiet);
+        font-size: 17px;
+      }
+
+      /* The circle of friends with a free seat for the new member */
+      .orbit {
+        display: block;
+        width: min(100%, 360px, 44vh);
+        margin-top: 20px;
+        margin-inline: auto;
+        overflow: visible;
+        transition: transform 500ms var(--ease);
+      }
+      .orbit-path {
+        fill: none;
+        stroke: #ffffff1a;
+        stroke-width: 1.4;
+        stroke-dasharray: 2 7;
+        stroke-linecap: round;
+      }
+      .orbit-hub {
+        fill: #101216cc;
+        stroke: #ffffff1f;
+      }
+      .orbit-mark > rect {
+        fill: var(--green);
+      }
+      .orbit-mark g {
+        fill: var(--green-ink);
+      }
+      .mate-dot {
+        fill: var(--c);
+      }
+      .mate-ring {
+        fill: #0b0c0f;
+        stroke: var(--green);
+        stroke-width: 3;
+        stroke-opacity: 0;
+      }
+      .mate-beam,
+      .mate-string {
+        fill: none;
+        stroke: var(--green);
+        stroke-linecap: round;
+        stroke-width: 1.8;
+        opacity: 0.14;
+      }
+      .mate-beam {
+        stroke-width: 4;
+        stroke-dasharray: 3 7 12 7 5 9;
+        opacity: 0;
+      }
+      .mate text {
+        fill: var(--green-ink);
+        font: 700 20px 'Inter', system-ui, sans-serif;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .seat-free {
+        fill: #b5f36914;
+        stroke: var(--green);
+        stroke-width: 2.5;
+        stroke-dasharray: 5 7;
+        stroke-linecap: round;
+      }
+      .seat .mate-face {
+        transition: transform 500ms cubic-bezier(0.34, 1.7, 0.64, 1);
+      }
+      .orbit[data-seat='free'] .seat text {
+        fill: var(--green);
+        font-size: 28px;
+        font-weight: 500;
+      }
+      .orbit[data-seat='free'] .seat .mate-dot,
+      .orbit[data-seat='free'] .seat .gloss,
+      .orbit:not([data-seat='free']) .seat-free {
+        opacity: 0;
+      }
+      .orbit:not([data-seat='free']) .seat .mate-face {
+        transform: scale(1.14);
+      }
+      .orbit[data-seat='named'] .seat .mate-string {
+        opacity: 0.7;
+        stroke-dasharray: 2 8;
+      }
+      .orbit[data-seat='in'] .seat .mate-ring {
+        stroke-opacity: 1;
+      }
+      .orbit[data-seat='in'] .seat .mate-beam {
+        opacity: 0.9;
+      }
+      .seat text {
+        font-family: 'Inter', var(--font);
+      }
+      .seat text.word {
+        font: 700 15px var(--font);
+      }
+
+      /* Panel */
       .box {
-        padding: 28px;
-        border: 1px solid var(--line);
-        border-radius: 24px;
-        background: var(--card);
+        position: relative;
+        padding: 20px 32px 30px;
+        border: 1px solid #b5f36952;
+        border-radius: 28px;
+        background: radial-gradient(ellipse 75% 260px at 50% 0, #b5f36921, transparent), var(--g-fill);
+        box-shadow:
+          var(--g-shadow),
+          0 0 90px -30px #b5f36940;
       }
       .tabs {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 4px;
-        margin-bottom: 24px;
+        margin: 0 -12px 24px;
         padding: 4px;
-        border-radius: 14px;
-        background: var(--bg);
+        border-radius: 99px;
+        background: #08090b8c;
       }
       .tabs a {
         padding: 7px;
-        border-radius: 10px;
+        border-radius: 99px;
         text-align: center;
         font-size: 15px;
-        color: var(--quiet) !important;
+        color: var(--quiet);
+        transition:
+          background-color 250ms,
+          color 250ms;
+      }
+      .tabs a:hover {
+        color: var(--text);
       }
       .tabs a[aria-current] {
-        background: var(--card-hi);
-        color: var(--text) !important;
+        background: #ffffff1c;
+        box-shadow: inset 0 1px 0 #ffffff1a;
+        color: var(--text);
+        font-weight: 600;
       }
       .field {
         display: block;
-        margin-bottom: 20px;
+        margin-bottom: 16px;
       }
-      .field > span {
+      .field > span:first-child {
         display: block;
         margin-bottom: 6px;
         font-size: 15px;
         font-weight: 550;
       }
-      .field input {
-        width: 100%;
-        height: 50px;
-        padding: 0 16px;
-        border: 1px solid var(--line-hi);
-        border-radius: var(--r);
-        background: var(--bg);
-        color: var(--text);
-        font: inherit;
+      .in {
+        position: relative;
+        display: block;
         direction: ltr;
       }
-      .field input:focus {
+      .in > .ic {
+        position: absolute;
+        left: 17px;
+        top: 17px;
+        color: var(--quiet);
+        pointer-events: none;
+        transition: color 200ms;
+      }
+      .in:focus-within > .ic {
+        color: var(--green);
+      }
+      .in input {
+        width: 100%;
+        height: 52px;
+        padding: 0 18px 0 48px;
+        border: 1px solid var(--g-line-hi);
+        border-radius: 18px;
+        background: #08090b80;
+        color: var(--text);
+        font: inherit;
+        transition:
+          border-color 200ms,
+          background-color 200ms;
+      }
+      .in input:hover {
+        border-color: #ffffff3d;
+      }
+      .in input:focus {
         outline: 2px solid var(--green);
         outline-offset: -1px;
+        background: #b5f3690d;
       }
-      .field input[aria-invalid='true'] {
+      .in input[aria-invalid='true'] {
         border-color: var(--red);
+      }
+      .in input:-webkit-autofill {
+        -webkit-text-fill-color: var(--text);
+        box-shadow: inset 0 0 0 60px #14161a;
+        caret-color: var(--text);
+      }
+      .in input:has(+ button) {
+        padding-right: 84px;
+      }
+      .in button {
+        position: absolute;
+        inset-block: 6px;
+        right: 6px;
+        padding: 0 14px;
+        border-radius: 13px;
+        color: var(--quiet);
+        direction: inherit;
+        font-size: 14px;
+        transition:
+          background-color 200ms,
+          color 200ms;
+      }
+      .in button:hover {
+        background: #ffffff14;
+        color: var(--text);
       }
       .field small {
         display: block;
@@ -158,59 +315,108 @@
         font-size: 13.5px;
         line-height: 1.7;
       }
+      /* How hard a password is to guess: one to four parts, with the word beside them. */
+      .meter {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr) auto;
+        align-items: center;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .meter i {
+        height: 5px;
+        border-radius: 5px;
+        background: #ffffff1f;
+        transition: background-color 250ms;
+      }
+      .meter b {
+        min-width: 62px;
+        color: var(--c);
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.4;
+        text-align: end;
+      }
+      .meter[data-level='1'] {
+        --c: var(--red);
+      }
+      .meter[data-level='2'] {
+        --c: #f0b35a;
+      }
+      .meter[data-level='3'] {
+        --c: #d7e36a;
+      }
+      .meter[data-level='4'] {
+        --c: var(--green);
+      }
+      .meter[data-level='1'] i:nth-child(-n + 1),
+      .meter[data-level='2'] i:nth-child(-n + 2),
+      .meter[data-level='3'] i:nth-child(-n + 3),
+      .meter[data-level='4'] i {
+        background: var(--c);
+      }
+      .field small.good {
+        color: var(--green);
+      }
+      .accounts {
+        margin: 0 0 20px;
+        padding: 0;
+        border: 0;
+      }
+      .accounts legend {
+        margin-bottom: 8px;
+        padding: 0;
+        font-size: 15px;
+        font-weight: 550;
+      }
+      .accounts div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        direction: ltr;
+      }
+      .accounts label {
+        padding: 7px 16px;
+        border: 1px solid var(--g-line-hi);
+        border-radius: 99px;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+      }
+      .accounts input {
+        position: absolute;
+        opacity: 0;
+      }
+      .accounts label:has(:checked) {
+        border-color: var(--green);
+        background: #b5f36914;
+        color: var(--green);
+      }
+      .accounts label:has(:focus-visible) {
+        outline: 2px solid var(--green);
+        outline-offset: 2px;
+      }
       .field small.bad,
       .error {
         color: var(--red);
       }
-      .pass {
-        position: relative;
-        display: block;
-      }
-      .pass input {
-        padding-right: 76px;
-      }
-      .pass button {
-        position: absolute;
-        inset-block: 5px;
-        right: 5px;
-        padding: 0 12px;
-        border-radius: 8px;
-        color: var(--quiet);
-        font-size: 13.5px;
-      }
-      .pass button:hover {
-        color: var(--text);
-      }
       .error {
-        margin-bottom: 16px;
+        margin-bottom: 14px;
         font-size: 14.5px;
+      }
+      .box form .btn {
+        margin-top: 6px;
       }
       .box .btn[disabled] {
         opacity: 0.7;
         cursor: progress;
       }
       .note {
-        margin-top: 16px;
+        margin-top: 14px;
         color: var(--quiet);
         font-size: 13.5px;
         line-height: 1.8;
-      }
-      .code {
         text-align: center;
-        font-size: 24px !important;
-        letter-spacing: 0.35em;
-      }
-      .again {
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        margin-top: 16px;
-        color: var(--green);
-        font-size: 14.5px;
-      }
-      .again button[disabled] {
-        color: var(--quiet);
-        cursor: default;
+        text-wrap: balance;
       }
       .box h2 {
         margin: 0 0 8px;
@@ -224,30 +430,103 @@
         margin-bottom: 24px;
         color: var(--quiet);
       }
-      .ready {
-        width: 56px;
-        height: 56px;
-        margin-bottom: 16px;
+      #sent-to {
+        color: var(--text);
+        overflow-wrap: anywhere;
+      }
+
+      /* One field for the code, so that phones can fill it in. The six cells only show what it holds. */
+      .cells {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+        direction: ltr;
+      }
+      .cells i {
+        display: grid;
+        place-items: center;
+        height: 62px;
+        border: 1px solid var(--g-line-hi);
+        border-radius: 18px;
+        background: #08090b80;
+        font: 600 26px 'Inter', system-ui, sans-serif;
+        transition:
+          border-color 200ms,
+          background-color 200ms,
+          transform 400ms cubic-bezier(0.34, 1.7, 0.64, 1);
+      }
+      .cells i.full {
+        border-color: #b5f36973;
+        background: #b5f36914;
         color: var(--green);
-        stroke-width: 1.5;
       }
-      .ready path {
-        stroke-dasharray: 1;
-        animation: draw 600ms 120ms cubic-bezier(0.6, 0, 0.2, 1) backwards;
+      .cells input {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        opacity: 0;
+        font-size: 16px;
+        cursor: text;
       }
-      @keyframes draw {
-        from {
-          stroke-dashoffset: 1;
-        }
+      .cells:focus-within i.next {
+        border-color: var(--green);
+        box-shadow: 0 0 0 1px var(--green);
+        transform: translateY(-3px);
+      }
+      .cells:has([aria-invalid='true']) i {
+        border-color: var(--red);
+      }
+      .again {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 16px;
+        color: var(--green);
+        font-size: 14.5px;
+      }
+      .again button[disabled] {
+        color: var(--quiet);
+        cursor: default;
+      }
+
+      /* Done, and where to sign in */
+      .badge {
+        display: grid;
+        place-items: center;
+        width: 76px;
+        height: 76px;
+        margin: 8px auto 18px;
+        border: 2px solid var(--green);
+        border-radius: 50%;
+        background: #14180f;
+        box-shadow: 0 0 50px -6px #b5f36973;
+        color: var(--green);
+      }
+      .badge .ic {
+        width: 32px;
+        height: 32px;
+      }
+      #done,
+      #signin {
+        text-align: center;
+      }
+      #done h2 + p,
+      #signin h2 + p {
+        text-wrap: balance;
       }
       .who {
         display: flex;
         justify-content: space-between;
         gap: 16px;
         margin-bottom: 20px;
-        padding: 12px 16px;
-        border-radius: var(--r);
-        background: var(--bg);
+        padding: 13px 18px;
+        border: 1px solid var(--g-line);
+        border-radius: 18px;
+        background: #ffffff08;
       }
       .who span {
         color: var(--quiet);
@@ -259,65 +538,279 @@
       .btn + .btn {
         margin-top: 10px;
       }
+      .help {
+        display: grid;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .help a {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 58px;
+        padding: 8px 18px;
+        border: 1px solid var(--g-line);
+        border-radius: 18px;
+        background: #ffffff08;
+        color: var(--quiet);
+        font-size: 15px;
+        text-align: start;
+        transition:
+          border-color 200ms,
+          color 200ms;
+      }
+      .help a:hover {
+        border-color: #b5f36973;
+        color: var(--text);
+      }
+      .help .ic {
+        color: var(--green);
+      }
+
+      @media (max-width: 1020px) {
+        .nav {
+          display: none;
+        }
+        .top-actions {
+          margin-inline-start: auto;
+        }
+        .join {
+          gap: 40px;
+        }
+      }
       @media (max-width: 860px) {
         .join {
-          display: flex;
-          flex-direction: column;
-          align-items: stretch;
-          justify-content: flex-start;
-          gap: 24px;
+          grid-template-columns: minmax(0, 480px);
+          justify-content: center;
+          align-content: start;
+          gap: 26px;
           padding-block: 8px 48px;
         }
         .tell {
-          display: contents;
+          text-align: center;
         }
-        .tell > p {
-          margin-top: -16px;
+        #lead,
+        .sign {
+          margin-inline: auto;
         }
-        .way {
-          order: 3;
-          margin-top: 16px;
+        .orbit {
+          display: none;
+        }
+      }
+      @media (max-width: 480px) {
+        .join {
+          padding-inline: 16px;
+        }
+        .top-row {
+          padding-inline: 18px;
         }
         .box {
-          padding: 20px;
+          padding: 16px 20px 24px;
+        }
+        .tabs {
+          margin-inline: -6px;
+        }
+        .cells {
+          gap: 7px;
+        }
+        .cells i {
+          height: 54px;
+          border-radius: 14px;
+        }
+      }
+      @media (max-width: 400px) {
+        .top .btn-primary {
+          display: none;
+        }
+      }
+      @media (pointer: coarse) {
+        .top .lang,
+        .top .btn-small,
+        .again button,
+        .tabs a {
+          min-height: 40px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .box {
+          animation: rise 700ms 80ms var(--ease) backwards;
+        }
+        .box > :not(nav) {
+          animation: rise 450ms var(--ease) backwards;
+        }
+        .sign {
+          animation: draw 900ms 250ms cubic-bezier(0.6, 0, 0.2, 1) backwards;
+        }
+        .badge {
+          animation: pop 600ms cubic-bezier(0.34, 1.6, 0.64, 1) backwards;
+        }
+        .orbit-spin {
+          animation: spin var(--t) linear infinite;
+        }
+        .orbit-upright {
+          animation: spin var(--t) linear infinite reverse;
+        }
+        .orbit-back {
+          animation-direction: reverse;
+        }
+        .orbit-back .orbit-upright {
+          animation-direction: normal;
+        }
+        .orbit-core {
+          animation: beat 2s ease-in-out infinite;
+        }
+        .mate:not(.seat) .mate-ring {
+          animation: ring 12s linear var(--d) infinite;
+        }
+        .mate-beam {
+          animation: flow 560ms linear infinite;
+        }
+        .mate:not(.seat) .mate-beam {
+          animation:
+            talk 12s linear var(--d) infinite,
+            flow 560ms linear infinite;
+        }
+        .mate:not(.seat) .mate-face {
+          animation: voice 12s ease-in-out var(--d) infinite;
+        }
+        .orbit[data-seat='free'] .seat .mate-face {
+          animation: wait 1.8s ease-in-out infinite alternate;
+        }
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+      }
+      @keyframes draw {
+        from {
+          stroke-dashoffset: 100;
+        }
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: scale(0.4);
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes wait {
+        to {
+          transform: scale(1.12);
+        }
+      }
+      @keyframes beat {
+        0%,
+        16%,
+        68%,
+        100% {
+          transform: none;
+        }
+        26% {
+          transform: scale(1.1, 1.06);
+        }
+        37% {
+          transform: scale(0.96, 0.98);
+        }
+      }
+      @keyframes ring {
+        0%,
+        21%,
+        100% {
+          stroke-opacity: 0;
+        }
+        2%,
+        17% {
+          stroke-opacity: 1;
+        }
+      }
+      @keyframes talk {
+        0%,
+        21%,
+        100% {
+          opacity: 0;
+        }
+        3%,
+        17% {
+          opacity: 0.9;
+        }
+      }
+      @keyframes voice {
+        0%,
+        22%,
+        100% {
+          transform: none;
+        }
+        2%,
+        10% {
+          transform: scale(1.2);
+        }
+        5%,
+        15% {
+          transform: scale(1.08);
+        }
+      }
+      @keyframes flow {
+        to {
+          stroke-dashoffset: -43;
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .ready path {
-          animation: none;
+        .orbit,
+        .seat .mate-face,
+        .cells i {
+          transition: none;
         }
       }
     </style>
-    <script src="/assets/signup.js?v=20270101e" defer></script>
+    <script src="/assets/signup.js?v=20270102c" defer></script>
   </head>
   <body>
-    <header class="wrap bar">
-      <a class="brand" href="/" aria-label="Lucid">
-        <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
-          <rect width="100" height="100" rx="23.4375" />
-          <g>
-            <rect x="22" y="21" width="10" height="58" rx="5" />
-            <rect x="37" y="33" width="10" height="34" rx="5" />
-            <rect x="52" y="26" width="10" height="48" rx="5" />
-            <rect x="67" y="38" width="10" height="24" rx="5" />
-          </g>
-        </svg>
-        <span>Lucid</span>
-      </a>
-      <button class="lang" type="button" id="lang" lang="en">English</button>
+    <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="/" aria-label="Lucid">
+          <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+            <rect width="100" height="100" rx="23.4375" />
+            <g>
+              <rect x="22" y="21" width="10" height="58" rx="5" />
+              <rect x="37" y="33" width="10" height="34" rx="5" />
+              <rect x="52" y="26" width="10" height="48" rx="5" />
+              <rect x="67" y="38" width="10" height="24" rx="5" />
+            </g>
+          </svg>
+          <span>Lucid</span>
+        </a>
+        <nav class="nav" aria-label="بخش‌ها" data-i18n-attr="aria-label=sections">
+          <a href="/#privacy" data-i18n="privacy">حریم خصوصی</a>
+          <a href="/#features" data-i18n="features">امکانات</a>
+          <a href="/#download" data-i18n="download">دانلود</a>
+          <a href="/#faq" data-i18n="faq">سوال‌ها</a>
+        </nav>
+        <div class="top-actions">
+          <button class="lang" type="button" id="lang" lang="en">English</button>
+          <a class="btn btn-small btn-primary" href="/#download" data-i18n="download">دانلود</a>
+        </div>
+      </div>
     </header>
 
     <main class="wrap join">
       <div class="tell">
-        <h1 data-i18n="title">حساب لوسید خود را بسازید</h1>
-        <p data-i18n="lead">حساب را اینجا می‌سازید و با همان وارد برنامه می‌شوید.</p>
-        <ol class="way">
-          <li data-step="signup"><i>۱</i><span data-i18n="way1">نام کاربری، ایمیل و رمز عبور را وارد کنید</span></li>
-          <li data-step="download">
-            <i>۲</i><span data-i18n="way2"><a href="/#download">لوسید را دانلود و نصب کنید</a></span>
-          </li>
-          <li data-step="login"><i>۳</i><span data-i18n="way3">برنامه را باز کنید و با همین حساب وارد شوید</span></li>
-        </ol>
+        <h1>
+          <span id="title">یک حساب <b>لوسید</b> بسازید</span>
+          <span id="title-big">جایتان خالی است</span>
+        </h1>
+        <svg class="sign" viewBox="0 0 240 24" aria-hidden="true">
+          <path pathLength="100" d="M4 12L12 4L20 20L28 3L36 21L44 6L52 18L60 12C75 0 85 0 100 12S125 24 140 12S165 0 180 12S210 18 236 12" />
+        </svg>
+        <p id="lead">حساب را اینجا می‌سازید و با همان وارد برنامه می‌شوید.</p>
+        <svg class="orbit" id="orbit" data-seat="free" viewBox="0 0 500 500" aria-hidden="true"></svg>
       </div>
 
       <div class="box">
@@ -327,37 +820,48 @@
         </nav>
 
         <form id="form" method="post" novalidate>
-          <label class="field">
+          <label class="field" id="username-field">
             <span data-i18n="name">نام کاربری</span>
-            <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="username-note" required />
+            <span class="in">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+              <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="username-note" required />
+            </span>
             <small id="username-note" data-i18n="nameNote">۲ تا ۳۲ حرف انگلیسی، عدد، نقطه، خط تیره یا زیرخط</small>
           </label>
           <label class="field">
             <span data-i18n="email">ایمیل</span>
-            <input id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" aria-describedby="email-note" required />
+            <span class="in">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3" /><path d="m3 7 9 6 9-6" /></svg>
+              <input id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" aria-describedby="email-note" required />
+            </span>
             <small id="email-note" data-i18n="emailNote">همراه حساب شما ذخیره می‌شود و کاربران دیگر آن را نمی‌بینند</small>
           </label>
-          <label class="field">
-            <span data-i18n="pass">رمز عبور</span>
-            <span class="pass">
+          <label class="field" id="password-field">
+            <span id="password-label" data-i18n="pass">رمز عبور</span>
+            <span class="in">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
               <input id="password" type="password" autocomplete="new-password" maxlength="256" aria-describedby="password-note" required />
-              <button type="button" id="show" aria-pressed="false" data-i18n="show">نمایش</button>
+              <button type="button" data-show="password" aria-pressed="false" data-i18n="show">نمایش</button>
             </span>
+            <span class="meter" id="password-meter" hidden><i></i><i></i><i></i><i></i><b role="status"></b></span>
             <small id="password-note" data-i18n="passNote">دست‌کم ۱۰ نویسه؛ سه یا چهار کلمه‌ی بی‌ربط انتخاب خوبی است</small>
           </label>
           <p class="error" id="error" role="alert" hidden></p>
           <button class="btn btn-primary btn-large btn-block" id="submit">ادامه</button>
-          <p class="note" data-i18n="note">
+          <p class="note" id="note" data-i18n="note">
             رمز عبور از مرورگر شما خارج نمی‌شود و بعداً گفتگوهایتان را باز می‌کند. آن را جای امنی نگه دارید.
           </p>
         </form>
 
         <form id="confirm" method="post" novalidate hidden>
           <h2 tabindex="-1" data-i18n="codeTitle">کد ایمیل را وارد کنید</h2>
-          <p><span data-i18n="codeText">یک کد ۶ رقمی فرستادیم به</span> <bdi dir="ltr" id="sent-to"></bdi></p>
+          <p><span id="code-text" data-i18n="codeText">یک کد ۶ رقمی فرستادیم به</span> <bdi dir="ltr" id="sent-to"></bdi></p>
           <label class="field">
             <span data-i18n="code">کد تأیید</span>
-            <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-describedby="code-note" required />
+            <span class="cells" id="cells">
+              <i></i><i></i><i></i><i></i><i></i><i></i>
+              <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-describedby="code-note" required />
+            </span>
             <small id="code-note" data-i18n="codeNote">تا ۱۰ دقیقه کار می‌کند؛ پوشه‌ی هرزنامه را هم ببینید</small>
           </label>
           <p class="error" id="confirm-error" role="alert" hidden></p>
@@ -368,23 +872,60 @@
           </div>
         </form>
 
+        <form id="renew" method="post" novalidate hidden>
+          <h2 tabindex="-1" data-i18n="renewTitle">رمز عبور جدید را بسازید</h2>
+          <p class="who" id="account"><span data-i18n="name">نام کاربری</span><b></b></p>
+          <fieldset class="accounts" id="accounts" hidden>
+            <legend data-i18n="which">رمز کدام حساب را عوض می‌کنید؟</legend>
+            <div></div>
+          </fieldset>
+          <label class="field">
+            <span data-i18n="newPass">رمز عبور جدید</span>
+            <span class="in">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              <input id="first" type="password" autocomplete="new-password" maxlength="256" aria-describedby="first-note" required />
+              <button type="button" data-show="first" aria-pressed="false" data-i18n="show">نمایش</button>
+            </span>
+            <span class="meter" id="first-meter" hidden><i></i><i></i><i></i><i></i><b role="status"></b></span>
+            <small id="first-note" data-i18n="passNote">دست‌کم ۱۰ نویسه؛ سه یا چهار کلمه‌ی بی‌ربط انتخاب خوبی است</small>
+          </label>
+          <label class="field">
+            <span data-i18n="newAgain">تکرار رمز عبور جدید</span>
+            <span class="in">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              <input id="second" type="password" autocomplete="new-password" maxlength="256" aria-describedby="second-note" required />
+              <button type="button" data-show="second" aria-pressed="false" data-i18n="show">نمایش</button>
+            </span>
+            <span class="meter" id="second-meter" hidden><i></i><i></i><i></i><i></i><b role="status"></b></span>
+            <small id="second-note" data-i18n="againNote">همان رمز را یک بار دیگر بنویسید</small>
+          </label>
+          <p class="error" id="renew-error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-large btn-block" id="change"></button>
+          <p class="note" data-i18n="renewNote">
+            گفتگوهای قبلی روی کامپیوتری که قبلاً بازشان کرده‌اید باز می‌مانند. روی دستگاه دیگر کلید بازیابی لازم است.
+          </p>
+        </form>
+
         <section id="done" hidden>
-          <svg class="ic ready" viewBox="0 0 24 24" aria-hidden="true">
-            <path pathLength="1" d="M21 12a9 9 0 1 1-5-8M8 12l3 3L21 5" />
-          </svg>
-          <h2 tabindex="-1" data-i18n="doneTitle">حساب شما آماده است</h2>
+          <div class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></div>
+          <h2 tabindex="-1" id="done-title" data-i18n="doneTitle">حساب شما آماده است</h2>
           <p id="done-text"></p>
           <p class="who"><span data-i18n="name">نام کاربری</span><b id="made"></b></p>
           <a class="btn btn-primary btn-large btn-block" id="open" data-i18n="open">باز کردن لوسید</a>
-          <a class="btn btn-ghost btn-large btn-block" href="/#download" data-i18n="get">دانلود لوسید</a>
+          <a class="btn btn-ghost btn-large btn-block" id="done-get" href="/#download" data-i18n="get">دانلود لوسید</a>
         </section>
 
         <section id="signin" hidden>
+          <div class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M8 21h8M12 17v4" /></svg></div>
           <h2 data-i18n="inTitle">ورود در خود برنامه انجام می‌شود</h2>
           <p data-i18n="inText">
             لوسید را روی ویندوز یا لینوکس باز کنید و نام کاربری و رمز عبورتان را وارد کنید. با همین کار گفتگوهایتان هم روی آن سیستم باز می‌شود.
           </p>
           <a class="btn btn-primary btn-large btn-block" href="/#download" data-i18n="get">دانلود لوسید</a>
+          <ul class="help">
+            <li><a href="/forgot" data-mode="forgot"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="16" r="5" /><path d="m11.5 12.5 9-9M16 8l3 3" /></svg><span data-i18n="forgot">رمز عبورم را فراموش کرده‌ام</span></a></li>
+            <li><a href="/email" data-mode="email"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3" /><path d="m3 7 9 6 9-6" /></svg><span data-i18n="addEmail">به حساب قبلی‌ام ایمیل اضافه می‌کنم</span></a></li>
+          </ul>
         </section>
       </div>
     </main>

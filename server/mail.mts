@@ -1,10 +1,10 @@
-// Confirms the email address of a new account with a code of six digits. The codes live in memory and a
+// Codes of six digits by email: for a new account, a forgotten password or a new address. The codes live in memory and a
 // restart forgets them. Mail goes out over SMTP with TLS from the start (port 465), which every mail
 // service offers, so the core needs no further package.
 import { createHash, randomInt, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { connect } from 'node:tls'
-import { mailPage } from './mailPage.mts'
+import { mailPage, welcomePage, type MailKind } from './mailPage.mts'
 
 export type MailConfig = {
   MAIL_HOST?: string
@@ -25,10 +25,12 @@ export const isAddress = (value: unknown): value is string =>
 
 const CODE_MS = 10 * 60000
 const HOUR = 3600000
+const DAY = 24 * HOUR
 const AGAIN_MS = 60000
 const TRIES = 5
-/** Mails to one address in an hour, and to all together. */
+/** Mails to one address in an hour and a day, and to all together in an hour. */
 const PER_ADDRESS = 5
+const PER_DAY = 10
 const PER_HOUR = 300
 
 const base64 = (text: string) => Buffer.from(text).toString('base64')
@@ -39,10 +41,15 @@ const part = (type: string, content: string) => [
   '',
   ...(base64(content).match(/.{1,76}/g) ?? []),
 ]
-const digest = (email: string, code: string) =>
+const digest = (key: string, code: string) =>
   createHash('sha256')
-    .update(email + '\n' + code)
+    .update(key + '\n' + code)
     .digest('hex')
+
+/** What a code is good for. One for a new address also names its account, so it changes no other. */
+type Purpose = { kind: MailKind; username?: string }
+const keyOf = (address: string, { kind, username = '' }: Purpose) =>
+  [kind, username, address].join('\n').toLowerCase()
 
 type Mail = { subject: string; text: string; html: string }
 
@@ -120,48 +127,71 @@ export function createEmailCodes(config: MailConfig, requireValue: Need) {
   const sent = new Map<string, number[]>()
   let all: number[] = []
 
-  async function send(address: unknown, lang: unknown) {
+  /**
+   * Counts a request and mails the code. With `known` false nothing is mailed, but the limits and the answer
+   * are the same. `later` answers before the mail is on its way, so that the time tells nothing either.
+   */
+  async function send(
+    address: unknown,
+    lang: unknown,
+    purpose: Purpose = { kind: 'signup' },
+    { known = true, later = false } = {},
+  ) {
     requireValue(isAddress(address), 'Enter a valid email address.')
     requireValue(ready, 'Email is not available right now.', 503)
     const email = (address as string).toLowerCase()
     const now = Date.now()
     for (const [key, one] of codes) if (one.until <= now) codes.delete(key)
-    for (const [key, times] of sent) if (times[times.length - 1] <= now - HOUR) sent.delete(key)
+    for (const [key, times] of sent) if (times[times.length - 1] <= now - DAY) sent.delete(key)
     all = all.filter((time) => time > now - HOUR)
-    const times = (sent.get(email) ?? []).filter((time) => time > now - HOUR)
+    const times = (sent.get(email) ?? []).filter((time) => time > now - DAY)
     requireValue(
-      times.length < PER_ADDRESS && !(now - times[times.length - 1] < AGAIN_MS) && all.length < PER_HOUR,
+      times.length < PER_DAY &&
+        times.filter((time) => time > now - HOUR).length < PER_ADDRESS &&
+        !(now - times[times.length - 1] < AGAIN_MS) &&
+        all.length < PER_HOUR,
       'Wait a little before you ask for another code.',
       429,
     )
     sent.set(email, [...times, now])
+    if (!known) return
     all.push(now)
+    const key = keyOf(email, purpose)
     const code = String(randomInt(1000000)).padStart(6, '0')
-    const entry = { hash: digest(email, code), until: now + CODE_MS, tries: 0 }
-    try {
-      await sendMail(config, address as string, mailPage(lang, code))
-    } catch (error) {
-      console.error('Email code: ' + (error as Error).message)
-      requireValue(false, 'The email could not be sent.', 502)
-    }
-    codes.set(email, entry)
+    const entry = { hash: digest(key, code), until: now + CODE_MS, tries: 0 }
+    const mailed = sendMail(config, address as string, mailPage(lang, code, purpose.kind)).then(
+      () => !!codes.set(key, entry),
+      (error: Error) => {
+        console.error('Email code: ' + error.message)
+        return false
+      },
+    )
+    if (!later) requireValue(await mailed, 'The email could not be sent.', 502)
   }
 
   /** Throws for a wrong code. The code stays usable until `use`, in case the username is taken. */
-  function check(address: string, code: unknown) {
-    const entry = codes.get(address.toLowerCase())
+  function check(address: string, code: unknown, purpose: Purpose = { kind: 'signup' }) {
+    const key = keyOf(address, purpose)
+    const entry = codes.get(key)
     const fits =
       entry &&
       entry.until > Date.now() &&
       ++entry.tries <= TRIES &&
       typeof code === 'string' &&
-      digest(address.toLowerCase(), code) === entry.hash
+      digest(key, code) === entry.hash
     requireValue(fits, 'This code is wrong or has expired.', 403)
     entry!.tries--
   }
-  /** Each code makes one account, also when two requests arrive together. */
-  function use(address: string) {
-    requireValue(codes.delete(address.toLowerCase()), 'This code is wrong or has expired.', 403)
+  /** Each code works once, also when two requests arrive together. */
+  function use(address: string, purpose: Purpose = { kind: 'signup' }) {
+    requireValue(codes.delete(keyOf(address, purpose)), 'This code is wrong or has expired.', 403)
   }
-  return { send, check, use }
+  /** Greets a new member. The account exists already, so nothing waits for this mail. */
+  function greet(address: string, username: string, lang: unknown) {
+    if (!ready) return
+    void sendMail(config, address, welcomePage(lang, username)).catch((error: Error) =>
+      console.error('Welcome email: ' + error.message),
+    )
+  }
+  return { send, check, use, greet }
 }

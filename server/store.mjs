@@ -321,11 +321,86 @@ export function createStore(config, events) {
   })
   const suspended = (uid) => get('SELECT 1 FROM suspended WHERE userId=?', uid)
   const emailCodes = createEmailCodes(config, requireValue)
-  /** Sends the code for a new account. A taken username is said now, before the mail. */
-  async function sendEmailCode({ username, email, lang }) {
-    requireValue(typeof username === 'string' && /^[a-zA-Z0-9._-]{2,32}$/.test(username))
+  const isUsername = (value) => typeof value === 'string' && /^[a-zA-Z0-9._-]{2,32}$/.test(value)
+  /** Mails the code for a new account, for a forgotten password or for a new address, as `purpose` says. */
+  async function sendEmailCode(body, ip = '') {
+    const { username, email, lang, purpose } = body
+    requireValue(isAddress(email), 'Enter a valid email address.')
+    requireValue(purpose === undefined || purpose === 'reset' || purpose === 'email')
+    if (purpose === 'reset') {
+      // The answer is the same for an unknown address, so nobody learns who has an account.
+      await emailCodes.send(email, lang, RESET, { known: namesOf(email).length > 0, later: true })
+      return {}
+    }
+    requireValue(isUsername(username))
+    if (purpose === 'email') {
+      await confirmPassword(body, ip)
+      await emailCodes.send(email, lang, { kind: 'email', username })
+      return {}
+    }
     requireValue(!get('SELECT id FROM users WHERE username=?', username), 'Username already in use.', 409)
     await emailCodes.send(email, lang)
+    return {}
+  }
+  const RESET = { kind: 'reset' }
+  const namesOf = (email) =>
+    all('SELECT username FROM users WHERE lower(email)=? ORDER BY id LIMIT 20', email.toLowerCase()).map(
+      (user) => user.username,
+    )
+  /** The accounts of an address, for somebody who has the code. The password needs the username. */
+  async function resetAccounts({ email, emailCode }) {
+    requireValue(isAddress(email), 'Enter a valid email address.')
+    emailCodes.check(email, emailCode, RESET)
+    return { usernames: namesOf(email) }
+  }
+  const accountOf = (username, email) =>
+    get('SELECT id,salt FROM users WHERE username=? AND lower(email)=?', username, email.toLowerCase())
+  /** The account of a username and the proof of its password. */
+  async function confirmPassword({ username, proof }, ip) {
+    requireValue(isProof(proof))
+    const user = get('SELECT id,salt,hash,proof FROM users WHERE username=?', username)
+    requireValue(!user || user.proof, 'Sign in once in Lucid first.', 428)
+    const succeeded = attempt(username, ip)
+    requireValue(await checkPassword(user, { proof }), 'Incorrect username or password.', 401)
+    succeeded()
+    return user
+  }
+  /** Stores an address for a forgotten password. Accounts from before the sign-up with email have none. */
+  async function setEmail(body, ip = '') {
+    const { username, email, emailCode } = body
+    requireValue(isUsername(username))
+    requireValue(isAddress(email), 'Enter a valid email address.')
+    const user = await confirmPassword(body, ip)
+    const purpose = { kind: 'email', username }
+    emailCodes.check(email, emailCode, purpose)
+    emailCodes.use(email, purpose)
+    const { changes } = run('UPDATE users SET email=? WHERE id=? AND salt=?', email, user.id, user.salt)
+    requireValue(changes, 'Your password has changed. Try again.', 409)
+    return {}
+  }
+  /** Sets a new password with the code from the mail and ends every session of the account. */
+  async function resetPassword({ username, email, emailCode, proof }) {
+    requireValue(isUsername(username) && isProof(proof))
+    requireValue(isAddress(email), 'Enter a valid email address.')
+    emailCodes.check(email, emailCode, RESET)
+    requireValue(accountOf(username, email), 'This code is wrong or has expired.', 403)
+    emailCodes.use(email, RESET)
+    const salt = random(16)
+    const hash = await hashPassword(proof, salt, 64)
+    const { id: userId, ended } = transaction(() => {
+      // The address may have changed since the mail.
+      const user = accountOf(username, email)
+      requireValue(user, 'This code is wrong or has expired.', 403)
+      // The new salt also retires the vault of the old password.
+      run('UPDATE users SET salt=?,hash=?,proof=1 WHERE id=?', salt, hash, user.id)
+      const ended = all('SELECT hash FROM sessions WHERE userId=?', user.id)
+      run('DELETE FROM sessions WHERE userId=?', user.id)
+      return { id: user.id, ended }
+    })
+    for (const [key, one] of handoffs) if (one.userId === userId) handoffs.delete(key)
+    unlock(username)
+    events.endCalls(userId)
+    for (const row of ended) events.logout(row.hash)
     return {}
   }
   // The sign-up on lucidapp.ir hands the new member over to the app with a code. It works once and for a
@@ -413,6 +488,7 @@ export function createStore(config, events) {
         return uid
       })
       events.changed(audience(userId))
+      if (email) emailCodes.greet(email, username, body.lang)
       if (body.handoff === true) return handOff(userId)
     } else {
       let user = get('SELECT id,salt,hash,proof FROM users WHERE username=?', username)
@@ -1431,6 +1507,9 @@ export function createStore(config, events) {
     portal,
     login,
     sendEmailCode,
+    setEmail,
+    resetAccounts,
+    resetPassword,
     authenticate,
     api,
     access,

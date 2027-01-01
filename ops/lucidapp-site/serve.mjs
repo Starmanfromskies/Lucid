@@ -33,8 +33,8 @@ const types = {
   '.xml': 'application/xml; charset=utf-8',
 }
 const hidden = new Set(['serve.mjs', 'tools', 'README.md', 'core.crt'])
-// One page for both addresses. It makes accounts and says where to sign in.
-const accountPage = new Set(['/signup', '/login'])
+// One page for all of them. It makes accounts, sets forgotten passwords and says where to sign in.
+const accountPage = new Set(['/signup', '/login', '/forgot', '/email'])
 const headers = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -205,14 +205,23 @@ function cacheFor(ext) {
   return ext === '.html' || ext === '.json' ? 'no-cache' : 'public, max-age=3600'
 }
 
-// New accounts. Browsers cannot reach the core themselves, because its certificate is its own. So these
-// two requests go through here. The first mails a code to the address. The second has that code, the username, the email address and a proof made from the password in the browser.
+// Accounts. Browsers cannot reach the core themselves, because its certificate is its own. So these
+// requests go through here. The first mails a code to the address. The others have that code, the username,
+// the email address and a proof made from the password in the browser.
 // The password never arrives, and nothing of the request is written down.
 const core = {
   host: process.env.CORE_HOST || '127.0.0.1',
   port: Number(process.env.CORE_PORT) || 18443,
   // A copy of desktop/server.crt.
   cert: process.env.CORE_CERT || join(root, 'core.crt'),
+}
+// What the page can ask, and the action of the core for it.
+const requests = {
+  '/api/email-code': 'emailCode',
+  '/api/register': 'register',
+  '/api/email': 'emailSet',
+  '/api/reset-code': 'resetAccounts',
+  '/api/reset': 'passwordReset',
 }
 const origins = new Set((process.env.ORIGINS || 'https://lucidapp.ir,https://www.lucidapp.ir').split(','))
 const MAX_BODY = 1024
@@ -308,13 +317,17 @@ async function askCore(action, body) {
   })
 }
 
+const isUsername = (value) => typeof value === 'string' && /^[a-zA-Z0-9._-]{2,32}$/.test(value)
 const isAddress = (value) =>
   typeof value === 'string' &&
   value.length <= 254 &&
   /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z0-9-]{2,63}$/.test(value)
 
-async function account(req, res, register) {
-  const answer = (status, error, code) => {
+async function account(req, res, action) {
+  const mail = action === 'emailCode'
+  const register = action === 'register'
+  const find = action === 'resetAccounts'
+  const answer = (status, error, more) => {
     res.writeHead(status, {
       'Content-Type': types['.json'],
       'Cache-Control': 'no-store',
@@ -322,49 +335,57 @@ async function account(req, res, register) {
       ...(req.complete ? {} : { Connection: 'close' }),
       ...headers,
     })
-    res.end(JSON.stringify(error ? { error } : { ok: true, code }))
+    res.end(JSON.stringify(error ? { error } : { ok: true, ...more }))
   }
   if (!origins.has(req.headers.origin)) return answer(403, 'origin')
   if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return answer(415, 'invalid')
   const visitor = visitorOf(req)
-  if (!take(register ? 'try' : 'mail', visitor, register ? MAX_TRIES : MAX_MAILS)) return answer(429, 'limit')
+  if (!take(mail ? 'mail' : 'try', visitor, mail ? MAX_MAILS : MAX_TRIES)) return answer(429, 'limit')
   if (waiting >= MAX_WAITING) return answer(503, 'down')
   waiting++
   // A visitor that sends nothing would keep the place.
   const late = setTimeout(() => req.destroy(), 10000)
   try {
-    const { username, email, lang, emailCode, proof } = (await bodyOf(req)) ?? {}
+    const { username, email, lang, emailCode, proof, purpose } = (await bodyOf(req)) ?? {}
     clearTimeout(late)
     if (
-      typeof username !== 'string' ||
-      !/^[a-zA-Z0-9._-]{2,32}$/.test(username) ||
+      // For a forgotten password the code comes first, and then the core knows the username.
+      (!find && !(mail && purpose === 'reset') && !isUsername(username)) ||
       !isAddress(email) ||
-      (register &&
-        (typeof proof !== 'string' ||
-          !/^[A-Za-z0-9+/]{43}=$/.test(proof) ||
-          typeof emailCode !== 'string' ||
-          !/^\d{6}$/.test(emailCode)))
+      (mail && ![undefined, 'reset', 'email'].includes(purpose)) ||
+      ((mail ? purpose === 'email' : !find) &&
+        (typeof proof !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(proof))) ||
+      (!mail && (typeof emailCode !== 'string' || !/^\d{6}$/.test(emailCode)))
     )
       return answer(400, 'invalid')
-    if (!register) {
-      const { status } = await askCore('emailCode', { username, email, lang: lang === 'en' ? 'en' : 'fa' })
-      if (status === 200) return answer(200)
-      const problem = { 400: 'invalid', 409: 'taken', 429: 'wait' }[status]
-      return answer(problem ? status : 502, problem ?? 'mail')
-    }
     const made = counts.get('made ' + visitor)
-    if (made && made.until > Date.now() && made.used >= MAX_ACCOUNTS) return answer(429, 'limit')
-    const { status, body } = await askCore('register', { username, email, emailCode, proof, handoff: true })
+    if (register && made && made.until > Date.now() && made.used >= MAX_ACCOUNTS) return answer(429, 'limit')
+    const { status, body } = await askCore(action, {
+      ...(isUsername(username) && { username }),
+      email,
+      lang: lang === 'en' ? 'en' : 'fa',
+      ...(mail ? { purpose, ...(purpose === 'email' && { proof }) } : { emailCode, ...(!find && { proof }) }),
+      ...(register && { handoff: true }),
+    })
     if (status !== 200) {
-      const problem = { 400: 'invalid', 403: 'code', 409: 'taken', 429: 'limit' }[status]
-      return answer(problem ? status : 502, problem ?? 'down')
+      const problem = {
+        400: 'invalid',
+        401: 'password',
+        403: 'code',
+        409: 'taken',
+        428: 'old',
+        429: mail ? 'wait' : 'limit',
+      }[status]
+      return answer(problem ? status : 502, problem ?? (mail ? 'mail' : 'down'))
     }
+    if (find) return answer(200, '', { usernames: body.usernames.filter(isUsername) })
+    if (!register) return answer(200)
     take('made', visitor, MAX_ACCOUNTS)
     // The page opens the app with this code. It works once and for 15 minutes.
-    answer(200, undefined, /^[\w-]{20,100}$/.test(body.code) ? body.code : undefined)
+    answer(200, '', /^[\w-]{20,100}$/.test(body.code) ? { code: body.code } : {})
   } catch (error) {
     if (res.headersSent) return
-    console.error('Sign-up: ' + (error.code || error.message))
+    console.error('Account: ' + (error.code || error.message))
     if (!res.destroyed) answer(502, 'down')
   } finally {
     clearTimeout(late)
@@ -384,8 +405,8 @@ function englishHead(html) {
 
 const server = createServer(async (req, res) => {
   try {
-    if (req.method === 'POST' && (req.url === '/api/register' || req.url === '/api/email-code'))
-      return await account(req, res, req.url === '/api/register')
+    if (req.method === 'POST' && Object.hasOwn(requests, req.url))
+      return await account(req, res, requests[req.url])
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD', ...headers })
       return res.end()

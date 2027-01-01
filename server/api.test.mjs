@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import {
@@ -315,12 +316,16 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     await anon('emailCode', { username: 'ADA', email: openbeta.email }, 409)
     await anon('emailCode', { username: 'openbeta', email: 'not an address' }, 400)
     assert.deepEqual(await anon('emailCode', { username: 'openbeta', email: openbeta.email }), {})
-    const emailCode = mail.mails[0].code
+    const withCode = () => mail.mails.filter((one) => one.code)
+    const emailCode = withCode()[0].code
     await anon('register', { ...openbeta, username: 'ada', emailCode }, 409)
     const { token: openToken } = await anon('register', { ...openbeta, emailCode })
+    for (let i = 0; i < 100 && mail.mails.length < 2; i++) await delay(10)
+    assert.ok(mail.mails[1].text.includes('خوش آمدید') && mail.mails[1].text.includes('openbeta'))
+    assert.ok(mail.mails[1].commands.includes('RCPT TO:<open@example.com>'))
     // A code makes one account, also for two requests at the same moment. Either of them may come first.
     await anon('emailCode', { username: 'racer1', email: 'race@example.com' })
-    const racer = { password, email: 'race@example.com', emailCode: mail.mails[1].code }
+    const racer = { password, email: 'race@example.com', emailCode: withCode()[1].code }
     const both = await Promise.allSettled(
       ['racer1', 'racer2'].map((username) => anon('register', { ...racer, username })),
     )
@@ -342,6 +347,61 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     assert.deepEqual(Object.keys(handed), ['code'])
     const count = 'SELECT count(*) AS n FROM sessions WHERE userId=(SELECT id FROM users WHERE username=?)'
     assert.equal(accounts.prepare(count).get('fromsite').n, 0)
+    // A forgotten password: the address and its code set a new one and end every session.
+    const proofs = [1, 2, 3].map((n) => Buffer.alloc(32, n).toString('base64'))
+    const mailed = async (body, status) => {
+      const before = withCode().length
+      const answer = await anon('emailCode', body, status)
+      for (let i = 0; i < 100 && withCode().length === before; i++) await delay(10)
+      return { answer, code: withCode()[before]?.code }
+    }
+    const sara = { username: 'forgetful', email: 'sara@example.com' }
+    const first = await anon('register', { username: sara.username, proof: proofs[0] })
+    const pending = await anon('login', { username: sara.username, proof: proofs[0] })
+    // Without an address on the account nothing is mailed, and the answer does not tell.
+    const nobody = await mailed({ email: sara.email, purpose: 'reset' })
+    assert.deepEqual(nobody, { answer: {}, code: undefined })
+    const mine = { ...sara, email: 'sara2@example.com' }
+    await anon('emailCode', { ...mine, purpose: 'email', proof: proofs[1] }, 401)
+    await anon('emailCode', { ...mine, purpose: 'email' }, 400)
+    await anon('emailCode', { ...mine, purpose: 'other' }, 400)
+    await anon('emailCode', { ...openbeta, purpose: 'email', proof: proofs[0] }, 428)
+    const confirm = await mailed({ ...mine, purpose: 'email', proof: proofs[0] })
+    const wrongCode = confirm.code === '000000' ? '000001' : '000000'
+    await anon('emailSet', { ...mine, emailCode: wrongCode, proof: proofs[0] }, 403)
+    await anon('emailSet', { ...mine, emailCode: confirm.code, proof: proofs[1] }, 401)
+    await anon('passwordReset', { ...mine, emailCode: confirm.code, proof: proofs[1] }, 403)
+    assert.deepEqual(await anon('emailSet', { ...mine, emailCode: confirm.code, proof: proofs[0] }), {})
+    await anon('emailSet', { ...mine, emailCode: confirm.code, proof: proofs[0] }, 403)
+    await anon('emailCode', { email: mine.email, purpose: 'reset' }, 429)
+    // The limits are for the address, so this one gets its mail after a minute.
+    const later = Date.now() + 61000
+    const clock = t.mock.method(Date, 'now', () => later)
+    const forgot = await mailed({ email: 'Sara2@Example.com', purpose: 'reset' })
+    clock.mock.restore()
+    assert.deepEqual(forgot.answer, {})
+    await anon(
+      'resetAccounts',
+      { email: mine.email, emailCode: wrongCode === forgot.code ? '111111' : wrongCode },
+      403,
+    )
+    await anon('resetAccounts', { email: openbeta.email, emailCode: forgot.code }, 403)
+    assert.deepEqual(await anon('resetAccounts', { email: mine.email, emailCode: forgot.code }), {
+      usernames: ['forgetful'],
+    })
+    await anon('register', { ...mine, username: 'thief', emailCode: forgot.code, proof: proofs[1] }, 403)
+    await anon(
+      'passwordReset',
+      { ...mine, username: 'openbeta', emailCode: forgot.code, proof: proofs[1] },
+      403,
+    )
+    await anon('passwordReset', { ...mine, emailCode: forgot.code, proof: 'short' }, 400)
+    assert.deepEqual(await anon('passwordReset', { ...mine, emailCode: forgot.code, proof: proofs[1] }), {})
+    await anon('passwordReset', { ...mine, emailCode: forgot.code, proof: proofs[2] }, 403)
+    for (const { token } of [first, pending]) await call(token)('state', {}, 401)
+    await anon('login', { username: sara.username, proof: proofs[0] }, 401)
+    const back = await anon('login', { username: sara.username, proof: proofs[1] })
+    assert.deepEqual(await call(back.token)('vault'), { legacy: false, vault: null })
     accounts.close()
     await anon('login', { code: 'wrong' }, 401)
     await anon('login', { code: null }, 401)

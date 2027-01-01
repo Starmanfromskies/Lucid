@@ -760,7 +760,17 @@ export function start(config) {
         }
         const action = /^\/api\/([a-zA-Z]+)$/.exec(path)?.[1]
         if (!action || req.method !== 'POST') throw new RequestError('Unknown route.', 404)
-        if (['register', 'login', 'adminLogin', 'emailCode'].includes(action)) {
+        if (
+          [
+            'register',
+            'login',
+            'adminLogin',
+            'emailCode',
+            'emailSet',
+            'resetAccounts',
+            'passwordReset',
+          ].includes(action)
+        ) {
           const ip = relay.address(req.socket)
           if (!limits.take('signIn', ip))
             throw new RequestError('Too many login attempts. Try again in one minute.', 429)
@@ -774,8 +784,14 @@ export function start(config) {
           return json(
             res,
             action === 'emailCode'
-              ? await store.sendEmailCode(loginBody)
-              : await store.login(loginBody, action === 'register', action === 'adminLogin', ip),
+              ? await store.sendEmailCode(loginBody, ip)
+              : action === 'emailSet'
+                ? await store.setEmail(loginBody, ip)
+                : action === 'resetAccounts'
+                  ? await store.resetAccounts(loginBody)
+                  : action === 'passwordReset'
+                    ? await store.resetPassword(loginBody)
+                    : await store.login(loginBody, action === 'register', action === 'adminLogin', ip),
             200,
             onTx('chat', null),
           )

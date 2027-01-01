@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startFakeMail } from '../tests/fakeMail.mjs'
 import { createEmailCodes, isAddress } from './mail.mts'
-import { mailPage } from './mailPage.mts'
+import { mailPage, welcomePage } from './mailPage.mts'
 
 const need = (ok, message, status = 400) => {
   if (!ok) throw Object.assign(Error(message), { status })
@@ -87,6 +87,30 @@ test('email codes: the mail, the tries and the limits', { timeout: 30000 }, asyn
   await assert.rejects(codes.send('nima@example.com', 'fa'), { status: 429 })
   now += 3600000
 
+  // Ten in a day, also for somebody who waits.
+  for (let i = 0; i < 10; i++) {
+    await codes.send('often@example.com', 'fa')
+    now += 3600000
+  }
+  await assert.rejects(codes.send('often@example.com', 'fa'), { status: 429 })
+  now += 24 * 3600000
+
+  // A code is good for one purpose and, with a username, for one account.
+  const reset = { kind: 'reset', username: 'Nima' }
+  await codes.send('two@example.com', 'fa', reset)
+  const { code: resetCode, text: resetText } = mails.at(-1)
+  assert.match(resetText, /کلید بازیابی/)
+  assert.throws(() => codes.check('two@example.com', resetCode), refused)
+  assert.throws(() => codes.check('two@example.com', resetCode, { kind: 'email', username: 'nima' }), refused)
+  assert.throws(() => codes.check('two@example.com', resetCode, { kind: 'reset', username: 'sara' }), refused)
+  codes.check('two@example.com', resetCode, { kind: 'reset', username: 'nima' })
+  codes.use('two@example.com', reset)
+  // An unknown account gets the same limits and no mail.
+  const count = mails.length
+  await codes.send('nobody@example.com', 'fa', reset, { known: false, later: true })
+  await assert.rejects(codes.send('nobody@example.com', 'fa', reset, { known: false }), { status: 429 })
+  assert.equal(mails.length, count)
+
   // Five wrong tries end a code, and so do ten minutes.
   await codes.send('nima@example.com', 'fa')
   for (let i = 0; i < 5; i++) assert.throws(() => codes.check('nima@example.com', wrong), refused)
@@ -125,5 +149,18 @@ test('phones can find the code: an English sentence has it in one piece, in ever
     assert.ok(text.startsWith('Your Lucid verification code is 012345.\n'))
     // The preview of the mail begins with it, before anything else in the page.
     assert.match(html, /<body[^>]*>\s*<div[^>]*>Your Lucid verification code is 012345\. /)
+  }
+})
+
+test('the welcome mail names the account, links only to lucidapp.ir and has no code', () => {
+  for (const [lang, title] of [
+    ['fa', 'خوش آمدید'],
+    ['en', 'Welcome'],
+  ]) {
+    const { subject, text, html } = welcomePage(lang, 'nima_1')
+    assert.ok(subject.includes(title))
+    for (const body of [text, html]) assert.ok(body.includes('nima_1') && body.includes('/forgot'))
+    assert.ok(!/\d{6}/.test(text) && !/src=|url\(|@import|<link|<script/.test(html))
+    for (const [, url] of html.matchAll(/href="([^"]+)"/g)) assert.match(url, /^https:\/\/lucidapp\.ir/)
   }
 })

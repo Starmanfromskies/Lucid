@@ -239,7 +239,8 @@ test('sign-up makes the proof of the app and passes only that on', { timeout: 30
     const body = JSON.parse(text)
     asked.push({ url: req.url, body })
     const taken = body.username === 'taken'
-    res.writeHead(taken ? 409 : 200).end(JSON.stringify(taken ? { error: 'x' } : { code: 'c'.repeat(43) }))
+    const done = req.url === '/api/resetAccounts' ? { usernames: ['nima', '<b>'] } : { code: 'c'.repeat(43) }
+    res.writeHead(taken ? 409 : 200).end(JSON.stringify(taken ? { error: 'x' } : done))
   }).listen(0, '127.0.0.1')
   await once(core, 'listening')
   t.after(() => core.close())
@@ -296,7 +297,7 @@ test('sign-up makes the proof of the app and passes only that on', { timeout: 30
   assert.deepEqual(await sign({ ...good, username: 'taken' }), [409, '{"error":"taken"}'])
   asked.length = 0
   assert.deepEqual(await sign({ ...good, invite: 'x', password: 'never' }), ok)
-  assert.deepEqual(asked, [{ url: '/api/register', body: { ...good, handoff: true } }])
+  assert.deepEqual(asked, [{ url: '/api/register', body: { ...good, lang: 'fa', handoff: true } }])
   asked.length = 0
   const { username, email } = good
   const mail = (body, lang) => sign({ ...body, lang }, {}, 'email-code')
@@ -308,6 +309,35 @@ test('sign-up makes the proof of the app and passes only that on', { timeout: 30
   // An address that the visitor names itself does not give a new allowance.
   assert.deepEqual(await sign(good, { 'ar-real-ip': '198.51.100.1' }), ok)
   assert.equal((await sign(good, { 'ar-real-ip': '198.51.100.2' }))[0], 429)
+
+  // A forgotten password and a new address. Only the address needs the password before the mail.
+  const change = await website({ CORE_CERT: cert })
+  asked.length = 0
+  const { proof, emailCode } = good
+  const plain = [200, '{"ok":true}']
+  const code = (purpose, more) => change({ username, email, purpose, ...more }, {}, 'email-code')
+  assert.deepEqual(await code('reset', { username: undefined, proof }), plain)
+  assert.equal((await code('email', { username: undefined, proof }))[0], 400)
+  assert.equal((await code('email'))[0], 400)
+  assert.equal((await code('other', { proof }))[0], 400)
+  assert.deepEqual(await code('email', { proof }), plain)
+  for (const action of ['email', 'reset']) {
+    assert.equal((await change({ ...good, emailCode: undefined }, {}, action))[0], 400)
+    assert.deepEqual(await change({ ...good, password: 'never' }, {}, action), plain)
+  }
+  assert.equal((await change({ email }, {}, 'reset-code'))[0], 400)
+  assert.deepEqual(await change({ email, emailCode }, {}, 'reset-code'), [
+    200,
+    '{"ok":true,"usernames":["nima"]}',
+  ])
+  const sent = { username, email, lang: 'fa' }
+  assert.deepEqual(asked, [
+    { url: '/api/emailCode', body: { email, lang: 'fa', purpose: 'reset' } },
+    { url: '/api/emailCode', body: { ...sent, purpose: 'email', proof } },
+    { url: '/api/emailSet', body: { ...sent, emailCode, proof } },
+    { url: '/api/passwordReset', body: { ...sent, emailCode, proof } },
+    { url: '/api/resetAccounts', body: { email, lang: 'fa', emailCode } },
+  ])
 
   // Behind the CDN every visitor has an allowance of their own.
   const behind = await website({ CORE_CERT: cert, MAX_ACCOUNTS: '1', CDN_RANGES: '127.0.0.0/8' })
