@@ -1,4 +1,7 @@
 .launch {
+  --launch-width: 420px;
+  --launch-height: 310px;
+  --launch-lift: -40px;
   position: fixed;
   inset: 0;
   z-index: 2147483647;
@@ -13,8 +16,9 @@
 }
 .launch-tools {
   position: absolute;
-  top: max(5px, calc(50% - 150px));
-  right: max(5px, calc(50% - 205px));
+  z-index: 2;
+  top: max(5px, calc(50% - var(--launch-height) / 2 + 5px));
+  right: max(5px, calc(50% - var(--launch-width) / 2 + 5px));
   display: flex;
   color: #8d929c;
 }
@@ -31,6 +35,7 @@
   background: #ce3844;
 }
 .launch-center {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -225,7 +230,7 @@
 }
 
 .intro-layer .launch {
-  inset: max(0px, calc(50% - 155px)) max(0px, calc(50% - 210px));
+  inset: max(0px, calc(50% - var(--launch-height) / 2)) max(0px, calc(50% - var(--launch-width) / 2));
   border-radius: 14px;
 }
 .intro-layer .launch:is([data-phase='expanding'], [data-phase='revealing']) {
@@ -238,5 +243,208 @@
       inset 620ms cubic-bezier(0.65, 0, 0.35, 1),
       border-radius 620ms,
       opacity 240ms ease-out;
+  }
+}
+
+/* Help with a slow launch: a button under the progress bar, then a larger card with the Telegram account. */
+.launch[data-support='offer'] {
+  --launch-height: 420px;
+}
+.launch[data-support='open'] {
+  --launch-width: 460px;
+  --launch-height: 426px;
+}
+.launch-help,
+.launch-support {
+  position: absolute;
+  left: 50%;
+  visibility: hidden;
+  opacity: 0;
+}
+.launch-help {
+  top: calc(50% + 121px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 18px;
+  color: #b3b7c1;
+}
+.launch-help button,
+.launch-support-actions button {
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 620;
+  color: #f5f6f7;
+  background: #ffffff14;
+}
+.launch-help button:hover,
+.launch-support-actions button:hover {
+  background: #ffffff22;
+}
+.launch .launch-support-go {
+  color: #101114;
+  background: #b5f369;
+}
+.launch .launch-support-go:hover {
+  background: #c4f884;
+}
+.launch :is(.launch-help, .launch-support-actions) button:focus-visible {
+  outline-offset: 2px;
+}
+.launch[data-support='offer'] .launch-help,
+.launch[data-support='open'] .launch-support {
+  visibility: visible;
+  opacity: 1;
+}
+.launch[data-support='offer'] .launch-center {
+  transform: translateY(var(--launch-lift));
+}
+.launch[data-support='open'] .launch-center {
+  visibility: hidden;
+}
+.launch-support {
+  top: 50%;
+  width: 460px;
+  height: 426px;
+  padding: 44px 0 0;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.launch-support-tile {
+  width: 168px;
+  height: 168px;
+  border-radius: 40px;
+  overflow: hidden;
+  background: #b5f369;
+}
+.launch-support-tile :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.launch-support-name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 12px;
+}
+.launch-support-name strong {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 680;
+}
+.launch-support-id {
+  font-size: 14px;
+  line-height: 20px;
+  color: #b5f369;
+  user-select: text;
+  cursor: text;
+  -webkit-app-region: no-drag;
+}
+.launch-support p {
+  margin: 20px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: #e4e7ed;
+}
+.launch-support-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.launch-support-status {
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #8d929c;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intro-layer .launch:is([data-phase='loading'], [data-phase='ready']) {
+    transition:
+      inset 460ms cubic-bezier(0.3, 0, 0.1, 1),
+      opacity 240ms ease-out;
+  }
+  .launch:is([data-phase='loading'], [data-phase='ready']) .launch-tools {
+    transition:
+      top 460ms cubic-bezier(0.3, 0, 0.1, 1),
+      right 460ms cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  .launch:is([data-phase='loading'], [data-phase='ready']) .launch-center {
+    transition: transform 460ms cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  .launch-center > :not(.launch-mark) {
+    transition: opacity 200ms ease-out 180ms;
+  }
+  .launch[data-support='open'] .launch-center > :not(.launch-mark) {
+    visibility: visible;
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+  }
+  /* The tile of the panel stands in for the mark until it is back in its place. */
+  .launch-mark {
+    transition: visibility 0s;
+  }
+  .launch[data-support='offer'] .launch-mark {
+    transition: visibility 0s 440ms;
+  }
+  .launch-help {
+    transform: translateY(14px);
+    transition:
+      opacity 140ms ease-out,
+      transform 0s 140ms,
+      visibility 0s 140ms;
+  }
+  .launch[data-support='offer'] .launch-help {
+    transform: none;
+    transition:
+      opacity 320ms ease-out 200ms,
+      transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms,
+      visibility 0s;
+  }
+  .launch-support {
+    opacity: 1;
+    transition: visibility 0s 460ms;
+  }
+  .launch[data-support='open'] .launch-support {
+    transition: visibility 0s;
+  }
+  .launch-support-tile {
+    transform: var(--tile-from);
+    transition: transform 460ms cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  .launch[data-support='open'] .launch-support-tile {
+    transform: none;
+  }
+  .launch-support :is(.launch-support-name, p, .launch-support-actions, .launch-support-status) {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 120ms ease-out,
+      transform 0s 120ms;
+  }
+  .launch[data-support='open']
+    .launch-support
+    :is(.launch-support-name, p, .launch-support-actions, .launch-support-status) {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 260ms ease-out var(--step, 200ms),
+      transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--step, 200ms);
+  }
+  .launch-support :is(p, .launch-support-actions) {
+    --step: 240ms;
+  }
+  .launch-support-status {
+    --step: 290ms;
   }
 }

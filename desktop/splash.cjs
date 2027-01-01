@@ -3,6 +3,8 @@ contextBridge.exposeInMainWorld('drift', {
   waitForScreen: () => ipc.invoke('intro-ready'),
   expand: () => ipc.invoke('intro-expand'),
   chrome: (action) => ipc.invoke('intro-control', action),
+  card: (name) => ipc.invoke('intro-card', name),
+  openSupport: () => ipc.invoke('intro-support'),
   recover: (action) => ipc.invoke('intro-recover', action),
   onUpdateStatus: (cb) => {
     const f = (_, s) => cb(s)

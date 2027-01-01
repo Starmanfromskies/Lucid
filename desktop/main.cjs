@@ -32,12 +32,13 @@ const {
   planRecovery,
   createLaunchHealth,
 } = require('./launch-health.cjs')
-const { normal, minimum, destination, splashOptions } = require('./launch.cjs')
+const { normal, minimum, destination, cards, cardRegion, splashOptions } = require('./launch.cjs')
 const network = require('./network.cjs')
 const { createSessionStore } = require('./session-store.cjs')
 const { ownFile } = require('./own-files.cjs')
 const { appId, taskbarDetails, brandWindow } = require('./identity.cjs')
 const linux = process.platform === 'linux' ? require('./linux.cjs') : null
+const supportLink = 'https://t.me/lucid_support'
 const reducedMotion = () => systemPreferences.getAnimationSettings?.().prefersReducedMotion ?? false
 app.setName('Lucid')
 if (linux) app.enableSandbox()
@@ -96,6 +97,11 @@ else {
     tray?.destroy()
   })
   app.whenReady().then(start)
+}
+
+async function openLink(link) {
+  const url = new URL(link)
+  if (['https:', 'http:'].includes(url.protocol)) await shell.openExternal(url.href)
 }
 
 function showWindow() {
@@ -512,9 +518,27 @@ async function start() {
       watchdogTriggered = false,
       launchUpdating = false,
       recoveryAttempt = 0,
+      card = 'hidden',
+      expanding = false,
+      cardTimer,
       slowTimer,
       stallTimer,
       forceTimer
+
+    // Linux keeps the whole window until this is checked there.
+    const shape = (...names) => {
+      if (!linux && !layer.isDestroyed())
+        layer.setShape(names.length ? [cardRegion(layer.getBounds(), ...names)] : [])
+    }
+    shape(card)
+    // The region covers the old and the new card until the animation in src/launch.css ends.
+    const setCard = (name) => {
+      if (expanding || name === card || !Object.hasOwn(cards, name)) return
+      clearTimeout(cardTimer)
+      shape(card, name)
+      card = name
+      cardTimer = setTimeout(() => shape(name), 520)
+    }
 
     const clearWatchdog = () => {
       clearTimeout(slowTimer)
@@ -568,6 +592,12 @@ async function start() {
         resolve()
       }
     })
+    // Opens Lucid although loading did not finish. Support details that somebody is reading stay until they
+    // continue, because the launch screen is ready then and waits for them.
+    const openAnyway = () => {
+      ready()
+      if (card !== 'open') finish()
+    }
     const launchUpdater = createLaunchUpdater({
       updates,
       app,
@@ -607,6 +637,7 @@ async function start() {
       }
       if (action === 'open' || action === 'reveal-main') {
         launchUpdater.cancel()
+        if (!manual) return openAnyway()
         ready()
         finish()
         return
@@ -718,8 +749,7 @@ async function start() {
           },
           { persist: true },
         )
-        ready()
-        finish()
+        openAnyway()
       }, FORCE_REVEAL_EXTRA_MS)
       forceTimer.unref?.()
     }
@@ -749,19 +779,13 @@ async function start() {
       if (readyResolved || revealed || quitting) return
       if (rendererCrashCount <= 1) {
         void runRecoveryAction('clear-cache-reload', false)
-      } else {
-        ready()
-        finish()
-      }
+      } else openAnyway()
     }
     onMainLoadFailDuringLaunch = () => {
       if (readyResolved || revealed || quitting) return
       if (loadFailCount <= 1) {
         void runRecoveryAction('clear-cache-reload', false)
-      } else {
-        ready()
-        finish()
-      }
+      } else openAnyway()
     }
     onMainUnresponsiveDuringLaunch = () => {
       if (readyResolved || revealed || quitting) return
@@ -845,7 +869,12 @@ async function start() {
       if (!['retry', 'clear-cache', 'reset-session', 'open'].includes(action)) return
       return runRecoveryAction(action, true)
     })
+    intro('intro-card', setCard)
+    intro('intro-support', () => openLink(supportLink))
     intro('intro-expand', async () => {
+      expanding = true
+      clearTimeout(cardTimer)
+      shape()
       clearWatchdog()
       health.setStage('expanding')
       launchUpdater.cancel()
@@ -1057,10 +1086,7 @@ async function start() {
       if (!win.isDestroyed()) win.webContents.send('transfer-progress', id, n)
     })
   })
-  handle('open', async (link) => {
-    const url = new URL(link)
-    if (['https:', 'http:'].includes(url.protocol)) await shell.openExternal(url.href)
-  })
+  handle('open', openLink)
   handle('save', async (name, data) => {
     const base = path.basename(name).replace(/[<>:"|?*\x00-\x1f]/g, '_')
     const result = await dialog.showSaveDialog(win, {

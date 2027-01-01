@@ -14,6 +14,23 @@ function destination(from, area) {
   return bounds
 }
 
+// The sizes of the card in src/launch.css: loading, with the help button, and with the support details.
+const cards = {
+  hidden: { width: 420, height: 310 },
+  offer: { width: 420, height: 420 },
+  open: { width: 460, height: 426 },
+}
+
+// The loading window already has the size of Lucid, so the card can grow without a resize. Windows gives a
+// transparent window every click inside its bounds, so its region has to end where the card ends.
+function cardRegion(bounds, ...names) {
+  const width = Math.min(bounds.width, Math.max(...names.map((name) => cards[name].width)))
+  const height = Math.min(bounds.height, Math.max(...names.map((name) => cards[name].height)))
+  const x = Math.floor((bounds.width - width) / 2)
+  const y = Math.floor((bounds.height - height) / 2)
+  return { x, y, width: bounds.width - 2 * x, height: bounds.height - 2 * y }
+}
+
 function splashOptions(bounds) {
   return {
     ...bounds,
@@ -28,4 +45,4 @@ function splashOptions(bounds) {
   }
 }
 
-module.exports = { normal, minimum, destination, splashOptions }
+module.exports = { normal, minimum, destination, cards, cardRegion, splashOptions }

@@ -14,6 +14,21 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.60',
+    date: '2027-01-01',
+    title: 'Help When Lucid Opens Slowly',
+    changes: [
+      {
+        kind: 'new',
+        text: 'If Lucid needs more than ten seconds to open, a Support button appears. It shows our support account on Telegram, @lucid_support, and opens the chat with one click.',
+      },
+      {
+        kind: 'fixed',
+        text: 'While Lucid opens, you can click the programs right next to its small window again. An invisible area around it no longer catches those clicks.',
+      },
+    ],
+  },
+  {
     version: '1.0.59',
     date: '2027-01-01',
     title: 'Safer Calls, Links and Updates',

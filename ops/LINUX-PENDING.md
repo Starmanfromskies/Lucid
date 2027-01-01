@@ -5,8 +5,8 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 | | Version |
 | --- | --- |
 | Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.59 |
-| Core | 1.0.54 |
+| Newest Windows version when this was written | 1.0.60 |
+| Core | 1.0.55 |
 
 ## While the hold lasts
 
@@ -20,6 +20,13 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 Found on January 1, 2027 with a build of 1.0.58 (gnome-keyring 50, gcr 3.41.2). After Escape in the system prompt for a locked keyring, Lucid stays on **Unlock your keyring** for at least 50 seconds instead of showing the sign-in page. The button **Sign in with password** is on that screen. The `dismiss` phase of `tests/keyring-smoke.sh` fails there every time and passes on Ubuntu 24.04 in the GitHub workflow. The cause is not known. Look at it before the next Linux release.
 
 ## Missing on Linux
+
+### 1.0.60 (January 1, 2027)
+
+A Support button after ten seconds of loading, with the Telegram account of the support. The loading window takes clicks only where its card is. The button is shared code, but the click area is **Windows only**: `shape` in [main.cjs](../desktop/main.cjs) does nothing on Linux, so the transparent part around the card still catches clicks there. Check:
+
+- Whether `setShape` works for the transparent window under X11 and Wayland without a visible edge, and then turn it on. [launch-smoke.cjs](../tests/launch-smoke.cjs) measures this on Windows.
+- **Open Telegram** opens the system browser from both packages while the launch screen is still there.
 
 ### 1.0.59 (January 1, 2027)
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normal, destination, splashOptions } from '../desktop/launch.cjs'
+import { readFileSync } from 'node:fs'
+import { normal, destination, cards, cardRegion, splashOptions } from '../desktop/launch.cjs'
 import { cardOrigin } from '../desktop/launch-updater.cjs'
 import { phrases, shufflePhrases } from '../src/launchPhrases.ts'
 
@@ -38,4 +39,34 @@ test('the normal window keeps its bounds after a centered reveal', () => {
   const bounds = { ...normal, x: 200, y: 90 }
   assert.deepEqual(destination(bounds, { x: 0, y: 0, width: 1920, height: 1080 }), bounds)
   assert.deepEqual(cardOrigin(bounds), { x: 620, y: 347 })
+})
+
+test('the loading window takes clicks only where its card is', () => {
+  const window = { x: -900, y: 40, ...normal }
+  assert.deepEqual(cardRegion(window, 'hidden'), { x: 420, y: 257, width: 420, height: 310 })
+  // While the card changes its size, the region holds the larger one of both.
+  assert.deepEqual(cardRegion(window, 'open', 'offer'), cardRegion(window, 'open'))
+  assert.deepEqual(cardRegion({ width: 400, height: 300 }, 'open'), { x: 0, y: 0, width: 400, height: 300 })
+  // An odd window puts the card on half a pixel, so the region reaches out to the next whole one.
+  assert.deepEqual(cardRegion({ width: 1001, height: 701 }, 'hidden'), {
+    x: 290,
+    y: 195,
+    width: 421,
+    height: 311,
+  })
+})
+test('the card has the same sizes in the window code and in the styles', () => {
+  const css = readFileSync(new URL('../src/launch.css', import.meta.url), 'utf8')
+  const size = { ...cards.hidden }
+  for (const [name, selector] of [
+    ['hidden', '.launch {'],
+    ['offer', ".launch[data-support='offer'] {"],
+    ['open', ".launch[data-support='open'] {"],
+  ]) {
+    const rule = css.slice(css.indexOf('\n' + selector) + 1).split('}')[0]
+    const found = { ...size }
+    for (const [, key, value] of rule.matchAll(/--launch-(width|height): (\d+)px/g))
+      found[key] = Number(value)
+    assert.deepEqual(found, cards[name])
+  }
 })

@@ -1,0 +1,54 @@
+body.intro-layer {
+  background: #3a3f4a !important;
+}
+.lab-app {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: #8d929c;
+  background: #141519;
+}
+.lab {
+  position: fixed;
+  z-index: 2147483647;
+  inset: auto 0 14px;
+  margin: auto;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #1c1e23;
+  font-size: 13px;
+}
+.lab button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+}
+.lab button:hover:not(:disabled) {
+  background: #ffffff14;
+}
+.lab button[aria-pressed='true'] {
+  background: #ffffff22;
+}
+.lab i {
+  width: 1px;
+  height: 20px;
+  background: #ffffff22;
+}
+.lab output {
+  padding: 0 10px;
+  color: #b3b7c1;
+  min-width: 70px;
+  text-align: center;
+}
+/* The window around the card is transparent in the app, so the lab shows a desktop colour there. */
+body:has(.launch:is([data-phase='loading'], [data-phase='ready'], [data-phase='expanding'])) .lab-app {
+  color: transparent;
+  background: #3a3f4a;
+}
