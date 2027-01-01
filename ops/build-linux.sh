@@ -24,12 +24,15 @@ if [ "${1:-}" != --remote ]; then
   # A low priority and a memory limit, because somebody works on that PC.
   ssh "$host" "systemctl --user reset-failed lucid-build 2>/dev/null
     systemd-run --user --quiet --collect --wait --pipe --unit=lucid-build -p Nice=15 -p IOSchedulingClass=idle \
-      -p CPUQuota=400% -p MemoryHigh=2300M -p MemoryMax=2800M bash ~/lucid-build/build-linux.sh --remote $commit"
+      -p CPUQuota=400% -p MemoryHigh=2300M -p MemoryMax=2800M bash ~/lucid-build/build-linux.sh --remote $commit" && result=0 || result=$?
+  # 3 means: built, but a start check failed. Any other error has no packages.
+  [ "$result" = 0 ] || [ "$result" = 3 ] || exit "$result"
   mkdir -p release
   version=$(git show "$commit:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0)).version')
   scp -q "$host:lucid-build/src/release/Lucid-$version-linux-*" release/
   (cd release && sha256sum -c "Lucid-$version-linux-SHA256SUMS.txt")
-  exit
+  [ "$result" = 0 ] || echo 'DO NOT PUBLISH: a start check failed, see above.'
+  exit "$result"
 fi
 
 commit=$2
@@ -73,12 +76,20 @@ grep -E '^(ℹ|#) (pass|fail|skipped)' "$base/test.log"
 echo '== build'
 rm -rf release
 npm run build:linux > "$base/build.log" 2>&1 || { tail -30 "$base/build.log"; exit 1; }
+version=$(node -p "require('./package.json').version")
+cd release
+sha256sum "Lucid-$version-linux-x86_64.AppImage" "Lucid-$version-linux-amd64.deb" | tee "Lucid-$version-linux-SHA256SUMS.txt"
+cd ..
 echo '== start the built app'
 # Only the virtual display. Otherwise the test windows open on the desktop of that person.
 unset NODE_OPTIONS WAYLAND_DISPLAY DISPLAY
 export XDG_SESSION_TYPE=x11
-xvfb-run -a node_modules/electron/dist/electron tests/linux-smoke.cjs --packaged
-bash tests/keyring-smoke.sh --packaged
-version=$(node -p "require('./package.json').version")
-cd release
-sha256sum "Lucid-$version-linux-x86_64.AppImage" "Lucid-$version-linux-amd64.deb" | tee "Lucid-$version-linux-SHA256SUMS.txt"
+failed=0
+check() {
+  echo "-- $1"
+  "${@:2}" > "$base/$1.log" 2>&1 || { failed=3; echo "FAILED, see $base/$1.log"; }
+  grep -E 'passed|^(== |Error|AssertionError)' "$base/$1.log" || true
+}
+check start xvfb-run -a node_modules/electron/dist/electron tests/linux-smoke.cjs --packaged
+check keyring bash tests/keyring-smoke.sh --packaged
+exit $failed
