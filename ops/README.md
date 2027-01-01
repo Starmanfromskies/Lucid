@@ -108,6 +108,8 @@ The building PC sends the small update only. The update host and GitHub build th
 4. `npm.cmd run ship:windows` sends the update to the core and a draft to GitHub at the same time. The [workflow](../.github/workflows/windows-release.yml) adds `Lucid-Setup-<version>.exe` to the draft, makes it public and refreshes the website. The command ends after the installer on GitHub has the SHA-256 of the local build.
 5. `node ops/verify-update.cjs` checks the live manifest.
 
+Every version also ships for Linux. Build it with `bash ops/build-linux.sh` at the same time as step 2, and sign and publish it in the order of [AGENTS.md](../AGENTS.md). Measured on January 1, 2027 with 1.0.60: the steps of the earlier Linux build took about 155 seconds and the copy of both packages 31 more. The same work now takes 50 to 75 seconds in all, and a quick build of an edit 15 seconds. Most of the old time was the compression of the Debian package on one core and the keyring checks one after another.
+
 Build on the PC and not on GitHub: the build takes about 40 seconds here, and a fresh GitHub machine needs more than three minutes. The signing key also stays on this PC.
 
 Measured on December 28, 2026: a small code change made a 0.5 MB update. The first update to the new packaging is about 29 MB, because the files inside the installer are arranged differently once. A new Electron version changes most of Lucid.exe and is large as well.

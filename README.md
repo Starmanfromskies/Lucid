@@ -22,9 +22,9 @@ Choose one package from [GitHub Releases](https://github.com/Starmanfromskies/Lu
 
 ### Build and test on Linux
 
-Linux releases are on hold. The last published version is 1.0.50. See [what is pending](ops/LINUX-PENDING.md).
+Every version is released for Windows and Linux. The last published Linux version is 1.0.50, and the next release brings Linux up to date. See [what is new since then](ops/LINUX-PENDING.md).
 
-The owner's builds run with `bash ops/build-linux.sh` on a Linux PC that keeps its source and dependencies, see [AGENTS.md](AGENTS.md). To build by hand:
+The owner's builds run with `bash ops/build-linux.sh` on a Linux PC that keeps its source and dependencies. `--quick` makes an app that starts from uncommitted changes. See [AGENTS.md](AGENTS.md). To build by hand:
 
 Use Node.js 24 and npm on a Linux x64 build host with GTK 3, NSS, ALSA and the Electron runtime libraries. Install dependencies in that checkout using `npm ci`. Keep Windows and Linux dependency directories separate. Run `npm test` and `npm run build:linux`. AppImage and Debian packages are written to `release/`. From the repository root, run the following with Xvfb and xauth installed.
 
@@ -116,8 +116,8 @@ Drag the divider beside the channel list to resize it. Double-click to reset. Th
 - Group and direct calls, mute, deafen, per-person volume, camera, device selection, noise suppression, focused-window push-to-talk with a configurable key, stream focus and full screen.
 - Live voice-server ping appears beside the call name. It refreshes every two seconds, even while muted or in text chat. A dash means no current reading.
 - Select 720p, 1080p, 1440p or 2160p, 30 or 60 FPS and a 2–64 Mbps ceiling. Motion favors frame rate. Detail favors resolution. The overlay measures encoded or received video. Hardware and network conditions determine delivered quality.
-- Designed for small groups. No third-party bot platform, mobile apps, paid features, public discovery, federated accounts or full Discord compatibility. There is no email recovery service.
-- TLS protects API traffic and WebRTC encrypts media in transit. This is a server-mediated service. Messages, attachments and profile data are readable by the host administrator. No end-to-end encryption claim.
+- Designed for small groups. No third-party bot platform, mobile apps, paid features, public discovery, federated accounts or full Discord compatibility. There is no email recovery service. An administrator can reset a password, and the recovery key then brings the encrypted chats back.
+- Messages, files, voice, cameras and screen shares are end-to-end encrypted from 1.0.61 on. The host administrator can still see who writes to whom and when, sizes, reactions and profiles. Messages from before and songs of the Music bot are not encrypted. See the [protocol and its limits](server/API.md#end-to-end-encryption-1056).
 
 ## Build and operate
 

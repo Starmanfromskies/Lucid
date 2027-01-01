@@ -39,16 +39,16 @@ export function personalQuality(saved: Partial<StreamQuality> & { streamVersion?
  * `motionController` ramps smoothly up to the user's chosen ceiling whenever real uplink
  * headroom (`availableOutgoingBitrate`) allows.
  */
-export type ScreenVideoCodec = 'h264' | 'vp9' | 'vp8' | 'av1'
+export type ScreenVideoCodec = 'h264' | 'vp9' | 'vp8'
 export type CodecProbeResult = { supported: boolean; powerEfficient?: boolean; smooth?: boolean }
 
 /**
  * Picks the best available screen-share codec across AMD, NVIDIA, and Intel GPUs:
  * 1. Hardware-accelerated H.264 (universal decode, lowest CPU usage)
  * 2. Hardware-accelerated VP9 (universal decode, high efficiency)
- * 3. Hardware-accelerated AV1 on >=1080p (RTX 40/50, RX 7000/9000, Intel Arc)
- * 4. VP9 software fallback on >=1080p when H.264 falls back to CPU OpenH264
- * 5. H.264 / VP8 default when capability probes are unavailable.
+ * 3. VP9 software fallback on >=1080p when H.264 falls back to CPU OpenH264
+ * 4. H.264 / VP8 default when capability probes are unavailable.
+ * Never AV1: LiveKit cannot encrypt it end to end and would drop every frame.
  */
 export function chooseScreenCodec(
   quality: Pick<StreamQuality, 'height' | 'fps' | 'mbps'>,
@@ -59,8 +59,6 @@ export function chooseScreenCodec(
   const has = (mime: string) => mimes.has(mime)
   if (has('video/h264') && probes?.h264?.supported && probes.h264.powerEfficient) return 'h264'
   if (has('video/vp9') && probes?.vp9?.supported && probes.vp9.powerEfficient) return 'vp9'
-  if (quality.height >= 1080 && has('video/av1') && probes?.av1?.supported && probes.av1.powerEfficient)
-    return 'av1'
   if (has('video/h264')) {
     if (!probes?.h264) return 'h264'
     if (quality.height >= 1080 && has('video/vp9') && (!probes.vp9 || probes.vp9.supported)) return 'vp9'

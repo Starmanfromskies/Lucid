@@ -545,16 +545,15 @@ test('chooseScreenCodec prefers hardware H.264, falls back to VP9 >=1080p on sof
     }),
     'vp9',
   )
-  // Hardware AV1 selected on >=1080p for RTX 40 / RX 7000 / Arc when H.264 & VP9 lack HW encode
+  // Never AV1, also where only AV1 has hardware: LiveKit cannot encrypt it end to end
   assert.equal(
     chooseScreenCodec(streamPresets['High detail'], mimes, {
       h264: { supported: true, powerEfficient: false },
       vp9: { supported: true, powerEfficient: false },
       av1: { supported: true, powerEfficient: true },
     }),
-    'av1',
+    'vp9',
   )
-  assert.equal(screenEncoding(streamPresets['High detail'], 'av1', 30).videoCodec, 'av1')
 })
 
 test('initialScreenBitrate boosts low-RTT direct links cleanly', () => {

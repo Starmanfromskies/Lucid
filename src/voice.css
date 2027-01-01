@@ -137,6 +137,19 @@
   border: 1px solid #f6c46a38;
   flex-shrink: 0;
 }
+.vc-secure {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  /* Both words need the same room, so nothing beside them moves. */
+  min-width: 78px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--vc-lime);
+}
+.vc-secure.wait {
+  color: #f0bf74;
+}
 .vc-smart-pill.critical {
   background: #3e2228;
   color: #ff99a3;

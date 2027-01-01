@@ -26,7 +26,9 @@ import {
   ListMusic,
   Headphones,
   LayoutGrid,
+  Lock,
   LockKeyhole,
+  ShieldAlert,
   LogOut,
   Maximize,
   HeadphoneOff,
@@ -47,6 +49,9 @@ import {
   X,
 } from 'lucide-react'
 import { voicePing } from './voicePing'
+import { createCallEncryption, encryptEverything } from './callEncryption'
+import { createCallKeys, securityText, type CallSecurity } from './callKeys'
+import { contact, myIdentity, peer, requireIdentity } from './secure/identity'
 import { callCue, type CallSnapshot } from './cues'
 import { playCue } from './sounds'
 import { enhance } from './enhance'
@@ -146,6 +151,10 @@ type Props = {
   token: string
   channelId: number
   channelName: string
+  // The other person of a direct call.
+  partner?: number
+  // Hands a key message for this call to the chat socket.
+  sendCallKey: (data: string, to?: number) => void
   outgoing: boolean
   topic?: string
   audioBitrate?: number
@@ -161,6 +170,8 @@ type Props = {
 }
 type Source = Awaited<ReturnType<typeof window.drift.sources>>[number]
 type VideoTrack = LocalVideoTrack | RemoteVideoTrack
+
+const unsecured: CallSecurity = { phase: 'starting', waiting: [], slow: [], failed: [] }
 
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e)
@@ -1164,6 +1175,8 @@ export default memo(function Voice({
   token,
   channelId,
   channelName,
+  partner,
+  sendCallKey,
   outgoing,
   topic,
   audioBitrate = 64,
@@ -1271,6 +1284,13 @@ export default memo(function Voice({
   const musicButton = useMusicButton(server)
   const [selectedTile, setFocus] = useState<string>()
   const [problem, setProblem] = useState('')
+  const [security, setSecurity] = useState(unsecured)
+  // Who may have the keys of this call: the members of the server, or the other person.
+  const calleesRef = useRef<(userId: number) => boolean>(() => false)
+  calleesRef.current = (userId) =>
+    server ? server.members.some((m) => m.userId === userId) : userId === partner
+  const sendKeyRef = useRef(sendCallKey)
+  sendKeyRef.current = sendCallKey
   const [playBlocked, setPlayBlocked] = useState(false)
   const status = useRef(onStatus)
   status.current = onStatus
@@ -1724,7 +1744,43 @@ export default memo(function Voice({
     const audienceBytes = createRate(200_000, 800_000)
     let permsSentAt = 0
     let permsTimer = 0
+    const encryption = createCallEncryption()
+    const keys = createCallKeys({
+      me,
+      channelId,
+      // Waits a moment for a start that is still going on, then says what is missing.
+      identity: () =>
+        Promise.race([
+          myIdentity(),
+          new Promise<void>((resolve) => setTimeout(resolve, 10000)).then(() => requireIdentity()),
+        ]),
+      peer: async (userId) => {
+        const found = await peer(userId)
+        if (contact(userId)?.stop) throw Error('The key of this member has changed.')
+        return found
+      },
+      allowed: (userId) => calleesRef.current(userId),
+      send: (data, to) => sendKeyRef.current(data, to),
+      setKey: encryption.setKey,
+      retireKey: encryption.retireKey,
+      onChange: (state) => {
+        if (!disposed) setSecurity(state)
+      },
+    })
+    const onChatEvent = (ev: Event) => {
+      const event = (ev as CustomEvent).detail
+      if (event?.type === 'callKey' && event.channelId === channelId) keys.receive(event.from, event.data)
+      // The room of this socket is announced again first, and key messages need it.
+      else if (event?.type === 'ready') window.setTimeout(() => !disposed && keys.announce(), 300)
+    }
+    window.addEventListener('drift-event', onChatEvent)
+    const syncPeople = () => {
+      if (!disposed) keys.setPresent([...client.remoteParticipants.keys()].map(Number))
+    }
+    setSecurity(unsecured)
     const client = new Room({
+      // Microphone, camera, screen, system audio and the drawings on a stream.
+      encryption: encryption.options,
       adaptiveStream: false,
       dynacast: false,
       webAudioMix: { audioContext },
@@ -1778,6 +1834,7 @@ export default memo(function Voice({
       .on(RoomEvent.ConnectionStateChanged, (state) => {
         if (disposed) return
         setConnection(state)
+        syncPeople()
         diagnostics.recordEvent('call.state', { state })
         if (state === ConnectionState.Disconnected) {
           setPanel(null)
@@ -1785,8 +1842,14 @@ export default memo(function Voice({
           setPopoutAutoAudience(false)
         }
       })
-      .on(RoomEvent.ParticipantConnected, update)
-      .on(RoomEvent.ParticipantDisconnected, update)
+      .on(RoomEvent.ParticipantConnected, () => {
+        syncPeople()
+        update()
+      })
+      .on(RoomEvent.ParticipantDisconnected, () => {
+        syncPeople()
+        update()
+      })
       .on(RoomEvent.ParticipantNameChanged, update)
       .on(RoomEvent.TrackSubscribed, (_track, pub, participant) => {
         if (pub.source === Track.Source.ScreenShare) {
@@ -1848,8 +1911,10 @@ export default memo(function Voice({
         const snap = smartControllerRef.current!.onReconnect()
         applySmartRef.current(client, snap)
       })
-      .on(RoomEvent.DataReceived, (payload, participant, _kind, receivedTopic) => {
+      .on(RoomEvent.DataReceived, (payload, participant, _kind, receivedTopic, encryptionType) => {
         if (disposed || receivedTopic !== AUDIENCE_TOPIC || !participant) return
+        // Without encryption it can come from the call server as well.
+        if (!encryptionType) return
         const sender = participant.identity
         if (!audiencePackets(sender) || !audienceBytes(sender, payload.byteLength)) return
         const packet = decodeAudiencePacket(payload)
@@ -1909,6 +1974,9 @@ export default memo(function Voice({
             if (!disposed) setProblem('Selected speakers unavailable.')
           })
         if (disposed) return
+        await keys.start()
+        await encryptEverything(client)
+        if (disposed) return
         const ice = turn ? 'turn:' + turn.host + ':' + turn.port : undefined
         await client.connect(
           url,
@@ -1948,6 +2016,8 @@ export default memo(function Voice({
     return () => {
       disposed = true
       clearTimeout(start)
+      window.removeEventListener('drift-event', onChatEvent)
+      keys.stop()
       audioContext.removeEventListener('statechange', resumeAudio)
       document.removeEventListener('visibilitychange', resumeAudio)
       window.removeEventListener('pageshow', resumeAudio)
@@ -2075,7 +2145,8 @@ export default memo(function Voice({
           const initialKbps = smartControllerRef.current?.targetKbps ?? bitRate.current
           await local.publishTrack(track, {
             dtx: true,
-            red: true,
+            // Chromium repeats packets before they are encrypted, which LiveKit cannot combine.
+            red: false,
             audioPreset: { maxBitrate: initialKbps * 1000, priority: 'high' },
           })
         } catch (e) {
@@ -2261,18 +2332,14 @@ export default memo(function Voice({
         }
       }
       const hasMime = (mime: string) => mimeTypes.some((m) => m.toLowerCase() === mime)
-      const [h264Probe, vp9Probe, av1Probe] = await Promise.all([
+      const [h264Probe, vp9Probe] = await Promise.all([
         hasMime('video/h264')
           ? probeCodec('video/H264; profile-level-id=42e01f; packetization-mode=1')
           : Promise.resolve(undefined),
         hasMime('video/vp9') ? probeCodec('video/VP9; profile-id=0') : Promise.resolve(undefined),
-        hasMime('video/av1') && height >= 1080
-          ? probeCodec('video/AV1; profile=0; level-idx=5; tier=0')
-          : Promise.resolve(undefined),
       ])
       if (h264Probe) probes.h264 = h264Probe
       if (vp9Probe) probes.vp9 = vp9Probe
-      if (av1Probe) probes.av1 = av1Probe
       const videoCodec = chooseScreenCodec(options, mimeTypes, probes)
       const pub = await local.setScreenShareEnabled(
         true,
@@ -2806,7 +2873,8 @@ export default memo(function Voice({
         )
       : undefined
   const popoutMedia = popoutPerson?.getTrackPublication(Track.Source.ScreenShare)
-  const popoutVideo = popoutMedia && !popoutMedia.isMuted ? popoutMedia.videoTrack : undefined
+  const popoutVideo =
+    popoutMedia && !popoutMedia.isMuted && popoutMedia.isEncrypted ? popoutMedia.videoTrack : undefined
   const popoutUser = popoutPerson ? userById.get(popoutPerson.identity) : undefined
   const popoutName = popoutPerson ? popoutUser?.displayName || popoutPerson.name || popoutPerson.identity : ''
   const disconnected = connection === ConnectionState.Disconnected
@@ -2826,6 +2894,11 @@ export default memo(function Voice({
       : disconnected
         ? 'Disconnected'
         : 'Reconnecting'
+  const secured = securityText(
+    security,
+    (id) =>
+      userById.get(String(id))?.displayName ?? room?.remoteParticipants.get(String(id))?.name ?? 'a member',
+  )
   const mixOption = room?.options?.webAudioMix
   const roomAudioContext =
     mixOption && typeof mixOption === 'object' && 'audioContext' in mixOption
@@ -2835,7 +2908,7 @@ export default memo(function Voice({
     <>
       {remotes.map((p) =>
         Array.from(p.audioTrackPublications.values()).map((pub) => {
-          if (!pub.audioTrack) return null
+          if (!pub.audioTrack || !pub.isEncrypted) return null
           const isStreamAudio = pub.source === Track.Source.ScreenShareAudio
           if (isStreamAudio && !watchedStreams.includes(p.identity)) return null
           const streamMuted = isStreamAudio && mutedStreams.includes(p.identity)
@@ -2875,6 +2948,13 @@ export default memo(function Voice({
             </span>
           )}
           <span
+            className={'vc-secure' + (security.phase === 'secure' && connected ? '' : ' wait')}
+            title={secured.detail}
+          >
+            <Lock size={13} />
+            {connected ? secured.label : 'Securing'}
+          </span>
+          <span
             className={'vc-status' + (connected ? '' : ' off')}
             title={connected && smartAudio?.enabled ? formatSmartAudioDetail(smartAudio) : undefined}
           >
@@ -2896,6 +2976,12 @@ export default memo(function Voice({
             </button>
           )}
         </div>
+        {connected && secured.alert && (
+          <div role="status" className="vc-alert">
+            <ShieldAlert size={16} />
+            {secured.alert}
+          </div>
+        )}
         {problem && (
           <div role="alert" className="vc-alert">
             <CircleAlert size={16} />
@@ -2932,7 +3018,7 @@ export default memo(function Voice({
               const media = t.person.getTrackPublication(
                 t.screen ? Track.Source.ScreenShare : Track.Source.Camera,
               )
-              const videoTrack = media && !media.isMuted ? media.videoTrack : undefined
+              const videoTrack = media && !media.isMuted && media.isEncrypted ? media.videoTrack : undefined
               const isLocal = t.person === local
               return (
                 <Tile

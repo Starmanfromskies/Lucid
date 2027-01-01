@@ -1,7 +1,7 @@
 import { currentSession, host, responseError } from './api'
 export function sendLarge(
   file: File,
-  payload: { text: string; channelId: number; replyTo?: number | null },
+  payload: { enc: string; channelId: number; replyTo?: number | null; expression?: boolean },
   progress: (n: number) => void,
 ): Promise<{ message: any }> {
   return upload('upload', file, { ...payload, name: file.name }, 'message', progress)
@@ -51,12 +51,14 @@ export async function saveLarge(
   messageId: number,
   name: string,
   progress: (n: number) => void,
+  // The key of an encrypted attachment. It is opened piece by piece while it is written.
+  key?: string,
 ): Promise<void> {
   const stop = window.drift.transferProgress((id, n) => {
     if (id === messageId) progress(n)
   })
   try {
-    await window.drift.download(messageId, name, currentSession())
+    await window.drift.download(messageId, name, currentSession(), key)
   } finally {
     stop()
   }

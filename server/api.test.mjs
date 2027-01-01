@@ -598,7 +598,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     const { message } = await kai('send', { ...dm, text: 'Private', file: { name: 'a', data: 'YQ==' } })
     await sam('messages', dm, 403)
     await sam('file', { messageId: message.id }, 403)
-    await sam('voice', dm, 403)
+    await sam('voice', { ...dm, encrypted: true }, 403)
     await ada('delete', { messageId: message.id }, 403)
     await ada('send', { channelId: chat.id, text: 'Invalid reply', replyTo: message.id }, 400)
     await ada('unfriend', { userId: k })
@@ -614,7 +614,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     const { message: beforeBlock } = await kai('send', { ...dm, text: 'History' })
     kaiWs.send(JSON.stringify({ type: 'voice', channelId: dm.channelId }))
     await eventually(async () => (await voiceOf(sam, k)) === dm.channelId, 'the direct call')
-    const { token } = await kai('voice', dm)
+    const { token } = await kai('voice', { ...dm, encrypted: true })
     roomCalls.length = 0
     await sam('block', { userId: k, block: true })
     const st = await sam('state')
@@ -632,7 +632,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
       [sam, 'kai'],
     ]) {
       await person('send', { ...dm, text: 'Hello?' }, 403)
-      await person('voice', dm, 403)
+      await person('voice', { ...dm, encrypted: true }, 403)
       await person('friend', { username }, 403)
     }
     assert.ok((await kai('state')).dms.find((d) => d.channelId === dm.channelId).readOnly)
@@ -742,7 +742,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     const peer = (await kai('state')).users.find((u) => u.id === a)
     assert.equal(peer.voiceId, channelId)
     assert.equal(peer.streaming, true)
-    const { token } = await ada('voice', { channelId })
+    const { token } = await ada('voice', { encrypted: true, channelId })
     const grant = await new TokenVerifier(config.LK_KEY, config.LK_SECRET).verify(token)
     assert.equal(grant.sub, String(a))
     assert.equal(grant.video.room, 'channel-' + channelId)
@@ -836,9 +836,9 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     await sam('role', { ...group, userId: a, role: 'admin' })
     await ada('createChannel', channel)
     await ada('kick', { ...group, userId: s }, 403)
-    const { token } = await ada('voice', { channelId })
+    const { token } = await ada('voice', { encrypted: true, channelId })
     await sam('kick', { ...group, userId: a })
-    await ada('voice', { channelId }, 403)
+    await ada('voice', { encrypted: true, channelId }, 403)
     await assert.rejects(open('/rtc?access_token=' + token), /403/)
     await ada('join', { invite }, 400)
   })
@@ -976,7 +976,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     assert.equal(attachments().length, 1)
     kaiWs.send(JSON.stringify({ type: 'voice', channelId: stage }))
     await eventually(async () => (await voiceOf(ada, k)) === stage, 'Kai on stage')
-    const { token } = await kai('voice', { channelId: stage })
+    const { token } = await kai('voice', { encrypted: true, channelId: stage })
     const dm = await kai('dm', { userId: a })
     await sam('deleteChannel', { channelId: scratch }, 403)
     await ada('deleteChannel', dm, 400)
@@ -1066,7 +1066,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
       return { serverId, channelId }
     }
     const original = await create()
-    const { token } = await ada('voice', original)
+    const { token } = await ada('voice', { ...original, encrypted: true })
     await ada('deleteServer', original)
     const replacement = await create()
     assert.ok(replacement.serverId > original.serverId)
@@ -1229,9 +1229,12 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
         sockets.push(peer)
         peer.send(JSON.stringify({ type: 'pings', pings: { 0: 200, [nodeId]: 35 } }))
         const { channelId } = await ada('dm', { userId: k })
-        const first = await ada('voice', { channelId, pings: { 0: 15, [nodeId]: 45 } })
+        const first = await ada('voice', { encrypted: true, channelId, pings: { 0: 15, [nodeId]: 45 } })
         assert.equal(first.nodeId, nodeId)
-        assert.equal((await client('voice', { channelId, pings: { 0: 1, [nodeId]: 30 } })).nodeId, nodeId)
+        assert.equal(
+          (await client('voice', { encrypted: true, channelId, pings: { 0: 1, [nodeId]: 30 } })).nodeId,
+          nodeId,
+        )
         const signal = async () => {
           const socket = new WebSocket(
             'wss://127.0.0.1:' + node.address().port + '/rtc?access_token=' + first.token,
@@ -1249,7 +1252,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
         // A call token works only as long as the sign-in it was made for, also through a gateway.
         const signIn = (await anon('login', { username: 'kai', password })).token
         const leaving = call(signIn)
-        const ended = await leaving('voice', { channelId, pings: { 0: 1, [nodeId]: 30 } })
+        const ended = await leaving('voice', { encrypted: true, channelId, pings: { 0: 1, [nodeId]: 30 } })
         const enter = async () => {
           const socket = new WebSocket(
             'wss://127.0.0.1:' + node.address().port + '/rtc?access_token=' + ended.token,
@@ -1264,7 +1267,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
         await assert.rejects(enter(), /403/)
         // The gateway has no accounts. It gets the limits from the core and reports back to it.
         await admin('userFeatureOverride', { userId: k, feature: 'stream.uhd4k', state: 'locked' })
-        const own = await client('voice', { channelId, pings: { 0: 1, [nodeId]: 30 } })
+        const own = await client('voice', { encrypted: true, channelId, pings: { 0: 1, [nodeId]: 30 } })
         const limited = new WebSocket(
           'wss://127.0.0.1:' + node.address().port + '/rtc?access_token=' + own.token,
           { ca },
@@ -1286,12 +1289,15 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
         await eventually(async () => (await ada('state')).nodes[1]?.turn, 'TURN readiness')
         const joined = await through(
           'voice',
-          { channelId, smart: true, pings: { 0: 14, [nodeId]: 24 }, alternate: true },
+          { encrypted: true, channelId, smart: true, pings: { 0: 14, [nodeId]: 24 }, alternate: true },
           relayed,
         )
         assert.equal(joined.nodeId, 0)
         assert.equal(joined.turn?.port, turn.address().port)
-        assert.equal((await ada('voice', { channelId, smart: true, pings: { 0: 18 } })).nodeId, 0)
+        assert.equal(
+          (await ada('voice', { encrypted: true, channelId, smart: true, pings: { 0: 18 } })).nodeId,
+          0,
+        )
         const viaRtc = new WebSocket(
           'wss://' + host + ':' + core.port + '/rtc?access_token=' + joined.token,
           { ca, agent },
@@ -1431,7 +1437,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     const sources = async () =>
       (
         await new TokenVerifier(config.LK_KEY, config.LK_SECRET).verify(
-          (await buyer('voice', { channelId })).token,
+          (await buyer('voice', { encrypted: true, channelId })).token,
         )
       ).video.canPublishSources
     const updates = () =>
@@ -1444,7 +1450,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     const { id: avatar } = await buyer('uploadPicture', { data: gif })
     await buyer('profile', { avatar, decoration: 'orbit', bio: 'Hello' })
     assert.equal(await sources(), undefined)
-    const before = (await buyer('voice', { channelId })).token
+    const before = (await buyer('voice', { encrypted: true, channelId })).token
 
     const { roles } = await admin('dashboard')
     const free = roles.find((r) => r.id === 'user')
@@ -1472,7 +1478,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
 
     assert.deepEqual(await sources(), ['microphone', 'camera'])
     await assert.rejects(joinRtc(before), /403/)
-    const signal = await joinRtc((await buyer('voice', { channelId })).token)
+    const signal = await joinRtc((await buyer('voice', { encrypted: true, channelId })).token)
 
     // Only the owner panel makes codes. The answer to the panel is the only place that shows them.
     await buyer('admin', { op: 'codesCreate', roleId: 'pro', days: 30 }, 403)

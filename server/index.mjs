@@ -312,6 +312,10 @@ export function start(config) {
     message(channelId, userId, messageId, action, meta) {
       broadcast({ type: 'messages', channelId, userId, messageId, action, ...(meta || {}) }, channelId)
     },
+    // These members can now open more, or somebody they write to has new keys.
+    keysChanged(users) {
+      broadcast({ type: 'keys' }, undefined, users)
+    },
     moveCall(cid, old, nodeId) {
       if (old) store.fleet.command(old, { type: 'close', cid })
       else rtc.closeRoom(cid)
@@ -599,6 +603,25 @@ export function start(config) {
         if (!Number.isSafeInteger(channelId)) return
         const channel = store.access(userId, channelId)
         if (!channel || store.blockedChannel(channel)) return
+        // The keys of an encrypted call travel between the people in it. The core cannot read them and
+        // keeps nothing. Their apps check the signatures, and the frame limit above applies.
+        if (event.type === 'callKey') {
+          const { to, data } = event
+          if (ws.voice?.voiceId !== channelId || typeof data !== 'string') return
+          if (to !== undefined && !Number.isSafeInteger(to)) return
+          const frame = JSON.stringify({ type: 'callKey', channelId, from: userId, data })
+          for (const other of wss.clients)
+            if (
+              other !== ws &&
+              other.voice?.voiceId === channelId &&
+              (to === undefined || other.session?.userId === to) &&
+              other.session?.expires > Date.now() &&
+              other.readyState === WebSocket.OPEN &&
+              store.access(other.session.userId, channelId)
+            )
+              sendWs(other, frame)
+          return
+        }
         if (event.type === 'typing' && (!ws.lastTyping || Date.now() - ws.lastTyping >= 400)) {
           ws.lastTyping = Date.now()
           broadcast({ type: 'typing', userId, channelId }, channelId)
@@ -785,6 +808,8 @@ export function start(config) {
               {
                 channelId: meta.channelId,
                 text: meta.text,
+                enc: meta.enc,
+                expression: meta.expression,
                 replyTo: meta.replyTo,
                 file: { name: meta.name },
               },
@@ -824,7 +849,9 @@ export function start(config) {
         }
         const body = await readJson(
           req,
-          action === 'send' || action === 'uploadPicture' || (action === 'admin' && store.panel(session))
+          // A new epoch carries one sealed key of about 2 KB for each member.
+          ['send', 'uploadPicture', 'epochCreate', 'epochShare'].includes(action) ||
+            (action === 'admin' && store.panel(session))
             ? MAX_BODY
             : action === 'diagReport'
               ? 131072

@@ -2,24 +2,35 @@
 
 This directory is the complete, independent Driftcall Git checkout. Opening the folder containing this file gives a chat the Windows client, server, media assets, tests and packaging tools. The desktop shortcut launches the installed client. It runs separately from the source here.
 
-## Linux releases are on hold (owner's decision, December 28, 2026)
+## Every release ships Windows and Linux (owner's decision, January 1, 2027)
 
-**Publish Windows only.** This overrides every rule below that asks for Linux packages with a release. The last published Linux version is 1.0.50. Keep the shared code working on Linux, but publish no Linux package or feed until the owner asks for it.
+The hold on Linux releases is over. From now on every version goes out for Windows and Linux together, with the same number. The last published Linux version is 1.0.50 until the next release is out. Before that first release read [ops/LINUX-PENDING.md](ops/LINUX-PENDING.md). Its notes have to cover everything since 1.0.50.
 
-- [ops/LINUX-PENDING.md](ops/LINUX-PENDING.md) lists what Linux members do not have yet, what to check, and the steps for catching up. Add a section there after every Windows release.
-- When the owner asks to commit, build or publish the Linux version, start with that file. Compare the code with `v1.0.50`, build what Linux lacks, test it on Linux, and only then publish.
+1. Raise the version, write `release/notes-<version>.md` and the patch notes, run the tests, commit.
+2. Build both at the same time: `npm.cmd run release:windows` here and `bash ops/build-linux.sh` for Linux. Go on only if both end without an error.
+3. `npm.cmd run sign:linux`, then `node ops/verify-linux-update.cjs --local`.
+4. Push `main` and the tag `v<version>`. Check that the tag is on GitHub.
+5. `npm.cmd run ship:windows`.
+6. Attach the four Linux files to the same GitHub release, then publish the Linux feed: `gh release upload v<version> release/Lucid-<version>-linux-*` and `npm.cmd run publish:linux -- --core`.
+7. `node ops/verify-update.cjs` and `node ops/verify-linux-update.cjs`.
 
-## Linux builds: always on the owner's Linux PC, never downloaded again (owner's decision, January 1, 2027)
+Write new Linux-only differences and what a person still has to check into LINUX-PENDING.md.
 
-Build every Linux version with `bash ops/build-linux.sh [tag or commit]` from Git Bash in this checkout. This covers building only. Publishing stays on hold, see above.
+## Linux builds: always on the owner's Linux PC, as fast as possible (owner's decision, January 1, 2027)
 
-- The PC keeps the source, `node_modules`, Node.js and Electron in `~/lucid-build`. **Reuse them for every build. Never clone, fetch or pull from GitHub there**, and do not delete that folder. The script sends only the new commits from this PC over SSH.
-- npm runs again only when `package-lock.json` has changed. A new Electron or Node.js version is then downloaded once.
-- Somebody works on that PC. Keep the low priority and the memory limit of the script, use no root, and change nothing outside `~/lucid-build`.
+Run these from Git Bash in this checkout:
+
+- **While editing:** `bash ops/build-linux.sh --quick`. It sends the files as they are, also uncommitted ones, and starts the app on a virtual display. About 15 seconds. It runs no unit tests and makes no packages, so never publish from it.
+- **For a release:** `bash ops/build-linux.sh [tag or commit]`. All tests, both packages and every start check, 50 to 75 seconds with the copy into `release/`. Exit code 3 means that a start check failed: do not publish.
+
+Rules for that PC:
+
+- It keeps the source, `node_modules`, Node.js and Electron in `~/lucid-build`. **Reuse them for every build. Never clone, fetch or pull from GitHub there**, and do not delete that folder. npm runs again only when `package-lock.json` has changed.
+- Somebody works there. Keep the low priority and the memory limit of the script, open windows only on the virtual display, use no root, and change nothing outside `~/lucid-build`.
 - The SSH name is private. It is in the local Git setting `lucid.linuxHost` and never in this public repository.
-- The script runs the tests, starts the built app on a virtual display, and copies both packages and their checksums into `release/`.
+- Keep it fast. Independent steps run side by side and each one reports its time. Nothing that a release needs may be skipped or taken from an earlier build.
 
-## Portal Update: how every Windows version is published (owner's decision, December 28, 2026)
+## Portal Update: how the Windows part of a version is published (owner's decision, December 28, 2026)
 
 The owner calls this method **Portal Update** (Persian: «آپدیت پورتال»). Use it for every Windows release of Lucid, without asking first. Only the small update leaves this PC, and the core and GitHub build the full installer themselves.
 
@@ -27,6 +38,8 @@ The owner calls this method **Portal Update** (Persian: «آپدیت پورتا�
 2. `npm.cmd run release:windows`
 3. Commit, push `main`, push the tag `v<version>`. Check that the tag is on GitHub before the next step.
 4. `npm.cmd run ship:windows`, then `node ops/verify-update.cjs`.
+
+The Linux part of the same version follows the order at the top of this file.
 
 Never upload the full installer by hand. Details are in [Release a Windows version](ops/README.md#release-a-windows-version). A Portal Update is a new app version. **Lucid Portal** below is something else: live content that needs no version at all, and it still comes first whenever it can deliver the change.
 
@@ -52,6 +65,7 @@ Never upload the full installer by hand. Details are in [Release a Windows versi
 | Profiles, frames and member menus | [src/Profile.tsx](src/Profile.tsx), [src/ProfileGallery.tsx](src/ProfileGallery.tsx), [src/ProfileArt.tsx](src/ProfileArt.tsx), [cosmetics](src/cosmetics), [picture cache](src/pictures.ts), [src/AvatarFrame.tsx](src/AvatarFrame.tsx), [src/MemberMenu.tsx](src/MemberMenu.tsx), [src/Appearance.tsx](src/Appearance.tsx) |
 | Endless animations and looping clips | [src/motionClock.ts](src/motionClock.ts) (one clock of 30 steps a second for every endless CSS animation, CSS decides what may run), [src/cosmetics/MovingDrawing.tsx](src/cosmetics/MovingDrawing.tsx) (animated SVG files, never in an `<img>`), [src/loopingVideo.ts](src/loopingVideo.ts) (`ref={playInView}` in place of `autoPlay`), [tests/ui/motion.mjs](tests/ui/motion.mjs) |
 | Messages and expressions | [src/Chat.tsx](src/Chat.tsx), [src/chat.css](src/chat.css), [src/useMessageHistory.ts](src/useMessageHistory.ts), [src/transfers.ts](src/transfers.ts), [src/Expressions.tsx](src/Expressions.tsx), [src/expressions](src/expressions) |
+| End-to-end encryption | [src/secure](src/secure) (keys, conversations, messages), [src/callKeys.ts](src/callKeys.ts) and [src/callEncryption.ts](src/callEncryption.ts) (calls), [src/Encryption.tsx](src/Encryption.tsx), [server/encryption.mts](server/encryption.mts), [protocol](server/API.md#end-to-end-encryption-1056), [tests/encryption.test.mjs](tests/encryption.test.mjs), [tests/callKeys.test.mjs](tests/callKeys.test.mjs), [tests/ui/encryption.mjs](tests/ui/encryption.mjs), [tests/ui/callMedia.mjs](tests/ui/callMedia.mjs) |
 | Photos and GIFs in the chat | [src/Attachment.tsx](src/Attachment.tsx), [src/attachments.ts](src/attachments.ts), [src/MediaViewer.tsx](src/MediaViewer.tsx), [src/gifMedia.ts](src/gifMedia.ts), [src/mediaCache.ts](src/mediaCache.ts), [tests/ui/chat.mjs](tests/ui/chat.mjs) |
 | Tenor GIFs | [src/Tenor.tsx](src/Tenor.tsx), [src/tenorCache.ts](src/tenorCache.ts), [desktop/tenor.cjs](desktop/tenor.cjs), [desktop/tenor-media.cjs](desktop/tenor-media.cjs), [tests/tenor.test.mjs](tests/tenor.test.mjs), [tests/ui/gifs.mjs](tests/ui/gifs.mjs) |
 | Electron, tray and capture sources | [desktop/main.cjs](desktop/main.cjs), [desktop/tray.cjs](desktop/tray.cjs), [desktop/preload.cjs](desktop/preload.cjs), [src/env.d.ts](src/env.d.ts) |
@@ -120,7 +134,7 @@ Every coding agent and developer adding, renaming, or changing **any** user-faci
 
 ### Standing release preference
 
-For completed client changes, the owner authorizes publishing the next tested version to GitHub Releases and the signed in-app update channel by default. Do not ask the owner to choose the release destination again. Unless the owner gives different instructions, increment the patch version, validate and build on Windows, push the reviewed changes and version tag, publish the GitHub assets and the signed host update, and verify the downloads as described in [operations](ops/README.md#desktop-updates). Leave installation and restart on the owner's PC to the owner. If a server login is needed, let the owner enter credentials directly in the SSH prompt. Never request credentials in chat.
+For completed client changes, the owner authorizes publishing the next tested version to GitHub Releases and the signed in-app update channel by default. Do not ask the owner to choose the release destination again. Unless the owner gives different instructions, increment the patch version, validate and build on Windows and on the Linux PC, push the reviewed changes and version tag, publish the GitHub assets and the signed host updates for both systems, and verify the downloads as described in [operations](ops/README.md#desktop-updates). Leave installation and restart on the owner's PC to the owner. If a server login is needed, let the owner enter credentials directly in the SSH prompt. Never request credentials in chat.
 
 On Windows x64 the toolchain is Node.js 24, npm and Git for Windows. The root lockfile includes the dependencies used by the local server tests. The production server has its own [package lock](server/package-lock.json).
 
@@ -129,7 +143,7 @@ On Windows x64 the toolchain is Node.js 24, npm and Git for Windows. The root lo
 | `npm.cmd ci` | Installs dependencies from the lockfile on a fresh checkout. |
 | `npm.cmd run typecheck` | Checks the TypeScript client. |
 | `npm.cmd test` | Runs [server integration tests](server/api.test.mjs) with a disposable local database and the [desktop tests](tests). The optional 1 GB transfer is off by default. |
-| `npm.cmd run test:ui` | Tests the local [browser fixture](tests/ui) with Playwright's headless shell and blocks external requests. [browser.mjs](tests/ui/browser.mjs) never picks the installed Chrome or Edge, because each launch counts as a failed Windows sign-in and ten lock the owner's account. Set `DRIFTCALL_SCREENSHOTS` to an existing folder for review sheets. |
+| `npm.cmd run test:ui` | Runs all screen tests, three at a time. `node tests/ui/all.mjs chat encryption` runs only the named ones. Tests the local [browser fixture](tests/ui) with Playwright's headless shell and blocks external requests. [browser.mjs](tests/ui/browser.mjs) never picks the installed Chrome or Edge, because each launch counts as a failed Windows sign-in and ten lock the owner's account. Set `DRIFTCALL_SCREENSHOTS` to an existing folder for review sheets. |
 | `npm.cmd run dev` | Builds the renderer and starts Electron against the configured application host. |
 | `npm.cmd run build` | Produces the Windows x64 installer locally in `release/`. |
 | `node ops/verify-update.cjs` | Checks the live signed manifest against the checkout version without starting the installer. |
@@ -145,7 +159,21 @@ The owner retired the Lucid web version after 1.0.48. Lucid runs on Windows and 
 - Lucid 1.0.21 and Admin 1.0.2 add pre-login relay selection in [desktop/network.cjs](desktop/network.cjs), [the TLS transport](desktop/transport.cjs), [the ingress handler](server/relay.mjs) and [the restricted TURN service](server/turn/main.go). Read [rollout and tests](ops/README.md#relay-rollout) first. Preserve the core TLS pin and the new signature over the public directory. The mirror workflow writes only public host information to the separate lucid-routes branch.
 - Before building Admin, run `bash admin/build-turn.sh` from the root on a Linux host with Go 1.24+ and the pinned module files. Keep the two generated Admin inputs local. Deploy the core first. Existing Admin-managed gateways need one explicit upgrade. New installations include relay support. Avoid starting simultaneous upgrades.
 
-While [Linux releases are on hold](ops/LINUX-PENDING.md), skip this paragraph. For every desktop version include both Linux x64 packages, their SHA256SUMS file and the matching signed Linux update JSON on GitHub. Run `npm run sign:linux` after copying the built packages into release/ on the signing workstation. Verify both signatures and digests before publishing. See [Linux updates](desktop/linux-update.cjs) and [Linux packaging](README.md#build-and-test-on-linux).
+For every desktop version include both Linux x64 packages, their SHA256SUMS file and the matching signed Linux update JSON on GitHub. Run `npm run sign:linux` after copying the built packages into release/ on the signing workstation. Verify both signatures and digests before publishing. See [Linux updates](desktop/linux-update.cjs) and [Linux packaging](README.md#build-and-test-on-linux).
+
+## End-to-end encryption (owner's decision, January 1, 2027)
+
+Messages, files, voice, cameras and screen shares can be opened only on the PCs of the people in the conversation. Nobody at Lucid can read them, including the owner, and the website says so. Read the [protocol](server/API.md#end-to-end-encryption-1056) before you change any of this.
+
+- **No way around it.** Never add a second key, a key copy on a server, a log of contents or a switch that turns encryption off, in the Portal and Lucid Admin too. For this reason encryption has no feature key in [server/features.mjs](server/features.mjs).
+- **Never fall back to plain data.** When keys are missing or not trusted, sending fails with a clear message, and a track without encryption is not played.
+- New content inside a message belongs into the encrypted part. Never send its text, file name or preview to the core for search, notifications or moderation.
+- **The password stays on the PC.** The client sends only `proof` from [desktop/passwordKey.cjs](desktop/passwordKey.cjs), and the password itself once for an account from before 1.0.56. The second half of the derived key never goes to the core. Lucid Admin signs in the same way, so ship it with every change here.
+- The recovery key never goes into logs, diagnostics, crash reports or an API call. Members need it only after a forgotten password without a PC that still opens their chats. The main process keeps it in `encryption-<user>.bin` through `safeStorage`.
+- [tests/real/call.mjs](tests/real/call.mjs) runs two real clients against the real core and a real LiveKit server (`LIVEKIT_SERVER=<path>`): messages, voice, camera, screen sharing and keys after rejoining. Run it after every change to calls or keys.
+- A change of the format needs a new version number in it, and old messages have to stay readable. Deploy the core before the clients.
+- AV1 and repeated audio packets (RED) stay off in calls, because LiveKit cannot encrypt them.
+- **Say only what is true.** The core still sees who writes to whom and when, sizes, reactions, names and profiles. Songs of the Music bot and messages from before 1.0.56 are not encrypted.
 
 ## Behavior worth preserving
 
@@ -158,7 +186,7 @@ While [Linux releases are on hold](ops/LINUX-PENDING.md), skip this paragraph. F
 - A locked look is hidden when others read the profile and stays saved. It returns with the access. Clients send the whole profile, so `update()` keeps every value the member did not change.
 - Lucid 1.0.22 sets a single core-only PAC proxy on startup. Change the destination of new CONNECT sockets without flushing active chat or LiveKit sessions. Scheduled probes require three consecutive misses to abandon a verified path. A failed dial can reroute before delivering any client bytes. A configured HTTPS_PROXY can carry gateway TLS after a direct handshake failure. Preserve both certificate checks and NO_PROXY.
 
-- Linux x64 uses `npm run build:linux` on a Linux host with its own dependencies. [Linux packaging and validation](README.md#linux-x64) covers the AppImage, Debian package, SHA-256 file and Xvfb tests. Publish these to the same GitHub release as Windows. Keep Linux out of the signed Windows executable feed. `desktop/linux.cjs` handles GitHub checks, XDG startup and keyring selection. `desktop/linux-games.cjs` reads same-user executable links and Steam manifests. Keep the Linux desktop entry and WM_CLASS lowercase `lucid`.
+- Linux x64 is built with `bash ops/build-linux.sh`, see the top of this file. [Linux packaging and validation](README.md#linux-x64) covers the AppImage, Debian package, SHA-256 file and Xvfb tests. Publish these to the same GitHub release as Windows. Keep Linux out of the signed Windows executable feed. `desktop/linux.cjs` handles GitHub checks, XDG startup and keyring selection. `desktop/linux-games.cjs` reads same-user executable links and Steam manifests. Keep the Linux desktop entry and WM_CLASS lowercase `lucid`.
 
 - Version 1.0.18 uses server/index.mjs and server/store.mjs for last seen, transient game presence and voice actions. Deploy both before publishing the desktop update. desktop/games.cjs matches Windows games locally. Never forward process paths or window titles. src/activity.tsx holds the per-account local history and privacy switch.
 - src/ChannelMenu.tsx owns channel actions and the per-account mix. Use Web Audio gain for playback above unity and leave LiveKit attached media elements muted to avoid duplicate audio.
@@ -199,6 +227,6 @@ While [Linux releases are on hold](ops/LINUX-PENDING.md), skip this paragraph. F
   - Preserve `network` telemetry specifically so future **low-bandwidth stream optimizer** work can tune adaptive bitrates, start rates, and viewer recovery for users on weak Iranian connections.
 - **Multi-GPU hardware encoding (AMD, NVIDIA, Intel):**
   - [desktop/main.cjs](desktop/main.cjs) enables `AcceleratedVideoEncoder,PlatformH264CbpEncoding,MediaFoundationH264CbpEncoding` on Windows and `AcceleratedVideoEncoder,VaapiVideoEncoder,VaapiVideoDecoder,VaapiOnNvidiaGPUs,VaapiIgnoreDriverChecks,PlatformH264CbpEncoding` on Linux.
-  - [src/streamQuality.ts](src/streamQuality.ts) `chooseScreenCodec` probes `H.264`, `VP9`, and `AV1` in parallel via `MediaCapabilities.encodingInfo` in [src/Voice.tsx](src/Voice.tsx) and prefers HW H.264 → HW VP9 → HW AV1 (`>=1080p`, for RTX 40/50, RX 7000/9000, Intel Arc) → VP9 SW fallback (`>=1080p`, avoiding CPU OpenH264 collapse) → H.264/VP8.
+  - [src/streamQuality.ts](src/streamQuality.ts) `chooseScreenCodec` probes `H.264`, `VP9`, and `AV1` in parallel via `MediaCapabilities.encodingInfo` in [src/Voice.tsx](src/Voice.tsx) and prefers HW H.264 → HW VP9 → VP9 SW fallback (`>=1080p`, avoiding CPU OpenH264 collapse) → H.264/VP8.
   - `window.drift.gpuInfo()` reports detected GPU vendor/model/driver and Chromium `video_encode`/`video_decode` status to Lucid Diagnostic (`env.gpu`). Keep [desktop/main.cjs](desktop/main.cjs), [desktop/preload.cjs](desktop/preload.cjs) and [src/env.d.ts](src/env.d.ts) in sync.
 - **Restricted read-only SSH diagnostic CLI:** Never request root SSH passwords in chat. Use `node ops/diag-fetch.cjs setup` to generate `release/register-diag-reader.sh` (DPAPI-protected key under `%LOCALAPPDATA%\LucidDiagnosticReader`, exact SSH host fingerprint from `%APPDATA%\Lucid Admin\ssh-hosts.json`, forced read-only command `/opt/driftcall/read-diagnostics.mjs`). Once the owner registers it once, future chats can inspect live server reports via `node ops/diag-fetch.cjs list [--category app|network|hardware]`, `summary`, and `get <id>`.

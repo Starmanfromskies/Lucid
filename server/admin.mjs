@@ -415,7 +415,7 @@ export function administration({
         })
       } else {
         check(user && uid !== owner(), 'Change your own password in Lucid.')
-        run('UPDATE users SET salt=?,hash=? WHERE id=?', salt, hash, uid)
+        run('UPDATE users SET salt=?,hash=?,proof=0 WHERE id=?', salt, hash, uid)
         unlock(user.username)
         end(uid)
       }

@@ -68,7 +68,11 @@ app.commandLine.appendSwitch(
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,UseEcoQoSForBackgroundProcess')
+// Linux: without DbusSecretPortal the keyring asks a second time after Escape.
+app.commandLine.appendSwitch(
+  'disable-features',
+  'DbusSecretPortal,CalculateNativeWinOcclusion,UseEcoQoSForBackgroundProcess',
+)
 let win,
   splash,
   tray,
@@ -1076,15 +1080,72 @@ async function start() {
       refreshTrayArt()
     }
   })
-  handle('download', async (id, name, token) => {
+  // The secret of each account that used Lucid on this PC. It survives a sign-out on purpose: without it
+  // the member would need the recovery key at every sign-in.
+  const secretFiles = new Map()
+  const secretFile = (userId) => {
+    if (!Number.isSafeInteger(userId) || userId < 1) throw Error('Unknown account')
+    if (!secretFiles.has(userId))
+      secretFiles.set(
+        userId,
+        createSessionStore({
+          file: path.join(app.getPath('userData'), 'encryption-' + userId + '.bin'),
+          storage: safeStorage,
+          linux,
+        }),
+      )
+    return secretFiles.get(userId)
+  }
+  handle('encryption-key:load', async (userId, wait) => {
+    if (wait) return { secret: await secretFile(userId).wait(), locked: false }
+    const { token, locked } = await secretFile(userId).start()
+    return { secret: token, locked }
+  })
+  handle('encryption-key:save', async (userId, secret) => {
+    if (typeof secret !== 'string' || !/^[0-9A-Z]{30}$/.test(secret)) throw Error('Unknown key')
+    await secretFile(userId).save(secret)
+    // Read it back. A key that only seemed to be saved would close the account at the next start.
+    return (await secretFile(userId).start()).token === secret
+  })
+  handle('encryption-key:derive', require('./passwordKey.cjs'))
+  handle('encryption-key:export', async (secret, username) => {
+    if (typeof secret !== 'string' || !/^[0-9A-Z]{30}$/.test(secret)) throw Error('Unknown key')
+    const name = String(username).replace(/[^\w.-]/g, '_')
+    const result = await dialog.showSaveDialog(win, {
+      defaultPath: path.join(app.getPath('documents'), 'Lucid recovery key ' + name + '.txt'),
+      filters: [{ name: 'Text', extensions: ['txt'] }],
+    })
+    if (result.canceled) return false
+    await fs.promises.writeFile(
+      result.filePath,
+      [
+        'Lucid recovery key for ' + name,
+        '',
+        secret,
+        '',
+        'This key opens your encrypted messages on a new PC. Keep it private.',
+        'Nobody can restore it for you, not even Lucid.',
+        '',
+      ].join('\r\n'),
+      { mode: 0o600 },
+    )
+    return true
+  })
+  handle('download', async (id, name, token, key) => {
     const base = path.basename(name).replace(/[<>:"|?*\x00-\x1f]/g, '_')
     const result = await dialog.showSaveDialog(win, {
       defaultPath: path.join(app.getPath('downloads'), base),
     })
     if (result.canceled) return
-    await require('./download.cjs')(id, result.filePath, token, (n) => {
-      if (!win.isDestroyed()) win.webContents.send('transfer-progress', id, n)
-    })
+    await require('./download.cjs')(
+      id,
+      result.filePath,
+      token,
+      (n) => {
+        if (!win.isDestroyed()) win.webContents.send('transfer-progress', id, n)
+      },
+      key,
+    )
   })
   handle('open', openLink)
   handle('save', async (name, data) => {

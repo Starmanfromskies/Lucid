@@ -1,4 +1,5 @@
 import {
+  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -35,6 +36,8 @@ import {
   UserPlus,
   Users,
   X,
+  LockOpen,
+  ShieldAlert,
 } from 'lucide-react'
 import { shownLink } from './links'
 import { api } from './api'
@@ -50,7 +53,9 @@ import { Expressions, Loop, type ExpressionKind } from './Expressions'
 import { preloadTenor } from './tenorCache'
 import { attachmentKind, inferMediaMime } from './gifMedia'
 import { detectMessageMention } from './notifications'
-import { sendLarge } from './transfers'
+import { editMessage, sendMessage } from './secure/messages'
+import { contact } from './secure/identity'
+import { ConversationSecurity, useEncryption } from './Encryption'
 import type { User } from './model'
 import { moods } from './expressions/catalog.json'
 import { RoleBadge } from './RoleBadge'
@@ -64,6 +69,8 @@ type Props = {
   channel: { id: number; name: string; type: string; topic?: string }
   users: User[]
   me: number
+  // Everybody who can read this conversation.
+  members: number[]
   // The other person in a direct conversation.
   peer?: User
   canManage?: boolean
@@ -287,6 +294,8 @@ type RowCommand = {
   seq: number
 }
 const Row = memo(function Row({
+  channelId,
+  flagged,
   msg,
   user,
   parent,
@@ -304,6 +313,9 @@ const Row = memo(function Row({
   jump,
   command,
 }: {
+  channelId: number
+  // Sent openly although this conversation is encrypted by now.
+  flagged: boolean
   msg: Message
   user?: User
   parent?: Message
@@ -333,7 +345,8 @@ const Row = memo(function Row({
     setBusy(true)
     setError('')
     try {
-      await api(action, { messageId: msg.id, ...extra })
+      if (action === 'edit') await editMessage(channelId, msg, draft.trim())
+      else await api(action, { messageId: msg.id, ...extra })
       setMode(null)
       refresh(msg.id)
     } catch (e) {
@@ -346,7 +359,7 @@ const Row = memo(function Row({
   useEffect(() => {
     if (!command || command.messageId !== msg.id || command.seq === lastCmd.current) return
     lastCmd.current = command.seq
-    if (command.action === 'edit' && msg.userId === mine && !blocked) {
+    if (command.action === 'edit' && msg.userId === mine && !blocked && !msg.sealed) {
       setDraft(msg.text)
       setMode('edit')
     } else if (command.action === 'react-picker' && !blocked) {
@@ -360,9 +373,9 @@ const Row = memo(function Row({
     } else if (command.action === 'download' && msg.file) {
       setSaveSeq((n) => n + 1)
     }
-  }, [command, msg.id, msg.text, msg.userId, msg.file, mine, canDelete, blocked])
+  }, [command, msg.id, msg.text, msg.userId, msg.file, msg.sealed, mine, canDelete, blocked])
   const save = () => {
-    if (draft.trim() || msg.file) void mutate('edit', { text: draft.trim() })
+    if (draft.trim() || msg.file) void mutate('edit')
   }
   const profile = () => window.dispatchEvent(new CustomEvent('drift-profile', { detail: msg.userId }))
   const stampMeta = useMemo(
@@ -380,6 +393,11 @@ const Row = memo(function Row({
   const meta = (
     <span className="dc-meta">
       {msg.pinned && <Pin size={11} aria-label="Pinned" />}
+      {flagged && (
+        <span title="Sent from an older version of Lucid, without end-to-end encryption">
+          <LockOpen size={11} aria-label="Not encrypted" />
+        </span>
+      )}
       {msg.editedAt && 'edited '}
       <time dir="ltr" title={stampMeta.title}>
         {stampMeta.label}
@@ -419,6 +437,7 @@ const Row = memo(function Row({
             (editing ? ' dc-editing' : '') +
             (mentioned ? ' dc-mentioned' : '')
           }
+          data-sealed={msg.sealed}
         >
           {!own && !direct && !compact && (
             <div className="dc-by">
@@ -648,6 +667,10 @@ const Feed = memo(function Feed({
     }
     return out
   }, [items])
+  // The first encrypted message on the page. The line above it appears where encryption began.
+  const firstLocked = useMemo(() => items.findIndex((m) => m.encrypted), [items])
+  const lockedFrom = items[firstLocked]?.id
+  const beganHere = firstLocked > 0 || (firstLocked === 0 && !more)
   const mentions = useMemo(
     () =>
       new Set(
@@ -736,9 +759,11 @@ const Feed = memo(function Feed({
               </div>
               {rows.map(({ msg: m, compact }) => {
                 const parent = m.replyTo ? messages.get(m.replyTo) : undefined
-                return (
+                const row = (
                   <Row
                     key={m.id}
+                    channelId={channel.id}
+                    flagged={!m.encrypted && !!lockedFrom && m.id > lockedFrom}
                     msg={m}
                     blocked={!!blocked}
                     parent={parent}
@@ -756,6 +781,16 @@ const Feed = memo(function Feed({
                     jump={jump}
                     command={command?.messageId === m.id ? command : undefined}
                   />
+                )
+                if (m.id !== lockedFrom || !beganHere || filtered) return row
+                return (
+                  <Fragment key={m.id}>
+                    <div className="dc-from-here">
+                      <LockKeyhole size={13} aria-hidden />
+                      From here on, messages are end-to-end encrypted
+                    </div>
+                    {row}
+                  </Fragment>
                 )
               })}
             </section>
@@ -786,15 +821,6 @@ const Feed = memo(function Feed({
     </div>
   )
 })
-
-function asBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Could not read the selected file.'))
-    reader.onload = () => resolve(String(reader.result).split(',')[1])
-    reader.readAsDataURL(file)
-  })
-}
 
 function Typing({ channelId, me, users }: { channelId: number; me: number; users: User[] }) {
   const [ids, setIds] = useState<number[]>([])
@@ -901,6 +927,9 @@ function Conversation(props: Props) {
     if (tenorState === 'enabled') return preloadTenor(me)
   }, [tenorState, me])
   const isDM = channel.type === 'dm'
+  useEncryption()
+  const [security, inspect] = useState(false)
+  const keyChanged = props.members.some((id) => id !== me && contact(id)?.changed)
   const canSend = !props.blocked && !sending && !!(text.trim() || file)
   const startReply = useCallback(
     (message: Message) => {
@@ -958,18 +987,16 @@ function Conversation(props: Props) {
     setEmoji(false)
     try {
       const upload = expression ?? file
-      const payload = {
-        channelId: channel.id,
-        text: expression ? '' : text.trim(),
-        replyTo: reply?.id,
-      }
-      const { message } =
-        upload && upload.size > inlineLimit
-          ? await sendLarge(upload, payload, progress)
-          : await api<{ message: Message }>('send', {
-              ...payload,
-              file: upload ? { name: upload.name, data: await asBase64(upload) } : undefined,
-            })
+      const message = await sendMessage(
+        {
+          channelId: channel.id,
+          text: expression ? '' : text.trim(),
+          replyTo: reply?.id,
+          file: upload ?? undefined,
+          expression: !!upload && /^(sticker|emoji)-/i.test(upload.name),
+        },
+        progress,
+      )
       if (upload) await seedAttachment(message, upload)
       if (!expression) {
         if (drafts.get(draftKey) === text) drafts.delete(draftKey)
@@ -1236,6 +1263,12 @@ function Conversation(props: Props) {
             <Phone />
           </Icon>
         )}
+        <Icon
+          label={keyChanged ? 'Somebody’s encryption key changed' : 'End-to-end encrypted'}
+          onClick={() => inspect(true)}
+        >
+          {keyChanged ? <ShieldAlert className="dc-key-changed" /> : <LockKeyhole />}
+        </Icon>
         {!isDM && onInvite && (
           <Icon label="Invite friends" onClick={onInvite}>
             <UserPlus />
@@ -1270,6 +1303,14 @@ function Conversation(props: Props) {
           </Icon>
         )}
       </header>
+      {security && (
+        <ConversationSecurity
+          users={props.users}
+          members={props.members}
+          me={me}
+          onClose={() => inspect(false)}
+        />
+      )}
       {filter && (
         <div className="dc-filter">
           {filter === 'pinned' ? (

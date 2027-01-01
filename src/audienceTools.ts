@@ -248,6 +248,7 @@ export type RenderAudienceOptions = {
 }
 
 export type AudienceRoomLike = {
+  isE2EEEnabled?: boolean
   localParticipant?: {
     identity?: string
     publishData: (
@@ -693,6 +694,8 @@ export async function publishAudiencePacket(
 ): Promise<boolean> {
   const local = room?.localParticipant
   if (!local || typeof local.publishData !== 'function') return false
+  // Right after joining, data would still leave without encryption.
+  if (!room.isE2EEEnabled) return false
   try {
     const bytes = encodeAudiencePacket(packet)
     await local.publishData(bytes, { reliable: true, topic: AUDIENCE_TOPIC })

@@ -1,17 +1,7 @@
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { api } from './api'
+import { loadMessages, type Message } from './secure/messages'
 
-export type Message = {
-  id: number
-  userId: number
-  text: string
-  createdAt: number
-  editedAt: number | null
-  replyTo: number | null
-  pinned: boolean
-  file: { name: string; size: number } | null
-  reactions: { emoji: string; userIds: number[] }[]
-}
+export type { Message }
 
 export const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.'
@@ -92,16 +82,8 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
     let newer = false
     let pending = Infinity
     let current: Message[] = []
-    const page = async (before?: number, after?: number) =>
-      (
-        await api<{ messages: Message[] }>('messages', {
-          channelId,
-          search: search || undefined,
-          pinned,
-          before,
-          after,
-        })
-      ).messages
+    const page = (before?: number, after?: number) =>
+      loadMessages({ channelId, search: search || undefined, pinned, before, after })
     async function run() {
       if (busy || dead) return
       busy = true
@@ -176,7 +158,8 @@ export function useMessageHistory(channelId: number, search: string, pinned: boo
     }
     const event = (ev: Event) => {
       const msg = (ev as CustomEvent).detail
-      if (msg.type === 'ready') request.current()
+      // New keys can open messages that are already on the page.
+      if (msg.type === 'ready' || msg.type === 'keys') request.current()
       if (msg.type === 'messages' && msg.channelId === channelId)
         request.current(msg.messageId, false, msg.action === 'send')
     }

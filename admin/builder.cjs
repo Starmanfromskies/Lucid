@@ -29,6 +29,7 @@ module.exports = {
         'server.crt',
         'host.json',
         'network.cjs',
+        'passwordKey.cjs',
         'transport.cjs',
         'seeds.json',
         'update.cjs',

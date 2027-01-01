@@ -173,7 +173,16 @@ interface Window {
     sources(): Promise<{ id: string; name: string; thumbnail: string; displayId?: string }[]>
     select(id: string, audio: boolean): Promise<void>
     save(name: string, base64: string): Promise<boolean>
-    download(id: number, name: string, token: string): Promise<void>
+    download(id: number, name: string, token: string, key?: string): Promise<void>
+    // The secret of an account, encrypted for this user of the PC. `load` with `wait` outlasts a locked
+    // keyring. `save` answers false when this PC cannot keep it.
+    encryptionKey?: {
+      load(userId: number, wait?: boolean): Promise<{ secret: string; locked: boolean }>
+      save(userId: number, secret: string): Promise<boolean>
+      export(secret: string, username: string): Promise<boolean>
+      /** Slow on purpose. `proof` is for the server, `wrap` never leaves this PC. */
+      derive(username: string, password: string): Promise<{ proof: string; wrap: string }>
+    }
     transferProgress(cb: (id: number, percent: number) => void): () => void
     open(url: string): Promise<void>
     mediaUrl?(host: string): Promise<string>

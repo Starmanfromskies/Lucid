@@ -1004,6 +1004,7 @@ test('renderAudienceFrame renders all 7 brushes, 4 shapes, both text styles, and
 test('publishAudiencePacket uses LiveKit DataChannel reliable mode and lucid.audience.v1 topic', async () => {
   const sent = []
   const fakeRoom = {
+    isE2EEEnabled: true,
     localParticipant: {
       identity: 'host-1',
       async publishData(data, options) {
@@ -1017,6 +1018,10 @@ test('publishAudiencePacket uses LiveKit DataChannel reliable mode and lucid.aud
   assert.equal(sent[0].options.topic, AUDIENCE_TOPIC)
   assert.equal(sent[0].options.reliable, true)
   assert.deepEqual(decodeAudiencePacket(sent[0].data), { t: 'q', h: 'host-1' })
+
+  fakeRoom.isE2EEEnabled = false
+  assert.equal(await publishAudiencePacket(fakeRoom, { t: 'q', h: 'host-1' }), false)
+  assert.equal(sent.length, 1, 'nothing leaves without encryption')
 
   assert.equal(await publishAudiencePacket(null, { t: 'q', h: 'host-1' }), false)
 })

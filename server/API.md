@@ -22,11 +22,11 @@ type State = {me:number,ownerId:number,canShare:boolean,features?:Record<string,
 
 | Action | Body | Result |
 |---|---|---|
-| register | {username,password,invite?} | {token:string} |
-| login | {username,password} | {token:string} After ten failed attempts for one username from one address within 15 minutes, further attempts from that address return 429 until the window ends. Other addresses can still sign in (1.0.53). A successful sign-in clears the count. Unknown usernames are counted the same way. |
+| register | {username,proof,invite?} | {token:string} `proof` is made from the password, see [Password](#end-to-end-encryption-1056). Older clients send `password` instead. |
+| login | {username,proof,password?} | {token:string} 428 means that the account still has its old password hash: send `password` together with `proof` once. 409 means that the account has moved and the client is too old. After ten failed attempts for one username from one address within 15 minutes, further attempts from that address return 429 until the window ends. Other addresses can still sign in (1.0.53). A successful sign-in clears the count. Unknown usernames are counted the same way. |
 | logout | {} | |
 | logoutAll | {} | 1.0.7. Ends every session of this account, including the current one, and closes their sockets. |
-| password | {current,next} | 1.0.7. A wrong current password returns 403 `Incorrect current password.` and counts toward its own limit of ten in 15 minutes. next 8–256 characters. Ends every other session of this account and closes their sockets. The current session stays signed in. |
+| password | {proof,current?,nextProof,keyId,vault} | `current` only for an account that has not moved yet. Older clients send {current,next}, which a moved account answers with 409. A wrong current password returns 403 `Incorrect current password.` and counts toward its own limit of ten in 15 minutes. next 8–256 characters. Ends every other session of this account and closes their sockets. The current session stays signed in. |
 | state | {} | State |
 | profile | Look plus optional scope, serverId, reset | Global by default. Set scope to server with a serverId for a member-specific override. reset true removes that override. scene names a built-in animated banner, 0–24 characters, global or per server like effect. |
 | uploadPicture | {data} | {id} for an image data URL up to 8 MiB decoded. Use the ID in avatar, banner or background. Images not used by any of your profiles are unsaved. Unsaved images older than 10 minutes are deleted on your next upload. 12 unsaved images return 429. 413 if your stored images would exceed 64 MiB decoded in total. |
@@ -58,7 +58,7 @@ type State = {me:number,ownerId:number,canShare:boolean,features?:Record<string,
 | delete | {messageId} | own messages or an administrator in that server |
 | pin | {messageId} | toggle by any participant |
 | react | {messageId,emoji} | Toggle up to 32 UTF-16 code units. An exclamation mark prefix selects a super reaction. A message holds at most 20 different emoji strings, and a super reaction counts separately. Adding a 21st returns 400. Adding or removing an emoji already on the message still works. |
-| voice | {channelId} | {token:string} LiveKit, use same wss host root, identity = String(user.id) |
+| voice | {channelId,encrypted:true} | {token:string} LiveKit, use same wss host root, identity = String(user.id) |
 
 ## Server add-ons, Music bot and Spotify (1.0.52)
 
@@ -143,6 +143,38 @@ The `state` event goes only to members who can see the change. The pause between
 - **TURN ports.** One member can hold 64 of the 4096 relay ports of a gateway. The [TURN service](turn/main.go) takes the member from the signed username.
 - **Mirrors.** The manifest signs the small update, and that file names the hash and the size of the full installer. A mirror stores a full installer only when both match. It remembers for 15 seconds that the origin does not have a file.
 - **Site downloads.** `/download/<file>?anything` redirects to the address without the query, so the CDN keeps one copy.
+
+## End-to-end encryption (1.0.56)
+
+The core stores public keys, signed member lists and sealed keys. It can open none of them. The client side is in [src/secure](../src/secure), the server side in [encryption.mts](encryption.mts).
+
+**Account keys.** One random secret of about 150 bits per account is the recovery key, 30 letters and digits without separators. HKDF-SHA-256 derives an Ed25519 signing key and an X-Wing key (X25519 with ML-KEM-768) from it. The public halves form `Bundle = {v:1,sign,kem,sig}`. `keyId` is the SHA-256 of the user ID and both public keys.
+
+**Password.** [passwordKey.cjs](../desktop/passwordKey.cjs) turns the username and the password into 64 bytes with scrypt (N=2^17, r=8, p=1). The first half is `proof`, which signs in and which the core hashes again with a salt of its own. The second half never leaves the PC and locks the account secret. The locked copy is the `vault` on the core, so a normal sign-in on a new PC opens the chats. An account from before 1.0.56 sends its password one last time when it moves over. A vault belongs to one password: after an administrator resets a password it no longer counts, and the recovery key or a PC that still has the secret makes a new one.
+
+**Epochs.** A conversation has a random 256-bit key for exactly its current members. The record of an epoch lists `members` with their key IDs and `waiting` members without keys, is signed by its author and names the previous epoch. The key is sealed for each member. Any change of the members or their keys needs a new epoch before the next message. New members cannot read earlier epochs, and former members cannot read later ones. A member who had no keys yet gets the key of the epoch from somebody who has it.
+
+**Messages.** `enc` is JSON `{v:1,e,k,c,s}`: epoch, key ID of the author, AES-256-GCM content and Ed25519 signature. The content holds the text, the answered message and the name, size and key of the file, padded to steps of 128 bytes. Files are encrypted in pieces of 1 MiB with a key of their own.
+
+| Action | Body | Result |
+|---|---|---|
+| identitySet | {bundle,replace?,proof?} | Publishes the keys of this account. Replacing existing ones needs `replace: true` and the proof, otherwise 409. |
+| vault | {} | {legacy:boolean,vault:{keyId,vault}\|null} The locked secret for the current password. `legacy` means that the account has not moved yet. |
+| vaultSet | {proof,password?,keyId,vault} | Stores the locked secret. `password` only while the account is `legacy`. |
+| identities | {userIds?,keyIds?} | {keys:{userId,keyId,current,bundle}[]} At most 500. People you have nothing in common with are left out. |
+| channelKeys | {channelId,epochIds?} | {epochs:{id,record,signature,shares}[],members?} The newest epoch and the members with their current key IDs, or the named epochs. `shares` are your own. |
+| epochCreate | {channelId,record,signature,shares} | 409 when the members, their keys or the newest epoch changed meanwhile. |
+| epochPending | {} | {pending:{epochId,userId,channelId}[]} Keys you have and somebody else waits for. |
+| epochShare | {channelId,epochId,shares} | Hands a key to waiting members. |
+| epochUnreadable | {channelId,epochId} | Returns a share that does not open, so that somebody sends it again. |
+
+- `send`, `edit` and the upload metadata take `enc` instead of text. An account with keys gets 409 for an unencrypted message. An account without keys can still write openly until it updates.
+- `voice` needs `encrypted: true`, otherwise 409. Media keys go from member to member in `callKey` frames over `/ws`, sealed and signed, and the core only forwards them.
+- `{type:"keys"}` on `/ws` means that keys or shares changed. `messages` events of encrypted messages have `encrypted: true` and no preview.
+- Search runs in the client, because the core sees no text.
+- **The core still sees** who writes to whom and when, the approximate size, reactions, pins, names of servers and channels, profiles and who is in a call. Messages from before 1.0.56 stay as they were.
+- Somebody with a copy of the database can try passwords against a vault, at the cost of one scrypt run each. A long password makes this useless, a short one does not. Clients ask for at least 10 characters. A core that lies could also call an account `legacy` on a new PC to get its password.
+- The signatures are classical. A chat has no forward secrecy towards somebody who gets the recovery key or the password. Call keys are never stored.
 
 ## Update downloads
 

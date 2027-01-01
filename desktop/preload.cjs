@@ -81,6 +81,12 @@ contextBridge.exposeInMainWorld('drift', {
     },
   },
   download: invoke('download'),
+  encryptionKey: {
+    load: invoke('encryption-key:load'),
+    save: invoke('encryption-key:save'),
+    derive: invoke('encryption-key:derive'),
+    export: invoke('encryption-key:export'),
+  },
   icon: invoke('icon'),
   transferProgress: (cb) => {
     const listener = (_, id, n) => cb(id, n)

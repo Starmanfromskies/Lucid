@@ -10,6 +10,7 @@ import { createEntitlements } from './entitlements.mts'
 import { createSubscriptions } from './subscriptions.mts'
 import { createAddons } from './addons.mts'
 import { grantFor, tokenSources } from './callGuard.mts'
+import { createEncryption, ENCRYPTED_FILE, ENCRYPTED_TEXT, UPDATE_TO_CALL } from './encryption.mts'
 import { createPortal } from './portal.mjs'
 import { createCoreTraffic } from './traffic.mjs'
 import { MAX_OWNED_SERVERS, MAX_SERVER_CHANNELS, MAX_UPLOADS } from './limits.mts'
@@ -133,7 +134,7 @@ CREATE TABLE IF NOT EXISTS blocks (
 );
 `
 const messageFields =
-  'id,channelId,userId,text,createdAt,editedAt,pinned,replyTo,filename,coalesce(length(attachment),(SELECT size FROM large_files WHERE messageId=messages.id)) AS size'
+  'id,channelId,userId,text,enc,createdAt,editedAt,pinned,replyTo,filename,coalesce(length(attachment),(SELECT size FROM large_files WHERE messageId=messages.id)) AS size'
 
 export function createStore(config, events) {
   const db = new DatabaseSync(config.DB)
@@ -248,9 +249,23 @@ export function createStore(config, events) {
     record.count++
     return () => failures.delete(key)
   }
-  async function checkPassword(user, password) {
-    const hash = await hashPassword(password, user?.salt ?? random(16), 64)
-    return !!user && timingSafeEqual(user.hash, hash)
+  // Newer apps send a proof that is made from the password, so that the password stays on the PC of the
+  // member. An account moves over at its first sign-in there. `users.proof` says which one it has.
+  const isProof = (value) => typeof value === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(value)
+  async function checkPassword(user, body) {
+    const given = user?.proof ? body.proof : (body.password ?? body.proof)
+    const usable = typeof given === 'string' && given.length <= 256
+    const hash = await hashPassword(usable ? given : '', user?.salt ?? random(16), 64)
+    return !!user && usable && timingSafeEqual(user.hash, hash)
+  }
+  /** Stores the proof in place of the old password. Another change at the same moment wins. */
+  async function moveToProof(user, proof) {
+    const salt = random(16)
+    const hash = await hashPassword(proof, salt, 64)
+    return run('UPDATE users SET salt=?,hash=?,proof=1 WHERE id=? AND salt=?', salt, hash, user.id, user.salt)
+      .changes
+      ? { ...user, salt, hash, proof: 1 }
+      : undefined
   }
 
   const context = {
@@ -289,15 +304,24 @@ export function createStore(config, events) {
     inRoom: events.inRoom,
     changed: events.changed,
   })
+  const encryption = createEncryption({
+    ...helpers,
+    access,
+    related: (x, y) => related(x, y),
+    announce: (users) => events.keysChanged?.(users),
+  })
   const suspended = (uid) => get('SELECT 1 FROM suspended WHERE userId=?', uid)
   async function login(body, registration, panel = false, ip = '') {
     const username = text(body.username, 32, 2)
     requireValue(/^[a-zA-Z0-9._-]+$/.test(username), 'Use letters A–Z, numbers, a dot, dash or underscore.')
-    const { password } = body
+    const { password, proof } = body
     requireValue(
-      typeof password === 'string' && password.length >= 8 && password.length <= 256,
+      proof === undefined || password !== undefined
+        ? typeof password === 'string' && password.length >= 8 && password.length <= 256
+        : isProof(proof),
       'Use 8–256 password characters.',
     )
+    requireValue(proof === undefined || isProof(proof))
     let userId
     if (registration) {
       const invite = typeof body.invite === 'string' ? text(body.invite, 256, 0) : ''
@@ -311,18 +335,19 @@ export function createStore(config, events) {
       requireValue(!get('SELECT id FROM users WHERE username=?', username), 'Username already in use.', 409)
       allow('register', ip, 'Too many new accounts from this network. Try again later.')
       const salt = random(16)
-      const hash = await hashPassword(password, salt, 64)
+      const hash = await hashPassword(proof ?? password, salt, 64)
       userId = transaction(() => {
         const first = !get('SELECT id FROM servers LIMIT 1')
         const server = invite ? get('SELECT id FROM servers WHERE invite=?', invite) : undefined
         if (invite) requireValue(first ? invite === config.INVITE : server, 'Invalid invite code.')
         requireValue(!get('SELECT id FROM users WHERE username=?', username), 'Username already in use.', 409)
         const { lastInsertRowid: uid } = run(
-          'INSERT INTO users(username,displayName,salt,hash) VALUES(?,?,?,?)',
+          'INSERT INTO users(username,displayName,salt,hash,proof) VALUES(?,?,?,?,?)',
           username,
           username,
           salt,
           hash,
+          proof ? 1 : 0,
         )
         run('INSERT INTO people(userId,joined) VALUES(?,?)', uid, Date.now())
         if (first) createServer(uid, 'The Hangout', invite || config.INVITE || random(16))
@@ -331,11 +356,18 @@ export function createStore(config, events) {
       })
       events.changed(audience(userId))
     } else {
+      let user = get('SELECT id,salt,hash,proof FROM users WHERE username=?', username)
+      // The app asks with the proof first, and sends the password only to an account from before.
+      requireValue(
+        !user || user.proof || password !== undefined,
+        'This account needs its password once.',
+        428,
+      )
+      requireValue(!user?.proof || proof, 'Update Lucid to sign in.', 409)
       const succeeded = attempt(username, ip)
-      const user = get('SELECT id,salt,hash FROM users WHERE username=?', username)
       // A concurrent password change may have invalidated this hash during scrypt.
       requireValue(
-        (await checkPassword(user, password)) &&
+        (await checkPassword(user, body)) &&
           get('SELECT 1 FROM users WHERE id=? AND salt=?', user.id, user.salt),
         'Incorrect username or password.',
         401,
@@ -343,6 +375,7 @@ export function createStore(config, events) {
       succeeded()
       requireValue(!suspended(user.id), 'Account suspended.', 403)
       if (panel) requireValue(user.id === control.owner(), 'Only the current Lucid owner can sign in.', 403)
+      if (proof && !user.proof) user = (await moveToProof(user, proof)) ?? user
       userId = user.id
     }
     const token = random()
@@ -548,8 +581,9 @@ export function createStore(config, events) {
         if (!list.has(emoji)) list.set(emoji, [])
         list.get(emoji).push(userId)
       }
-    return rows.map(({ filename, size, pinned, ...row }) => ({
+    return rows.map(({ filename, size, pinned, enc, ...row }) => ({
       ...row,
+      ...(enc && { enc }),
       pinned: !!pinned,
       reactions: [...reacts.get(row.id)].map(([emoji, userIds]) => ({ emoji, userIds })),
       file: filename ? { name: filename, size } : null,
@@ -580,7 +614,8 @@ export function createStore(config, events) {
     const c = channel(me, body.channelId)
     requireValue(!blockedChannel(c), 'You cannot message this user.', 403)
     const cid = c.id
-    const value = text(body.text ?? '', 4000, body.file ? 0 : 1)
+    const enc = encryption.accept(me, c, body)
+    const value = enc ? ENCRYPTED_TEXT : text(body.text ?? '', 4000, body.file ? 0 : 1)
     const reply = body.replyTo == null ? null : id(body.replyTo)
     let replyToUserId = null
     if (reply) {
@@ -591,9 +626,11 @@ export function createStore(config, events) {
     let name = null,
       bytes = null
     if (body.file) {
-      name = text(body.file.name, 240)
+      name = enc ? ENCRYPTED_FILE : text(body.file.name, 240)
       requireValue(!/[\\/\x00-\x1f:]/.test(name), 'Invalid filename.')
-      if (/^(sticker|emoji)-/i.test(name)) entitlements.enforce(me, 'chat.expressions')
+      // The name of an encrypted sticker is hidden, so the app says that it is one.
+      if (enc ? body.expression === true : /^(sticker|emoji)-/i.test(name))
+        entitlements.enforce(me, 'chat.expressions')
       if (!large) {
         const data = body.file.data
         requireValue(typeof data === 'string' && data.length <= 11184812, 'Attachment exceeds 8 MiB.')
@@ -602,6 +639,7 @@ export function createStore(config, events) {
           bytes.length <= 8 * 1024 * 1024 && bytes.toString('base64') === data,
           'Invalid attachment or size exceeds 8 MiB.',
         )
+        // Inside an encrypted file only the receiving app can look at the size of a picture.
         requireValue(!isPictureName(name) || !tooLarge(bytes), PICTURE_TOO_LARGE, 413)
         checkQuota(me, bytes.length)
         checkSpace(statfsSync(dirname(config.DB)), bytes.length)
@@ -609,10 +647,11 @@ export function createStore(config, events) {
     }
     const mid = transaction(() => {
       const { lastInsertRowid: mid } = run(
-        'INSERT INTO messages(userId,channelId,text,createdAt,replyTo,filename,attachment) VALUES(?,?,?,?,?,?,?)',
+        'INSERT INTO messages(userId,channelId,text,enc,createdAt,replyTo,filename,attachment) VALUES(?,?,?,?,?,?,?,?)',
         me,
         cid,
         value,
+        enc,
         Date.now(),
         reply,
         name,
@@ -624,7 +663,9 @@ export function createStore(config, events) {
     const preview = value ? value.slice(0, 240) : ''
     events.message(cid, me, mid, 'send', {
       ...(preview ? { preview } : {}),
-      ...(name ? { filename: name } : {}),
+      ...(name && !enc ? { filename: name } : {}),
+      // The preview of an encrypted message is only a hint for versions that cannot read it.
+      ...(enc ? { encrypted: true } : {}),
       ...(replyToUserId ? { replyToUserId } : {}),
     })
     return { message: expandMessages([get(`SELECT ${messageFields} FROM messages WHERE id=?`, mid)])[0] }
@@ -721,15 +762,18 @@ export function createStore(config, events) {
         }
         break
       }
-      case 'edit':
+      case 'edit': {
         requireValue(row.userId === me, 'You can only edit your own messages.', 403)
+        const enc = encryption.accept(me, c, body)
         run(
-          'UPDATE messages SET text=?,editedAt=? WHERE id=?',
-          text(body.text, 4000, row.filename ? 0 : 1),
+          'UPDATE messages SET text=?,enc=?,editedAt=? WHERE id=?',
+          enc ? ENCRYPTED_TEXT : text(body.text, 4000, row.filename ? 0 : 1),
+          enc,
           Date.now(),
           mid,
         )
         break
+      }
       case 'delete': {
         if (row.userId !== me) admin(me, c.serverId)
         const file = get('SELECT storageKey FROM large_files WHERE messageId=?', mid)
@@ -765,8 +809,28 @@ export function createStore(config, events) {
     'voice',
     'diagReport',
     'uploadPicture',
+    'identitySet',
+    'identities',
+    'vault',
+    'vaultSet',
+    'channelKeys',
+    'epochCreate',
+    'epochPending',
+    'epochShare',
+    'epochUnreadable',
   ])
-  const reads = new Set(['picture', 'file', 'messages', 'voice', 'musicLibrary'])
+  const reads = new Set([
+    'picture',
+    'file',
+    'messages',
+    'voice',
+    'musicLibrary',
+    'identities',
+    'vault',
+    'channelKeys',
+    'epochPending',
+    'epochUnreadable',
+  ])
   async function api(session, action, body, via) {
     const { userId: me } = session
     let result = {}
@@ -797,16 +861,21 @@ export function createStore(config, events) {
       }
       case 'password': {
         // 403, not 401: the client treats 401 as an expired session.
-        const { current, next } = body
-        requireValue(typeof current === 'string' && current.length <= 256 && typeof next === 'string')
-        requireValue(next.length >= 8 && next.length <= 256, 'Use 8–256 password characters.')
-        const user = get('SELECT username,salt,hash FROM users WHERE id=?', me)
+        const { current, next, proof, nextProof } = body
+        requireValue(nextProof === undefined ? typeof next === 'string' : isProof(nextProof))
+        requireValue(nextProof || (next.length >= 8 && next.length <= 256), 'Use 8–256 password characters.')
+        const user = get('SELECT username,salt,hash,proof FROM users WHERE id=?', me)
+        requireValue(!user.proof || nextProof, 'Update Lucid to change your password.', 409)
         // Signed in already, so guesses from outside do not count here.
         const succeeded = attempt(user.username, 'password')
-        requireValue(await checkPassword(user, current), 'Incorrect current password.', 403)
+        requireValue(
+          await checkPassword(user, { password: current, proof }),
+          'Incorrect current password.',
+          403,
+        )
         succeeded()
         const salt = random(16)
-        const hash = await hashPassword(next, salt, 64)
+        const hash = await hashPassword(nextProof ?? next, salt, 64)
         const others = transaction(() => {
           // The session may have ended while the new password was hashed.
           requireValue(
@@ -819,7 +888,8 @@ export function createStore(config, events) {
             'Your password has already changed. Try again.',
             409,
           )
-          run('UPDATE users SET salt=?,hash=? WHERE id=?', salt, hash, me)
+          run('UPDATE users SET salt=?,hash=?,proof=? WHERE id=?', salt, hash, nextProof ? 1 : 0, me)
+          if (nextProof && body.vault) encryption.storeVault(me, body, salt)
           const rows = all('SELECT hash FROM sessions WHERE userId=? AND hash!=?', me, session.hash)
           run('DELETE FROM sessions WHERE userId=? AND hash!=?', me, session.hash)
           return rows
@@ -1098,6 +1168,56 @@ export function createStore(config, events) {
         result.channelId = createChannel(null, '', 'dm', a, b)
         break
       }
+      case 'identitySet':
+        allow('change', me)
+        return encryption.publish(me, body, async () => {
+          const user = get('SELECT username,salt,hash,proof FROM users WHERE id=?', me)
+          const succeeded = attempt(user.username, 'password')
+          requireValue(
+            await checkPassword(user, body),
+            body.replace === true
+              ? 'Incorrect current password.'
+              : 'This account already has encryption keys.',
+            body.replace === true ? 403 : 409,
+          )
+          succeeded()
+        })
+      case 'vault': {
+        const user = get('SELECT salt,proof FROM users WHERE id=?', me)
+        return { legacy: !user.proof, vault: encryption.vault(me, user.salt) }
+      }
+      case 'vaultSet': {
+        let user = get('SELECT id,username,salt,hash,proof FROM users WHERE id=?', me)
+        requireValue(isProof(body.proof))
+        const succeeded = attempt(user.username, 'password')
+        requireValue(await checkPassword(user, body), 'Incorrect current password.', 403)
+        succeeded()
+        if (!user.proof) user = await moveToProof(user, body.proof)
+        transaction(() => {
+          requireValue(
+            user && get('SELECT 1 FROM users WHERE id=? AND salt=?', me, user.salt),
+            'Your password has changed. Try again.',
+            409,
+          )
+          encryption.storeVault(me, body, user.salt)
+        })
+        events.keysChanged?.(new Set([me]))
+        return {}
+      }
+      case 'identities':
+        return encryption.identities(me, body)
+      case 'channelKeys':
+        return encryption.channelKeys(me, body)
+      case 'epochCreate':
+        allow('message', me)
+        return encryption.createEpoch(me, body)
+      case 'epochPending':
+        return encryption.pending(me)
+      case 'epochShare':
+        allow('read', me)
+        return encryption.share(me, body)
+      case 'epochUnreadable':
+        return encryption.unreadable(me, body)
       case 'messages':
         return history(me, body)
       case 'send':
@@ -1169,6 +1289,8 @@ export function createStore(config, events) {
       case 'voice': {
         const c = channel(me, body.channelId)
         requireValue(c.type !== 'text', 'Select a voice channel.')
+        // An app that cannot encrypt would hear nothing and send its own voice openly.
+        requireValue(body.encrypted === true, UPDATE_TO_CALL, 409)
         requireValue(!blockedChannel(c), 'You cannot call this user.', 403)
         const { displayName } = get('SELECT displayName FROM users WHERE id=?', me)
         const route = fleet.select(

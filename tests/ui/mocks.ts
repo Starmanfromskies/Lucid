@@ -1,5 +1,6 @@
 // Local preview only. Every request to the configured host is answered here; nothing leaves the PC.
 import config from '../../desktop/host.json'
+import { encryptionKey, openRequest, secureAction } from './secure'
 const host = 'https://' + config.host + (config.port === 443 ? '' : ':' + config.port)
 const now = Date.now()
 const look = (extra: Record<string, string>) => ({
@@ -234,10 +235,15 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input)
   if (!url.startsWith(host)) return realFetch(input, init)
   const action = url.slice(host.length).replace('/api/', '')
-  const body = init?.body ? JSON.parse(String(init.body)) : {}
+  const sent = init?.body ? JSON.parse(String(init.body)) : {}
+  const edited = action === 'edit' && messages.find((m) => m.id === sent.messageId)
+  // The tests look at what the member wrote.
+  const body = sent.enc ? await openRequest(sent, edited ? edited.channelId : sent.channelId) : sent
   ;(window as any).__harness.calls = [...((window as any).__harness.calls || []), { action, body }]
   let result: any = {}
-  if (action === 'state') result = state
+  const secure = await secureAction(action, body, state)
+  if (secure) result = secure
+  else if (action === 'state') result = state
   else if (action === '/portal/manifest') result = JSON.parse(localStorage.fixturePortal || '{}')
   else if (action.startsWith('/portal/asset/') && localStorage.fixtureDrawing)
     return new Response(new Blob([localStorage.fixtureDrawing], { type: 'image/svg+xml' }))
@@ -293,15 +299,16 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       channelId: body.channelId,
       userId: 1,
       text: body.text,
+      enc: sent.enc,
       createdAt: Date.now(),
       editedAt: null,
       pinned: false,
       replyTo: body.replyTo ?? null,
       reactions: [],
-      file: body.file ? { name: body.file.name, size: atob(body.file.data).length } : null,
+      file: body.file ? { name: 'encrypted.bin', size: atob(sent.file.data).length } : null,
     }
     messages.push(message as any)
-    if (body.file) ((window as any).__harness.files ??= {})[message.id] = body.file.data
+    if (body.file) ((window as any).__harness.files ??= {})[message.id] = sent.file.data
     result = { message }
   } else if (action === 'addonInstall') {
     const group = state.servers.find((s: any) => s.id === body.serverId)
@@ -439,6 +446,7 @@ let settings = { closeToTray: true, openAtLogin: false, startHidden: false }
     return (window as any).__harness.spotify
   },
   download: async () => {},
+  encryptionKey,
   icon: async (_png: string, art: unknown) => {
     ;(window as any).__harness.trayArt = art
   },

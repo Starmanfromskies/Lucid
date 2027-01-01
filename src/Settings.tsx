@@ -67,6 +67,9 @@ import { PATCH_NOTES, type PatchChange, type PatchChangeKind } from './patchNote
 import { diagnostics, saveAutoDiagnostics, subscribeDiagnostics } from './diagnostics'
 import { VoiceSettingsForm } from './VoiceSettings'
 import { isPortalItemNew, usePortal, type PortalItem } from './portal'
+import { EncryptionSettings } from './Encryption'
+import { changePassword } from './secure/identity'
+import { passwordProblem } from './secure/password'
 import './settings.css'
 
 export type SettingsSection =
@@ -100,7 +103,7 @@ const groups: { title: string; items: Entry[] }[] = [
         id: 'privacy',
         label: 'Privacy & safety',
         icon: ShieldCheck,
-        blurb: 'Game activity and blocked people.',
+        blurb: 'Encryption, game activity and blocked people.',
       },
     ],
   },
@@ -296,6 +299,9 @@ export default function SettingsPage(props: SettingsPageProps) {
                   </Card>
                 </FeatureGuard>
               )}
+              <Card title="End-to-end encryption">
+                <EncryptionSettings username={me.username} />
+              </Card>
               <PrivacySection state={state} refresh={props.refresh} />
             </>
           )}
@@ -472,13 +478,13 @@ function AccountSection({
         </dl>
       </Card>
       <SubscriptionCard state={state} refresh={refresh} />
-      <PasswordForm />
+      <PasswordForm username={me.username} />
       <Sessions onLogout={onLogout} />
     </>
   )
 }
 
-function PasswordForm() {
+function PasswordForm({ username }: { username: string }) {
   const empty = { current: '', next: '', confirm: '' }
   const [fields, setFields] = useState(empty)
   const [show, setShow] = useState(false)
@@ -490,16 +496,14 @@ function PasswordForm() {
     if (busy) return
     const problem = !fields.current
       ? 'Enter your current password.'
-      : fields.next.length < 8 || fields.next.length > 256
-        ? 'Your new password must be 8 to 256 characters.'
-        : fields.next !== fields.confirm
-          ? 'The new passwords do not match.'
-          : ''
+      : fields.next !== fields.confirm
+        ? 'The new passwords do not match.'
+        : passwordProblem(username, fields.next)
     if (problem) return setResult({ ok: false, text: problem })
     setBusy(true)
     setResult(undefined)
     try {
-      await api('password', { current: fields.current, next: fields.next })
+      await changePassword(fields.current, fields.next)
       setFields(empty)
       setResult({ ok: true, text: 'Password changed. Your other devices have been signed out.' })
     } catch (error) {
@@ -542,7 +546,7 @@ function PasswordForm() {
         {field('next', 'New password', 'new-password')}
         {field('confirm', 'Confirm new password', 'new-password')}
       </div>
-      <small className="st-hint">Use 8 to 256 characters.</small>
+      <small className="st-hint">Use at least 10 characters. It also opens your chats on a new PC.</small>
       {result && <Note tone={result.ok ? 'ok' : 'error'}>{result.text}</Note>}
       <div className="st-actions">
         <button className="st-button accent" disabled={busy}>

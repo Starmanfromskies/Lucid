@@ -2392,7 +2392,7 @@
         }
       })()
     </script>
-    <script src="assets/site.js?v=20270102a" defer></script>
+    <script src="assets/site.js?v=20270102b" defer></script>
   </head>
   <body>
     <div class="intro" id="intro" aria-hidden="true">
@@ -2598,7 +2598,7 @@
               </li>
               <li>
                 <svg class="ic" aria-hidden="true"><use href="#i-lock" /></svg>
-                <span data-i18n="hero.p4">ارتباط رمزنگاری‌شده</span>
+                <span data-i18n="hero.p4">رمزنگاری سرتاسری</span>
               </li>
             </ul>
             <div class="hero-actions">
@@ -2734,7 +2734,7 @@
         <div class="wrap">
           <div class="section-head dl-intro">
             <h2 id="privacy-title" data-i18n="sec.title">حریم خصوصی شما مهم است</h2>
-            <p data-i18n="sec.lead">پیام، صدا و استریم شما رمزنگاری‌شده جابه‌جا می‌شود.</p>
+            <p data-i18n="sec.lead">پیام‌ها، فایل‌ها، تماس‌ها و استریم‌های شما رمزنگاری سرتاسری دارند. حتی ما هم نمی‌توانیم آن‌ها را باز کنیم.</p>
           </div>
 
           <div class="vault">
@@ -2765,9 +2765,10 @@
             <ul class="vault-points">
               <li>
                 <svg class="ic" aria-hidden="true"><use href="#i-lock" /></svg>
-                <h3 data-i18n="sec.p1">رمزنگاری در مسیر</h3>
+                <h3 data-i18n="sec.p1">رمزنگاری سرتاسری</h3>
                 <p data-i18n="sec.p1b">
-                  ارتباط با سرور با <bdi>TLS Pinning</bdi> و صدا و استریم با <bdi>WebRTC</bdi> رمزنگاری می‌شود.
+                  گفتگو روی سیستم شما قفل می‌شود و فقط برای اعضای همان گفتگو باز می‌شود. کلیدها با
+                  <bdi>X25519</bdi> و <bdi>ML-KEM-768</bdi> محافظت می‌شوند و هر تماس کلید تازه دارد.
                 </p>
               </li>
               <li>
@@ -3146,9 +3147,10 @@
                   <div class="ask-a">
                     <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
                     <p data-i18n="a5">
-                      خیر. ارتباط با سرور با <bdi>TLS Pinning</bdi> و صدا و استریم با رمزنگاری <bdi>WebRTC</bdi> در مسیر
-                      محافظت می‌شوند، اما پیام‌ها و پروفایل‌ها روی سرور خصوصی ذخیره می‌شوند و مدیر سرور به آن‌ها دسترسی
-                      دارد.
+                      بله. پیام‌ها، فایل‌ها، تماس‌ها و استریم‌ها از نسخه‌ی ۱.۰.۶۱ رمزنگاری سرتاسری دارند. سرور فقط
+                      اطلاعاتی مثل فرستنده، زمان، حجم، واکنش‌ها و پروفایل‌ها را می‌بیند. پیام‌های قدیمی‌تر و آهنگ‌های
+                      ربات موسیقی شامل این رمزنگاری نیستند. رمز عبور قوی انتخاب کنید، چون گفتگوهای شما را روی سیستم
+                      جدید باز می‌کند.
                     </p>
                   </div>
                 </div>

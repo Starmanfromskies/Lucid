@@ -21,6 +21,7 @@ process.on('uncaughtException', (error) => {
 const root = app.isPackaged ? __dirname : join(__dirname, '..')
 const net = require(join(root, 'desktop/network.cjs'))
 const updates = require(join(root, 'desktop/update.cjs'))
+const passwordKey = require(join(root, 'desktop/passwordKey.cjs'))
 let remote
 const coreVersion = require('./core-version.cjs')
 const loadRemote = () => (remote ??= require('./remote.cjs'))
@@ -128,6 +129,7 @@ const BUNDLED_CORE_FILES = [
   'callGuard.mts',
   'customization.mjs',
   'diagnostics.mjs',
+  'encryption.mts',
   'entitlements.mts',
   'features.mjs',
   'fleet.mjs',
@@ -135,6 +137,7 @@ const BUNDLED_CORE_FILES = [
   'limits.mts',
   'livekit.mjs',
   'node.mjs',
+  'pictureLimits.mts',
   'pictures.mts',
   'portal.mjs',
   'relay.mjs',
@@ -241,7 +244,11 @@ async function withUpgradeAlert(payload) {
 }
 
 async function probeCore(hostInput, portInput = 443) {
-  const host = loadRemote().validate(String(hostInput ?? '').trim().toLowerCase())
+  const host = loadRemote().validate(
+    String(hostInput ?? '')
+      .trim()
+      .toLowerCase(),
+  )
   const port = Number(portInput || 443)
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid HTTPS port.')
   const { cert, fingerprint } = await new Promise((resolve, reject) => {
@@ -341,7 +348,15 @@ async function logout() {
 async function login(credentials) {
   await logout()
   try {
-    token = (await api('adminLogin', credentials)).token
+    // The password itself goes only to an account or a core from before 1.0.56.
+    const { proof } = await passwordKey(credentials.username, credentials.password)
+    const { username } = credentials
+    token = (
+      await api('adminLogin', { username, proof }).catch((e) => {
+        if (!/needs its password once|Use 8–256 password characters/.test(e.message)) throw e
+        return api('adminLogin', credentials)
+      })
+    ).token
   } catch (e) {
     if (!/Please sign in again|Unknown action|Unknown route/.test(e.message)) throw e
     token = (await api('login', credentials)).token
@@ -497,15 +512,14 @@ async function action(name, b = {}) {
     const savedSsh = b.host ? store.loadSsh(b.host, b.port) : null
     const methodMatchesSaved = Boolean(
       savedSsh &&
-        ((b.method === 'password' && savedSsh.method === 'password') ||
-          (b.method === 'file' && savedSsh.method === 'file')),
+      ((b.method === 'password' && savedSsh.method === 'password') ||
+        (b.method === 'file' && savedSsh.method === 'file')),
     )
     const useSavedPassword = Boolean(
       (b.useSavedPassword && methodMatchesSaved) ||
-        (!b.password && b.method === 'password' && savedSsh?.method === 'password' && savedSsh?.password),
+      (!b.password && b.method === 'password' && savedSsh?.method === 'password' && savedSsh?.password),
     )
-    const effectivePassword =
-      b.password || (useSavedPassword && savedSsh ? savedSsh.password : '')
+    const effectivePassword = b.password || (useSavedPassword && savedSsh ? savedSsh.password : '')
     const effectiveSudo = b.sudo || (savedSsh?.sudo ? savedSsh.sudo : '')
     let privateKey
     let chosenKeyPath = ''
@@ -534,9 +548,14 @@ async function action(name, b = {}) {
         privateKey = fs.readFileSync(chosenKeyPath)
       }
     }
-    if (privateKey && require('ssh2').utils.parseKey(privateKey, effectivePassword || undefined) instanceof Error)
+    if (
+      privateKey &&
+      require('ssh2').utils.parseKey(privateKey, effectivePassword || undefined) instanceof Error
+    )
       throw Error('Check the SSH private key and its passphrase.')
-    const targetHost = String(b.host || '').trim().toLowerCase()
+    const targetHost = String(b.host || '')
+      .trim()
+      .toLowerCase()
     let targetCertSha256 = ''
     if (b.mode === 'upgrade' && targetHost !== net.core.host) {
       const findKnownCore = () =>
@@ -587,7 +606,10 @@ async function action(name, b = {}) {
         })
       } catch {}
     }
-    if (legacy || (b.mode === 'upgrade' && (targetHost === net.core.host || targetHost === activeAdminCore().host))) {
+    if (
+      legacy ||
+      (b.mode === 'upgrade' && (targetHost === net.core.host || targetHost === activeAdminCore().host))
+    ) {
       await logout()
       return { upgraded: true }
     }

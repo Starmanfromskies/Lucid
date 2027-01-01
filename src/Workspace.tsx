@@ -91,6 +91,10 @@ import {
   usePortalDismissalVersion,
 } from './portal'
 import { diagnostics } from './diagnostics'
+import { EncryptionNotice } from './Encryption'
+import { encryptionStatus, startEncryption, watchEncryption } from './secure/identity'
+import { keysAnnounced, shareWithWaiting, showMembers } from './secure/conversation'
+import { loadMessages } from './secure/messages'
 
 // Servers older than 1.0.7 answer new actions with this message.
 function friendlyError(e: unknown) {
@@ -173,6 +177,13 @@ function subscribeAlerts(onChange: () => void) {
   window.addEventListener('lucid-alerts', onChange)
   return () => window.removeEventListener('lucid-alerts', onChange)
 }
+/** Everybody who can read a conversation, as the lists on screen show them. */
+function conversationMembers(state: State, channelId: number) {
+  const dm = state.dms.find((d) => d.channelId === channelId)
+  if (dm) return [state.me, dm.userId]
+  return state.servers.find((s) => s.channels.some((c) => c.id === channelId))?.members.map((m) => m.userId)
+}
+
 export default function Workspace({ token, logout }: { token: string; logout: () => void }) {
   const [scope, setScope] = useState<'global' | 'server'>('global')
   const [editProfile, setEditProfile] = useState(false)
@@ -485,6 +496,25 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       streaming: status.sharing,
     })
   }
+  const myId = state?.me
+  const myName = state?.users.find((user) => user.id === myId)?.username ?? ''
+  useEffect(() => {
+    if (!myId) return
+    showMembers((channelId) => latest.current.state && conversationMembers(latest.current.state, channelId))
+    void startEncryption(myId, myName)
+    let was = ''
+    const watch = () => {
+      const { step } = encryptionStatus()
+      if (step === was) return
+      was = step
+      if (step !== 'ready') return
+      // Messages that were on the page before the key was there can open now.
+      window.dispatchEvent(new CustomEvent('drift-event', { detail: { type: 'keys' } }))
+      void shareWithWaiting()
+    }
+    watch()
+    return watchEncryption(watch)
+  }, [myId])
   // Resolves with the fetched state, even when a newer refresh is already on its way.
   async function refresh(): Promise<State | undefined> {
     const stamp = ++seq.current
@@ -504,6 +534,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       timer = 0,
       attempt = 0,
       connectedBefore = false,
+      shareTimer = 0,
       current: WebSocket | null = null
     function start() {
       clearTimeout(timer)
@@ -533,6 +564,16 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           if (latest.current.state?.nodes) void measure()
         }
         if (event.type === 'clock') return receiveClock(event)
+        if (event.type === 'keys') {
+          // Forget the old keys first, then let the open conversation read again.
+          void keysAnnounced().then(() =>
+            window.dispatchEvent(new CustomEvent('drift-event', { detail: event })),
+          )
+          // Everybody in a conversation hears this at once. One of them is enough to hand over a key.
+          clearTimeout(shareTimer)
+          shareTimer = window.setTimeout(() => void shareWithWaiting(), Math.random() * 4000)
+          return
+        }
         if (event.type === 'inviteVoice') {
           const receivedAt = Date.now()
           inviteTo({ channelId: event.channelId, userId: event.userId, receivedAt })
@@ -693,26 +734,17 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
               if (notifyPrefs.desktopPopups) sendDesktop(payload, sender?.avatar)
             }
 
-            if (typeof event.preview === 'string' || typeof event.filename === 'string') {
+            if (
+              !event.encrypted &&
+              (typeof event.preview === 'string' || typeof event.filename === 'string')
+            ) {
               deliverMessageAlert(event.preview, event.filename, event.replyToUserId)
             } else if (event.messageId) {
-              // Backwards-compatible fallback for servers that do not yet include preview metadata in WS events.
-              void api<{
-                messages: {
-                  id: number
-                  userId: number
-                  text?: string
-                  replyTo?: number | null
-                  file?: { name?: string } | null
-                }[]
-              }>('messages', {
-                channelId: event.channelId,
-                after: Math.max(0, event.messageId - 1),
-              })
-                .then(({ messages }) => {
+              // The server cannot read an encrypted message, so the text for the alert is opened here.
+              void loadMessages({ channelId: event.channelId, after: Math.max(0, event.messageId - 1) })
+                .then(async (messages) => {
                   const found = messages.find((m) => m.id === event.messageId) ?? messages.at(-1)
-                  const parent = found?.replyTo ? messages.find((m) => m.id === found.replyTo) : undefined
-                  deliverMessageAlert(found?.text, found?.file?.name, parent?.userId)
+                  deliverMessageAlert(found?.text, found?.file?.name, event.replyToUserId)
                 })
                 .catch(() => deliverMessageAlert(undefined, undefined, undefined))
             } else {
@@ -771,6 +803,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     return () => {
       stopped = true
       clearTimeout(timer)
+      clearTimeout(shareTimer)
       stopLaunchRetry?.()
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -1009,7 +1042,14 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
         host,
         nodeId = 0,
         turn,
-      } = await api('voice', { channelId: channel.id, pings: sample, smart: true, alternate, avoid })
+      } = await api('voice', {
+        channelId: channel.id,
+        pings: sample,
+        smart: true,
+        alternate,
+        avoid,
+        encrypted: true,
+      })
       if (
         turn &&
         (!latest.current.state?.nodes?.some((x) => x.host === turn.host) ||
@@ -1451,6 +1491,8 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       token={call.token}
       channelId={call.channel.id}
       channelName={liveChannel?.name ?? call.channel.name}
+      partner={st.dms.find((d) => d.channelId === call.channel.id)?.userId}
+      sendCallKey={(data, to) => send({ type: 'callKey', channelId: call.channel.id, to, data })}
       outgoing={call.outgoing}
       topic={liveChannel?.topic}
       audioBitrate={liveChannel?.audioBitrate}
@@ -1527,6 +1569,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       channel={active}
       blocked={activeDM && (blocked(activeDM.userId) ? 'self' : activeDM.readOnly ? 'other' : undefined)}
       users={st.users}
+      members={conversationMembers(st, active.id) ?? []}
       me={self.id}
       peer={activeDM && st.users.find((user) => user.id === activeDM.userId)}
       canManage={manager}
@@ -1785,6 +1828,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           </aside>
         )}
         <div className="body">
+          <EncryptionNotice username={self.username} />
           {activeAnnouncement && (
             <div
               className="strip portal-announcement"

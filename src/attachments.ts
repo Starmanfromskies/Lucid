@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from 'react'
-import { api, downloadBytes } from './api'
-import { INLINE_GIF_LIMIT, attachmentKind, inferMediaMime, isLikelyVideoGifBytes } from './gifMedia'
+import { attachmentKind, inferMediaMime, isLikelyVideoGifBytes } from './gifMedia'
+import { attachmentBytes, blobToBase64, checkPicture, isLarge } from './secure/messages'
 import { isInCall } from './callState'
 import { createMediaCache } from './mediaCache'
 import { saveLarge } from './transfers'
@@ -55,37 +55,12 @@ async function inTurn<T>(job: () => Promise<T>) {
   }
 }
 
-function fromBase64(data: string) {
-  const raw = atob(data)
-  const bytes = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
-  return bytes
-}
-
-function toBase64(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(Error('Could not read this file.'))
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
-    reader.readAsDataURL(blob)
-  })
-}
-
 async function download({ id, file }: Message) {
-  const { name, size } = file!
+  const { name } = file!
   return inTurn(async () => {
     try {
-      const bytes =
-        size > INLINE_GIF_LIMIT
-          ? await downloadBytes(id, (n) => report(id, n))
-          : // The server sends base64, which is a third longer than the file.
-            fromBase64(
-              (
-                await api<{ data: string }>('file', { messageId: id }, (n) =>
-                  report(id, Math.min(size, n * 0.75)),
-                )
-              ).data,
-            )
+      const bytes = await attachmentBytes(id, file!, (n) => report(id, n))
+      if (file!.key) checkPicture(name, bytes)
       return new Blob([bytes], { type: inferMediaMime(name) || 'application/octet-stream' })
     } finally {
       received.delete(id)
@@ -223,11 +198,9 @@ export async function seedAttachment(message: Message, file: File) {
 }
 
 export async function saveAttachment(message: Message, progress: (percent: number) => void) {
-  const { name, size } = message.file!
-  if (size > INLINE_GIF_LIMIT) return saveLarge(message.id, name, progress)
+  const { name, key } = message.file!
+  if (isLarge(message.file!)) return saveLarge(message.id, name, progress, key)
   const saved = await cache.read(String(message.id))
-  const data = saved
-    ? await toBase64(saved)
-    : (await api<{ data: string }>('file', { messageId: message.id }, () => {})).data
-  await window.drift.save(name, data)
+  const blob = saved ?? new Blob([await attachmentBytes(message.id, message.file!)])
+  await window.drift.save(name, await blobToBase64(blob))
 }

@@ -792,7 +792,7 @@ test('Full HTTPS integration: files, chat, WS, updates, media signaling, multi-s
   // 5. Media signaling (/rtc/validate + /rtc WS) by Alice
   const valRes = await httpsFetch('127.0.0.1', primaryPort, primaryTls.cert, '/rtc/validate')
   assert.equal(valRes.status, 200)
-  const voiceJoin = await api('voice', { channelId: voiceChanId }, aliceToken)
+  const voiceJoin = await api('voice', { encrypted: true, channelId: voiceChanId }, aliceToken)
   const rtcWs = new WebSocket(
     `wss://127.0.0.1:${primaryPort}/rtc?access_token=${encodeURIComponent(voiceJoin.token)}`,
     { ca: primaryTls.cert },

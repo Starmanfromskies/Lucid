@@ -23,6 +23,10 @@ import './cosmetics/portal.css'
 import { applyTextScale } from './scale'
 import { api, setToken } from './api'
 import { clearAttachments } from './attachments'
+import { stopEncryption } from './secure/identity'
+import { signIn } from './secure/password'
+import { forgetConversations } from './secure/conversation'
+import { forgetSearches } from './secure/messages'
 import { clearPictures } from './pictures'
 import { clearTracks } from './trackCache'
 import { diagnostics } from './diagnostics'
@@ -161,7 +165,7 @@ function Auth({
             setError('')
             setBusy(true)
             try {
-              await login((await api(newUser ? 'register' : 'login', fields)).token)
+              await login(await signIn(fields as Parameters<typeof signIn>[0], newUser))
             } catch (e) {
               setError((e as Error).message)
             } finally {
@@ -194,7 +198,7 @@ function Auth({
               <input
                 name="password"
                 type={show ? 'text' : 'password'}
-                placeholder={newUser ? 'At least 8 characters' : 'Your password'}
+                placeholder={newUser ? 'At least 10 characters' : 'Your password'}
                 autoComplete={newUser ? 'new-password' : 'current-password'}
                 minLength={8}
                 required
@@ -369,6 +373,9 @@ export function App() {
     void clearAttachments()
     void clearPictures()
     clearTracks()
+    stopEncryption()
+    forgetConversations()
+    forgetSearches()
     setToken('')
     session('')
     void bridge.session('')

@@ -74,6 +74,7 @@ app
       cb({ cancel: /^https?:|^wss?:/.test(d.url) }),
     )
     ipcMain.handle('intro-ready', () => new Promise(() => {}))
+    ipcMain.handle('intro-card', () => {})
     const win = new BrowserWindow({
       show: false,
       skipTaskbar: true,

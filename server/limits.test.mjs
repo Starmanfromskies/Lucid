@@ -317,11 +317,11 @@ test('only members stay in a call, whatever their app sends', { timeout: 40000 }
   await call('createServer', { name: 'Mine' }, mallory)
   const state = await call('state', {}, mallory)
   const own = voice(state.servers.find((s) => s.name === 'Mine'))
-  const old = (await call('voice', { channelId: voice(room) }, mallory)).token
+  const old = (await call('voice', { encrypted: true, channelId: voice(room) }, mallory)).token
   assert.equal(await raw('/rtc?access_token=' + old), 101)
   await call('kick', { serverId: room.id, userId: state.me }, owner)
   assert.equal(await raw('/rtc?access_token=' + old), 403)
-  const { token } = await call('voice', { channelId: own }, mallory)
+  const { token } = await call('voice', { encrypted: true, channelId: own }, mallory)
   media.admitted.length = 0
   for (const trick of [
     `access_token=${token};#&access_token=${old}`,
@@ -374,9 +374,9 @@ test('only members stay in a call, whatever their app sends', { timeout: 40000 }
   media.calls.length = 0
   const change = { current: 'correct-horse-1', next: 'correct-horse-2' }
   // LiveKit renews a token inside a call, so the time limit in it never ends one by itself.
-  const mine = (await call('voice', { channelId: own }, again)).token
+  const mine = (await call('voice', { encrypted: true, channelId: own }, again)).token
   const stolen = (await call('login', { username: 'mallory', password: 'correct-horse-1' })).token
-  const theirs = (await call('voice', { channelId: own }, stolen)).token
+  const theirs = (await call('voice', { encrypted: true, channelId: own }, stolen)).token
   assert.equal(await raw('/rtc?access_token=' + theirs), 101)
   assert.equal((await call('password', change, again)).status, 200)
   assert.equal(await raw('/rtc?access_token=' + theirs), 403)

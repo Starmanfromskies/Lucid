@@ -14,6 +14,33 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.61',
+    date: '2027-01-01',
+    title: 'End-to-End Encryption',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Messages and files are end-to-end encrypted. They are locked on your PC and open only on the PCs of the people in the conversation. Nobody else can read them, not even Lucid.',
+      },
+      {
+        kind: 'new',
+        text: 'Calls, cameras and screen shares are end-to-end encrypted too. Every call has new keys, and they change when somebody leaves.',
+      },
+      {
+        kind: 'new',
+        text: 'Sign in on a new PC and your chats are there. If you ever forget your password, your recovery key brings them back. Save it in Settings → Privacy & safety, because Lucid cannot restore it for you.',
+      },
+      {
+        kind: 'new',
+        text: 'The lock above a chat shows who is in it. Compare the safety number with a friend to be sure that nobody is in between. Lucid warns you when the key of a person you compared changes.',
+      },
+      {
+        kind: 'improved',
+        text: 'Everybody needs this version to join calls and to read new messages. Messages from before stay as they were.',
+      },
+    ],
+  },
+  {
     version: '1.0.60',
     date: '2027-01-01',
     title: 'Help When Lucid Opens Slowly',
