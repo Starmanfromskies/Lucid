@@ -82,6 +82,9 @@ export type Server = {
   protected?: boolean
   id: number
   name: string
+  // Missing on cores without server pages.
+  picture?: string
+  bio?: string
   invite: string
   channels: Channel[]
   members: { userId: number; role: Role; look?: Look }[]

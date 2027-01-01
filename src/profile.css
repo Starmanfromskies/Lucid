@@ -10,6 +10,7 @@
   top: 36px;
   box-shadow: 0 40px 90px rgba(0, 0, 0, 0.4);
   scrollbar-width: thin;
+  outline: none;
 }
 .pc-dialog::backdrop {
   top: 36px;
@@ -26,22 +27,51 @@
   }
 }
 .pc-dialog:has(.pc-view) {
-  width: 544px;
+  width: 384px;
+  scrollbar-width: none;
 }
+/* Your own window rises from the dock, above your profile, as a pane of the dock. Editing keeps the large centered dialog. */
+.pc-dialog.pc-docked:has(.pc-view) {
+  position: fixed;
+  inset: auto auto 86px 12px;
+  margin: 0;
+  width: 328px;
+  max-height: calc(100vh - 140px);
+  border-radius: 22px;
+  box-shadow: 0 18px 44px #0008;
+}
+.pc-dialog.pc-docked:has(.pc-view)::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.pc-dialog.pc-docked[open]:has(.pc-view) {
+  animation: pc-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes pc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+/* One card for everybody: the banner is a picture set into it, the status is a bubble beside the
+   portrait, and the facts share one panel. The surface takes its tint from the profile's color. */
 .pc-card {
+  --pc-surface: color-mix(in srgb, var(--pc-base) 26%, var(--sf-2, #191a22));
+  position: relative;
   min-width: 0;
   width: 100%;
-  border-radius: 20px;
-  background: linear-gradient(
-    165deg,
-    var(--pc-accent),
-    var(--pc-base) 58%,
-    color-mix(in srgb, var(--pc-accent) 32%, transparent)
-  );
-  padding: 1px;
+  padding: 8px;
+  border: 1px solid #ffffff1c;
+  border-radius: 22px;
+  background: var(--pc-surface);
   overflow: hidden;
   color: #f8f8fe;
   isolation: isolate;
+}
+.pc-card > .pc-cover {
+  aspect-ratio: auto;
+  height: 112px;
+  border-radius: 15px;
 }
 .pc-cover {
   position: relative;
@@ -92,11 +122,10 @@
 }
 .pc-scope select {
   border: none;
-  appearance: none;
   background: none;
   font-size: 12px;
   font-weight: 580;
-  padding: 0 32px 0 33px;
+  padding: 0 10px 0 33px;
   cursor: pointer;
   border-radius: inherit;
   text-overflow: ellipsis;
@@ -104,9 +133,7 @@
   max-width: 215px;
   field-sizing: content;
 }
-.pc-scope option {
-  background: var(--sf-3, #202127);
-}
+
 .pc-scope svg {
   position: absolute;
   pointer-events: none;
@@ -114,58 +141,42 @@
   left: 10px;
   transform: translateY(-50%);
 }
-.pc-scope svg:last-child {
-  left: auto;
-  right: 9px;
-}
-.pc-sheet {
-  position: relative;
-  isolation: isolate;
-  border-radius: 0 0 19px 19px;
-  background: linear-gradient(
-    148deg,
-    color-mix(in srgb, var(--pc-base) 52%, var(--sf-2, #14151e)),
-    var(--sf-2, #14151e)
-  );
-}
 .pc-wall {
-  z-index: -1;
-  border-radius: inherit;
+  z-index: -2;
   opacity: 0.45;
 }
-.pc-sheet:has(.pc-wall):before {
+.pc-card:has(> .pc-wall)::before {
   content: '';
   position: absolute;
+  z-index: -1;
   inset: 0;
-  border-radius: inherit;
   background: linear-gradient(140deg, #08091696, #0809163d 72%);
 }
 .pc-content {
   position: relative;
-  padding: 0 26px 24px;
+  padding: 0 10px 8px;
 }
 .pc-overlap {
   display: flex;
-  align-items: center;
-  height: 70px;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 10px;
 }
 .pc-portrait {
   display: inline-flex;
   position: relative;
-  align-self: flex-end;
-  padding: 6px;
-  background: var(--sf-2, #191a22);
+  flex-shrink: 0;
+  margin-top: -34px;
+  padding: 5px;
+  background: var(--pc-surface);
   border-radius: 50%;
-  box-shadow: 0 5px 15px color-mix(in srgb, var(--sf-0, #10101a) 26.7%, transparent);
 }
 .pc-availability {
   position: absolute;
-  bottom: 6%;
-  right: 6%;
-  width: 22%;
-  height: 22%;
-  border: 4px solid var(--sf-2, #191a22);
+  bottom: 5%;
+  right: 5%;
+  width: 24%;
+  height: 24%;
+  border: 4px solid var(--pc-surface);
   background: #888996;
   border-radius: 50%;
 }
@@ -173,31 +184,12 @@
   background: var(--green);
 }
 .pc-edit {
-  margin-left: auto;
-  height: 34px;
-  padding: 0 14px;
-  font-size: 13px;
   font-weight: 650;
   background: var(--pc-accent);
   color: #14151b;
-  border-radius: 10px;
 }
 .pc-edit:hover {
   filter: brightness(1.09);
-}
-.pc-vip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 780;
-  letter-spacing: 0.06em;
-  padding: 5px 8px;
-  color: #ffe09f;
-  border-radius: 8px;
-  border: 1px solid #ffdc804a;
-  background: linear-gradient(112deg, #302331 30%, #715041 46%, #302331 61%) 100% center/250% 100%;
-  animation: pc-gleam 5s ease infinite;
 }
 @keyframes pc-gleam {
   0% {
@@ -209,18 +201,26 @@
   }
 }
 .pc-card h2 {
-  margin: 12px 0 5px;
-  line-height: 1.2;
+  margin: 0;
+  min-width: 0;
+  line-height: 1.25;
   font-weight: 750;
-  font-size: 27px;
-  letter-spacing: -0.04em;
+  font-size: 22px;
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
+}
+.pc-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  margin: 8px 0 2px;
 }
 .pc-handle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  color: #e4e3ef;
+  color: #b9bac6;
   font-size: 13px;
   gap: 7px;
   overflow-wrap: anywhere;
@@ -231,26 +231,31 @@
   background: #a5a4b4;
   border-radius: 100%;
 }
+/* Its sharp corner points at the portrait. */
 .pc-status {
-  display: block;
-  width: fit-content;
-  font-size: 13px;
-  color: white;
-  background: #ffffff0f;
-  border: 1px solid #ffffff1a;
-  padding: 7px 11px;
-  border-radius: 11px;
-  margin-top: 14px;
+  min-width: 0;
+  margin-top: 9px;
+  padding: 6px 11px;
+  border-radius: 4px 13px 13px;
+  background: #ffffff12;
+  color: #fff;
+  font-size: 12.5px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.pc-info {
+  margin-top: 14px;
+  border-radius: 14px;
+  background: #ffffff0a;
+}
 .pc-biography {
-  margin-top: 20px;
+  padding: 11px 13px;
+  border-bottom: 1px solid #ffffff0f;
   color: #f1f0fa;
-  font-size: 14px;
+  font-size: 13.5px;
   word-break: break-word;
   white-space: pre-wrap;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 .pc-dialog h3 {
   font-size: 11px;
@@ -262,16 +267,22 @@
   margin: 0 0 9px;
 }
 .pc-card h3 {
-  color: var(--pc-accent);
-  margin-bottom: 5px;
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #a9abb8;
 }
 .pc-meta {
   font-size: 12px;
   color: #d5d5e0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  margin: 19px 0 0;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 13px;
 }
 .pc-meta span {
   display: flex;
@@ -289,22 +300,56 @@
   background: var(--green);
 }
 .pc-actions:not(:empty) {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid #ffffff1a;
+  margin-top: 12px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .pc-actions > button {
-  border-radius: 10px;
-  padding: 11px 6px;
+  height: 38px;
+  border-radius: 12px;
+  padding: 0 8px;
   margin: 0;
   font-size: 13px;
 }
 .pc-actions > button:only-of-type,
 .pc-actions > button:last-of-type:nth-child(odd) {
   grid-column: 1/-1;
+}
+/* Quiet rows: managing and blocking never compete with Message. */
+.pc-manage {
+  grid-column: 1/-1;
+  display: grid;
+}
+.pc-manage:empty {
+  display: none;
+}
+.pc-manage > button {
+  justify-content: flex-start;
+  gap: 10px;
+  height: 34px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #b9bac6;
+  font-size: 13px;
+  font-weight: 560;
+}
+/* The question whether to block takes the place of the rows. */
+.pc-manage:has(> .block-confirm) > button {
+  display: none;
+}
+.pc-manage > button:hover {
+  background: #ffffff12;
+  color: #fff;
+}
+.pc-manage > button.danger {
+  color: #ff8a8e;
+}
+.pc-manage > button.danger:hover {
+  background: #ff8a8e1f;
 }
 .pc-actions > small {
   color: #d3d4e0;
@@ -495,14 +540,14 @@
 
 /* Fixed header and save row preserve access at the 1000 by 660 minimum. */
 .pc-editor {
-  width: min(924px, calc(100vw - 56px));
-  height: min(624px, calc(100vh - 76px));
+  width: min(960px, calc(100vw - 56px));
+  height: min(640px, calc(100vh - 76px));
   display: grid;
-  grid-template-columns: 1.12fr 0.96fr;
+  grid-template-columns: minmax(0, 1fr) 390px;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'head head' 'edit live' 'foot foot';
-  background: var(--sf-2, #191a20);
-  border: 1px solid var(--sf-5, #363740);
+  grid-template-areas: 'head live' 'edit live' 'foot live';
+  background: color-mix(in srgb, var(--tone, #16171c), white 3%);
+  border: 1px solid #ffffff1c;
   border-radius: 22px;
   overflow: hidden;
 }
@@ -510,18 +555,46 @@
 .pc-editor footer {
   display: flex;
   align-items: center;
-  padding: 15px 22px;
+  padding: 13px 24px;
   gap: 10px;
 }
 .pc-editor header {
   grid-area: head;
-  border-bottom: 1px solid #ffffff12;
+  gap: 13px;
+  padding: 18px 16px 12px 24px;
+  background: radial-gradient(
+    ellipse 60% 95% at 0% 0%,
+    color-mix(in srgb, var(--green) 11%, transparent),
+    transparent
+  );
+}
+.pc-head-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+  color: var(--green);
+}
+.pc-editor header > div {
+  flex: 1;
+  min-width: 0;
+}
+.pc-editor header p {
+  margin: 1px 0 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pc-editor header h2 {
-  margin: 0 auto 0 0;
-  font-size: 20px;
-  font-weight: 680;
-  letter-spacing: -0.035em;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 .pc-editor .pc-close {
   margin-left: 0;
@@ -537,84 +610,86 @@
   flex-direction: column;
   min-height: 0;
 }
-.pc-settings nav {
-  display: flex;
-  padding: 4px;
-  background: var(--sf-0, #101115);
-  border-radius: 12px;
-  gap: 4px;
-  margin: 18px 22px 4px;
+/* The tabs of Server settings. */
+.pc-settings .sq-tabs button[aria-pressed='true'] {
+  color: #fff;
 }
-.pc-settings nav button {
-  flex: 1;
-  border-radius: 8px;
-  height: 32px;
-  padding: 0 6px;
-  gap: 5px;
-  color: #aeb0bc;
-  font-size: 12px;
-  font-weight: 590;
-  white-space: nowrap;
-}
-.pc-settings nav button:hover {
-  color: white;
-}
-.pc-settings nav button[aria-pressed='true'] {
-  color: white;
-  background: var(--sf-5, #32333b);
-}
-.pc-settings nav button[aria-pressed='true'] svg {
+.pc-settings .sq-tabs button[aria-pressed='true'] svg {
   color: var(--green);
+}
+/* Small headings stand above borderless cards. */
+.pc-settings h3,
+.pc-editor .pc-preview-header h3 {
+  text-transform: none;
+  margin: 0 4px 9px;
+  color: #a9abb8;
+  font-size: 12.5px;
+  font-weight: 620;
+  letter-spacing: 0;
+}
+.pc-panel {
+  border-radius: 15px;
+  background: #ffffff09;
+}
+.pc-about {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+  padding: 16px;
+}
+.pc-about > :last-child {
+  grid-column: 1/-1;
 }
 .pc-settings fieldset {
   min-width: 0;
   min-height: 0;
-  padding: 15px 22px 20px;
+  flex: 1;
+  padding: 18px 24px 22px;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
   border: none;
   margin: 0;
 }
 .pc-editor aside {
   grid-area: live;
-  background: var(--sf-1, #131419);
-  border-left: 1px solid #ffffff12;
-  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  margin: 12px 12px 12px 0;
+  padding: 16px 20px 20px;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      ellipse 90% 60% at 50% 50%,
+      color-mix(in srgb, var(--pc-accent) 15%, transparent),
+      transparent
+    ),
+    #0000002e;
 }
-.pc-editor .pc-content {
-  padding: 0 20px 20px;
+/* The card stands in the middle of its stage. */
+.pc-editor aside > .pc-card {
+  flex-shrink: 0;
+  margin-block: auto;
 }
-.pc-editor .pc-overlap {
-  height: 54px;
-}
-.pc-editor .pc-card h2 {
-  font-size: 23px;
-}
-.pc-editor .pc-biography {
-  margin-top: 16px;
-  font-size: 13px;
-}
-.pc-editor .pc-meta {
-  margin-top: 17px;
-}
+
 .pc-preview-header {
-  margin: 0 0 13px 2px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.pc-preview-header h3 {
-  margin: 0;
+  min-height: 24px;
+  margin-bottom: 10px;
 }
 .pc-editor footer {
   grid-area: foot;
-  border-top: 1px solid #ffffff12;
 }
 .pc-editor footer button {
   font-size: 13px;
   font-weight: 620;
   padding: 11px 17px;
-  border-radius: 10px;
+  border-radius: 12px;
   flex-shrink: 0;
 }
 .pc-editor footer .pc-cancel {
@@ -641,7 +716,7 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.pc-sheet .pc-error {
+.pc-card .pc-error {
   margin-top: 12px;
 }
 .pc-loader {
@@ -651,7 +726,8 @@
   display: flex;
   gap: 18px;
   align-items: center;
-  margin-bottom: 15px;
+  margin-bottom: 20px;
+  padding: 16px;
 }
 .pc-edit-photo {
   position: relative;
@@ -684,13 +760,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-
-  margin: -15px 0 0;
-  padding: 14px 0 12px;
-  background: var(--sf-2, #191a20);
+  margin-bottom: 10px;
 }
 .pc-frame-bar h3 {
-  margin: 0;
+  margin: 0 4px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -724,8 +797,8 @@
   flex-direction: column;
   gap: 13px;
   padding: 17px 0 8px;
-  border: 1px solid #ffffff18;
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 15px;
   font-size: 11px;
   font-weight: 550;
   color: #e7e8ef;
@@ -735,14 +808,13 @@
       color-mix(in srgb, var(--pc-swatch) 20%, transparent),
       transparent 80%
     ),
-    var(--sf-3, #202127);
+    #ffffff09;
   transition:
     border-color 0.15s,
     background-color 0.15s;
 }
 .pc-frame-grid button:enabled:hover {
-  background-color: var(--sf-4, #292b34);
-  border-color: #aaaabc;
+  background-color: #ffffff14;
 }
 .pc-frame-grid button[aria-pressed='true'] {
   border-color: var(--green);
@@ -776,9 +848,9 @@
   display: block;
   width: 100%;
   margin-top: 7px;
-  border-radius: 10px;
-  border: 1px solid var(--sf-6, #3a3b43);
-  background: var(--sf-1, #131418);
+  border-radius: 12px;
+  border: 1px solid #ffffff1c;
+  background: color-mix(in srgb, var(--tone, #16171c), black 24%);
   color: #f1f1f5;
   font-weight: 420;
   padding: 11px 12px;
@@ -818,17 +890,16 @@
 .pc-picks button,
 .pc-names button {
   color: #e4e5eb;
-  background: var(--sf-4, #222329);
-  border: 1px solid var(--sf-5, #35363c);
-  border-radius: 11px;
+  background: #ffffff09;
+  border: 1px solid transparent;
+  border-radius: 14px;
   font-size: 12px;
   position: relative;
 }
 .pc-upload button:first-child:hover,
 .pc-picks button:enabled:hover,
-.pc-names button:enabled:hover,
-.pc-palettes button:hover {
-  border-color: #848793;
+.pc-names button:enabled:hover {
+  background: #ffffff14;
 }
 .pc-upload button:first-child {
   width: 100%;
@@ -841,10 +912,10 @@
   display: grid;
   position: relative;
   place-items: center;
-  background: var(--sf-2, #16171d);
+  background: #0000003d;
   height: 39px;
   width: 68px;
-  border-radius: 7px;
+  border-radius: 9px;
   overflow: hidden;
   color: #c7c8d1;
   margin-bottom: 6px;
@@ -874,7 +945,7 @@
   background: #494b59;
 }
 .pc-help {
-  margin: 10px 0 21px;
+  margin: 10px 4px 22px;
   color: #acadb8;
   font-size: 12px;
 }
@@ -883,11 +954,11 @@
 }
 .pc-palettes button {
   height: 40px;
-  border-radius: 10px;
-  border: 2px solid var(--sf-2, #191a20);
+  border-radius: 12px;
 }
 .pc-palettes button[aria-pressed='true'] {
-  outline: 1.5px solid white;
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 .pc-palettes svg {
   filter: drop-shadow(0 1px 3px #000);
@@ -900,9 +971,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--sf-4, #232429);
-  padding: 8px;
-  border-radius: 11px;
+  background: #ffffff09;
+  padding: 10px;
+  border-radius: 14px;
   cursor: pointer;
 }
 .pc-pair input {
@@ -942,7 +1013,7 @@
 .pc-sample {
   position: relative;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: 9px;
   width: 100%;
   height: 44px;
   container-type: inline-size;
@@ -967,52 +1038,18 @@
   color: #ffda8a;
 }
 @media (max-height: 730px) {
-  .pc-view .pc-cover {
-    aspect-ratio: 3.75;
+  .pc-card > .pc-cover {
+    height: 92px;
   }
-  .pc-view .pc-content {
-    padding-bottom: 18px;
+  .pc-editor header {
+    padding-top: 14px;
+    padding-bottom: 8px;
   }
-  .pc-view .pc-overlap {
-    height: 62px;
-  }
-  .pc-view .pc-biography,
-  .pc-view .pc-meta,
-  .pc-view .pc-actions:not(:empty) {
-    margin-top: 13px;
-  }
-  .pc-editor header,
   .pc-editor footer {
-    padding-block: 12px;
-  }
-  .pc-editor aside {
-    padding-block: 16px;
-  }
-  .pc-editor .pc-status {
-    margin-top: 10px;
-    padding: 5px 10px;
-  }
-  .pc-editor .pc-content {
-    padding-bottom: 16px;
-  }
-  .pc-editor .pc-biography,
-  .pc-editor .pc-meta {
-    margin-top: 12px;
-  }
-  .pc-settings nav {
-    margin-top: 14px;
+    padding-block: 10px;
   }
   .pc-settings fieldset {
-    padding-block: 12px;
-  }
-  .pc-frame-bar {
-    margin-top: -12px;
-  }
-  .pc-picks {
-    margin-bottom: 12px;
-  }
-  .pc-picks button {
-    height: 72px;
+    padding-block: 14px;
   }
 }
 
@@ -1023,18 +1060,18 @@
   margin-bottom: 12px;
 }
 .pc-groups button {
-  padding: 6px 9px;
+  padding: 6px 11px;
   border-radius: 20px;
-  background: var(--sf-4, #26272f);
+  background: #ffffff0d;
   font-size: 11.5px;
   font-weight: 550;
   color: #c8c9d5;
 }
 .pc-groups button:hover {
-  background: var(--sf-5, #363741);
+  background: #ffffff1a;
 }
 .pc-groups button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--green) 14%, var(--sf-2, #191a20));
+  background: color-mix(in srgb, var(--green) 14%, transparent);
   color: var(--green);
 }
 .pc-picks.pc-scenes {
@@ -1072,10 +1109,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 12px;
-  border-radius: 12px;
-  background: var(--sf-1, #131419);
-  border: 1px solid var(--sf-5, #35363f);
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: #ffffff09;
 }
 .pc-entrance-info {
   display: flex;
@@ -1109,15 +1145,15 @@
 }
 .pc-sound-btn {
   padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--sf-4, #272932);
+  border-radius: 10px;
+  background: #ffffff12;
   color: #e4e5ef;
   font-size: 11.5px;
   font-weight: 580;
   gap: 5px;
 }
 .pc-sound-btn:hover {
-  background: var(--sf-5, #363844);
+  background: #ffffff21;
   color: white;
 }
 .pc-sound-search {
@@ -1144,16 +1180,16 @@
 .pc-sound-card {
   display: flex;
   align-items: stretch;
-  border-radius: 10px;
-  background: var(--sf-4, #222329);
-  border: 1px solid var(--sf-5, #35363c);
+  border-radius: 13px;
+  background: #ffffff09;
+  border: 1px solid transparent;
   overflow: hidden;
   transition:
     border-color 0.14s,
     background 0.14s;
 }
 .pc-sound-card:hover {
-  border-color: #7c7f8d;
+  background: #ffffff12;
 }
 .pc-sound-card.chosen {
   border-color: var(--green);

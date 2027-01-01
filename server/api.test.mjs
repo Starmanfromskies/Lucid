@@ -434,13 +434,15 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     assert.equal(st.users.find((u) => u.id === k).displayName, 'Kai')
     assert.equal(st.servers[0].members.find((m) => m.userId === k).look.displayName, 'On stage')
     await kai('profile', { scope: 'server', serverId: home.id, reset: true })
-    await kai('profile', { decoration: 'royal' }, 403)
+    // No look is reserved: a member without VIP may wear the former VIP ones.
+    await kai('profile', { decoration: 'royal' })
     await kai('vip', { userId: k, vip: true }, 403)
     await ada('vip', { userId: k, vip: true })
     await kai('profile', { decoration: 'royal', effect: 'eclipse', nameStyle: 'prism' })
     assert.equal((await ada('state')).users.find((u) => u.id === k).effect, 'eclipse')
     await ada('vip', { userId: k, vip: false })
-    assert.equal((await ada('state')).users.find((u) => u.id === k).effect, '')
+    assert.equal((await ada('state')).users.find((u) => u.id === k).effect, 'eclipse')
+    await kai('profile', { decoration: '', effect: '', nameStyle: '' })
     await kai('profile', { status: 'Ready' })
     assert.equal((await ada('state')).users.find((u) => u.id === k).avatar, id)
   })
@@ -1376,8 +1378,9 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
       // Disabled feature returns exact unavailable message
       const sceneRes = await kaiFresh('profile', { scene: 'aurora' }, 403)
       assert.equal(sceneRes.error, 'This feature is currently unavailable.')
-      // Locked feature returns 403
-      await kaiFresh('profile', { decoration: 'royal' }, 403)
+      // The former VIP frame is no longer locked
+      await kaiFresh('profile', { decoration: 'royal' })
+      await kaiFresh('profile', { decoration: '' })
       // Hidden feature returns 403 on super reaction
       const textChannel = kaiState.servers[0]?.channels.find((c) => c.type === 'text')
       let targetChanId = textChannel?.id

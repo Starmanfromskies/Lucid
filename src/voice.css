@@ -1083,13 +1083,12 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 20px 0;
 }
-.vc-group:first-child {
-  padding-top: 0;
+.vc-embedded .vc-page {
+  gap: 22px;
 }
-.vc-group + .vc-group {
-  border-top: 1px solid #ffffff0f;
+.vc-embedded .vc-group {
+  gap: 8px;
 }
 .vc-call .vc-group h3 {
   margin: 0;
@@ -1097,16 +1096,125 @@
   font-weight: 650;
   color: #f7f7fa;
 }
+.vc-call.vc-embedded .vc-group h3 {
+  margin: 0 4px;
+  color: #a9abb8;
+  font-size: 12.5px;
+  font-weight: 620;
+}
+.vc-embedded .st-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 16px 18px;
+}
+.vc-embedded :is(.vc-threshold, .vc-smart-card) {
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--st-field);
+}
+.vc-embedded .vc-threshold .vc-eq-wrap {
+  border-color: #ffffff0d;
+}
+.vc-embedded select {
+  padding: 11px 13px;
+  border-color: #ffffff1c;
+  border-radius: 12px;
+  background: var(--st-field);
+}
+.vc-embedded .vc-camera-options button {
+  height: 43px;
+  border-radius: 12px;
+}
+.vc-embedded .st-card:has(> .vc-sound-mixer) {
+  padding-block: 4px;
+}
+.vc-embedded .vc-sound-mixer {
+  gap: 0;
+}
+.vc-embedded .vc-sound-row {
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.vc-embedded .vc-sound-row + .vc-sound-row {
+  border-top: 1px solid var(--st-line);
+}
+/* Push to talk, as the switch of the other pages. */
+.vc-embedded .vc-check {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  color: #f1f2f5;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vc-embedded .vc-check input {
+  position: relative;
+  appearance: none;
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--sf-6, #43454e);
+  cursor: inherit;
+}
+.vc-embedded .vc-check input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f4f5f8;
+  transition: transform 0.16s ease;
+}
+.vc-embedded .vc-check input:checked {
+  background: var(--green);
+}
+.vc-embedded .vc-check input:checked::after {
+  transform: translateX(18px);
+  background: #141519;
+}
+.vc-embedded .vc-check input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
 .vc-page > .vc-error {
   padding-bottom: 14px;
 }
+/* It floats at the foot of the page while something is unsaved. */
 .vc-page-actions {
+  position: sticky;
+  bottom: 14px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  padding-top: 18px;
-  border-top: 1px solid #ffffff0f;
+  gap: 8px;
+  padding: 9px 9px 9px 18px;
+  border: 1px solid #ffffff1c;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--st-base), white 11%);
+  box-shadow: 0 14px 34px #0009;
+  opacity: 0;
+  transform: translateY(24px);
+  pointer-events: none;
+  transition:
+    transform 300ms cubic-bezier(0.22, 0.8, 0.24, 1),
+    opacity 200ms;
+}
+.vc-page-actions[data-open] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.vc-call .vc-page-actions button {
+  border-radius: 12px;
 }
 .vc-page-actions .vc-help {
   margin-right: auto;

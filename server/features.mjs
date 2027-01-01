@@ -290,6 +290,13 @@ export const FEATURES = [
     defaultUserState: 'enabled',
   },
   {
+    key: 'chat.seen',
+    group: 'chat',
+    label: 'Seen Count',
+    description: 'See how many people have seen a message by pointing at it.',
+    defaultUserState: 'enabled',
+  },
+  {
     key: 'chat.largeFiles',
     group: 'chat',
     label: 'Large File Uploads (8 MiB – 1 GB)',
@@ -324,6 +331,13 @@ export const FEATURES = [
     group: 'app',
     label: 'Game Activity Status',
     description: 'Show currently played games and track local playtime history.',
+    defaultUserState: 'enabled',
+  },
+  {
+    key: 'app.serverPage',
+    group: 'app',
+    label: 'Server Picture & Bio',
+    description: 'Give a server you manage its own picture and a short bio.',
     defaultUserState: 'enabled',
   },
   {

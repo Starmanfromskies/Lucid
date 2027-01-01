@@ -65,19 +65,21 @@ try {
   assert.match(await card(stage, 'Lounge').innerText(), /2 inside/)
   await shot('panes-no-call')
 
-  // The member list gets its own column and gives it back.
-  await $('.ld-people').click()
+  // The member list takes the room list's place and gives it back.
+  await $('.ld-members-tab').click()
   await $('.roster').waitFor()
   await page.waitForTimeout(400)
-  const [list, talk] = [await $('.roster').boundingBox(), await chat.boundingBox()]
-  assert.ok(talk.x + talk.width < list.x, 'The member list covers the conversation')
+  const [list, side] = [await $('.roster').boundingBox(), await $('.sidebar').boundingBox()]
+  assert.ok(list.x >= side.x && list.x + list.width <= side.x + side.width + 1, 'Members leave the sidebar')
+  assert.equal(await places(), home, 'Showing the members moved a pane')
   await shot('panes-members')
-  await $('.ld-people').click()
+  await $('.ld-rooms-tab').click()
   await $('.roster').waitFor({ state: 'detached' })
   await page.waitForTimeout(400)
   assert.equal(await places(), home)
 
   // Closed conversation: its place offers the rooms, the last one first.
+  await page.locator('.dc-menu-button').click()
   await page.getByRole('button', { name: 'Close chat' }).click()
   await chat.getByRole('heading', { name: 'Open a room' }).waitFor()
   assert.equal(await places(), home, 'Closing the conversation moved a pane')
@@ -88,15 +90,20 @@ try {
   assert.equal(await places(), home, 'Opening the conversation moved a pane')
 
   // Friends and direct messages.
+  await page.locator('.dc-menu-button').click()
   await page.getByRole('button', { name: 'Close chat' }).click()
   await $('.spaces [title="Friends and direct messages"]').click()
-  await page.getByRole('button', { name: 'Close friends' }).click()
-  await chat.getByRole('heading', { name: 'Open a conversation' }).waitFor()
-  assert.match(await card(stage, 'Squad').innerText(), /Empty · Raid Night/)
-  assert.equal(await places(), home)
+  // Alone at first. The conversation opens on its right, and no voice room waits there.
+  await $('.fr-pane').waitFor()
+  await stage.waitFor({ state: 'hidden' })
+  await chat.waitFor({ state: 'hidden' })
   await shot('panes-direct')
-  await card(chat, 'Mina').click()
+  await $('.fr .person[data-member-id="2"]').click()
   await chat.locator('.dc-chat').waitFor()
+  await page.waitForTimeout(500)
+  const [people, talk] = [await $('.fr-pane').boundingBox(), await chat.boundingBox()]
+  assert.ok(talk.x >= people.x + people.width && talk.width >= 354, 'The conversation opens on the right')
+  assert.ok(await stage.isHidden())
   await $('.spaces [title="The Hangout"]').click()
 
   // The suggestion joins the call in the same place.

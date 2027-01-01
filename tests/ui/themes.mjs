@@ -203,27 +203,29 @@ try {
     const $ = (s) => page.locator(s)
     const button = (name, root = page) => root.getByRole('button', { name, exact: true })
     const escape = () => page.keyboard.press('Escape')
-    await $('.ld-people').click()
-    await $('.roster [data-member-id="2"]').waitFor()
     await $('.dc-row').first().hover()
+    // The seen count arrives a moment after the time.
+    await $('.dc-when [aria-label]').waitFor()
     await audit(page, 'chat')
+    await $('.dc-menu-button').click()
+    await audit(page, 'chat-menu')
+    await escape()
     await $('.dc-row').first().click({ button: 'right' })
     await audit(page, 'message-menu')
     await escape()
-    // The composer gets its full width back.
-    await $('.ld-people').click()
-    await $('.roster').waitFor({ state: 'detached' })
     for (const title of ['Stickers', 'GIFs', 'Emoji']) {
       await $('.dc-composer').getByTitle(title, { exact: true }).click()
       await audit(page, title.toLowerCase())
       await $('.dc-composer').getByTitle(title, { exact: true }).click()
     }
-    await $('.ld-people').click()
+    await $('.ld-members-tab').click()
+    await $('.roster [data-member-id="2"]').waitFor()
+    await audit(page, 'members')
     await $('.roster [data-member-id="2"]').click({ button: 'right' })
     await $('.member-menu').waitFor()
     await audit(page, 'member-menu')
     await escape()
-    await $('.ld-people').click()
+    await $('.ld-rooms-tab').click()
     await $('[data-channel-id="11"]').click({ button: 'right' })
     await page.getByRole('slider', { name: 'Channel volume' }).waitFor()
     await audit(page, 'channel-menu')
@@ -247,6 +249,7 @@ try {
   async function settings() {
     const page = await open({ width: 1180, height: 1500 })
     const $ = (s) => page.locator(s)
+    await page.locator('.ld-self .person').click()
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     for (const tab of await $('.st-tab').all()) {
       await tab.click()
@@ -261,6 +264,7 @@ try {
     const page = await open({ width: 1180, height: 860 })
     const $ = (s) => page.locator(s)
     const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+    await page.locator('.ld-self .person').click()
     await button('Settings').click()
     await button('Profile', $('.st-nav')).click()
     await button('Edit profile').click()
@@ -283,7 +287,8 @@ try {
       await import('/tests/ui/sounds.ts')
     })
     await page.getByTitle('Friends and direct messages').click()
-    await $('.sidebar .person[data-member-id="2"]').click()
+    await $('.fr .person[data-member-id="2"]').click()
+    await page.locator('.dc-menu-button').click()
     await button('Start a voice call').click()
     await page.waitForFunction(() => window.__harness.answer)
     await page.evaluate(() => {
@@ -340,6 +345,7 @@ try {
       await panel.waitFor({ state: 'detached' })
     }
 
+    await page.locator('.ld-self .person').click()
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('button', { name: 'Appearance', exact: true }).click()
     const cards = $('.ap-theme')

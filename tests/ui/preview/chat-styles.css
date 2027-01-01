@@ -1,0 +1,157 @@
+.preview-switcher {
+  position: fixed;
+  z-index: 50;
+  top: 40px;
+  right: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 14px;
+  background: #0d0e11f2;
+  border: 1px solid #ffffff26;
+  font: 600 12px system-ui;
+}
+.preview-switcher button {
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 10px;
+  background: none;
+  color: #c9cbd3;
+  font: inherit;
+  cursor: pointer;
+}
+.preview-switcher button[aria-pressed='true'] {
+  background: #b5f369;
+  color: #141d0e;
+}
+
+/* 1 · Neon Thread: no bubbles. A lit thread ties together what one person says. */
+[data-chat-style='thread'] .dc-row {
+  margin-top: 16px;
+}
+[data-chat-style='thread'] .dc-row.dc-compact {
+  margin-top: 0;
+}
+[data-chat-style='thread'] .dc-row .dc-bubble {
+  background: none;
+  border-radius: 0;
+  padding: 3px 14px;
+  border-left: 2px solid color-mix(in srgb, var(--green) 35%, transparent);
+}
+[data-chat-style='thread'] .dc-row.dc-own .dc-bubble {
+  border-left: 0;
+  border-right: 2px solid var(--green);
+  box-shadow: 8px 0 14px -9px var(--green);
+}
+
+/* 2 · Soft Round: wide round corners and room between speakers. */
+[data-chat-style='wave'] .dc-row:not(.dc-compact) {
+  margin-top: 14px;
+}
+[data-chat-style='wave'] .dc-row .dc-bubble {
+  border-radius: 20px;
+  padding: 9px 15px 8px;
+}
+
+/* 3 · Status Line: the dock's resting neon line under each message, fading at both ends. */
+[data-chat-style='line'] .dc-row {
+  margin-top: 14px;
+}
+[data-chat-style='line'] .dc-row.dc-compact {
+  margin-top: 7px;
+}
+[data-chat-style='line'] .dc-row .dc-bubble {
+  background: linear-gradient(to top, color-mix(in srgb, var(--who-line) 13%, transparent), transparent 55%);
+  border-radius: 14px;
+  padding: 7px 16px 9px;
+  --who-line: #aeb3c2;
+}
+[data-chat-style='line'] .dc-row.dc-own .dc-bubble {
+  --who-line: var(--green);
+}
+[data-chat-style='line'] .dc-row .dc-bubble::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--who-line), transparent);
+  filter: drop-shadow(0 0 5px var(--who-line));
+}
+
+/* 4 · Dock Glass: messages are small panes of the dock, with its edge and corner. */
+[data-chat-style='glass'] .dc-row .dc-bubble {
+  border-radius: 18px;
+  padding: 10px 15px 9px;
+  background: color-mix(in srgb, var(--sf-4, #23252c) 62%, transparent);
+  border: 1px solid #ffffff1a;
+  box-shadow: 0 10px 24px #0005, inset 0 1px #ffffff12;
+}
+[data-chat-style='glass'] .dc-row.dc-own .dc-bubble {
+  background: color-mix(in srgb, var(--green) 5%, var(--sf-2, #1b1c21));
+  border-color: color-mix(in srgb, var(--green) 30%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--green) 8%, transparent), inset 0 1px #ffffff14;
+}
+[data-chat-style='glass'] .dc-row.dc-compact .dc-bubble {
+  border-radius: 12px 18px 18px;
+}
+[data-chat-style='glass'] .dc-row.dc-own.dc-compact .dc-bubble {
+  border-radius: 18px 12px 18px 18px;
+}
+
+/* 5 · Signal Timeline: one column on a signal rail, every group marked by a live dot. */
+[data-chat-style='signal'] .dc-history {
+  position: relative;
+}
+[data-chat-style='signal'] .dc-row,
+[data-chat-style='signal'] .dc-row.dc-own {
+  justify-content: flex-start;
+  margin-top: 0;
+  padding: 6px 0 6px 26px;
+}
+[data-chat-style='signal'] .dc-row.dc-compact {
+  padding-top: 0;
+}
+[data-chat-style='signal'] .dc-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: color-mix(in srgb, var(--green) 28%, transparent);
+}
+[data-chat-style='signal'] .dc-row:not(.dc-compact)::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sf-1, #15161a);
+  border: 2px solid var(--green);
+}
+[data-chat-style='signal'] .dc-row.dc-own:not(.dc-compact)::after {
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+}
+[data-chat-style='signal'] .dc-row.dc-own {
+  padding-left: 71px; /* lines up with other people's text, past their avatar */
+}
+[data-chat-style='signal'] .dc-row .dc-stack {
+  align-items: flex-start;
+  max-width: min(720px, 100%);
+}
+[data-chat-style='signal'] .dc-row .dc-bubble {
+  background: none;
+  border-radius: 0;
+  padding: 2px 4px;
+}
+[data-chat-style='signal'] .dc-row .dc-reactions {
+  justify-content: flex-start;
+}
+[data-chat-style='signal'] .dc-own .dc-tools {
+  left: 120px;
+  right: auto;
+}

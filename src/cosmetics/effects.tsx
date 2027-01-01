@@ -9,7 +9,7 @@ export const effects: Effect[] = [
   { id: 'meteor', label: 'Comet', group: 'Classic' },
   { id: 'petals', label: 'Petals', group: 'Classic' },
   { id: 'aurora', label: 'Aurora', group: 'Classic' },
-  { id: 'eclipse', label: 'Eclipse', group: 'Classic', vip: true },
+  { id: 'eclipse', label: 'Eclipse', group: 'Classic' },
   { id: 'coins', label: 'Coin shower', group: 'Arcade' },
   { id: 'oneup', label: 'Extra life', group: 'Arcade' },
   { id: 'boost', label: 'Speed boost', group: 'Arcade' },

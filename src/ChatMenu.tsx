@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import type { Message } from './useMessageHistory'
 import type { User } from './model'
+import './menu.css'
 import './chat-menu.css'
 
 const quickEmojis = ['👍', '❤️', '😂', '🔥', '👀', '🎉']
@@ -204,7 +205,7 @@ export function ChatMenu({
       popover="manual"
       role="menu"
       aria-label={label}
-      className="chat-menu"
+      className="lm chat-menu"
       tabIndex={-1}
       onKeyDown={keydown}
       onContextMenu={(e) => e.preventDefault()}
@@ -212,7 +213,7 @@ export function ChatMenu({
       {anchor.kind === 'message' && (
         <>
           {!blocked && (
-            <div className="chat-menu-quick" role="group" aria-label="Quick reactions">
+            <div className="lm-quick" role="group" aria-label="Quick reactions">
               {quickEmojis.map((emoji) => (
                 <button
                   key={emoji}
@@ -239,7 +240,7 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onReply(anchor.message))}
               >
                 <Reply />
@@ -248,7 +249,7 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onOpenReactionPicker(anchor.message.id))}
               >
                 <Smile />
@@ -258,7 +259,7 @@ export function ChatMenu({
                 <button
                   type="button"
                   role="menuitem"
-                  className="chat-menu-item"
+                  className="lm-item chat-menu-item"
                   onClick={() => run(() => onEdit(anchor.message.id))}
                 >
                   <Pencil />
@@ -268,20 +269,20 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onPin(anchor.message.id))}
               >
                 {anchor.message.pinned ? <PinOff /> : <Pin />}
                 {anchor.message.pinned ? 'Unpin message' : 'Pin message'}
               </button>
-              <hr className="chat-menu-sep" />
+              <hr className="lm-sep" />
             </>
           )}
           {anchor.selectedText && (
             <button
               type="button"
               role="menuitem"
-              className="chat-menu-item"
+              className="lm-item chat-menu-item"
               onClick={() => run(() => onCopyText(anchor.selectedText))}
             >
               <Copy />
@@ -292,7 +293,7 @@ export function ChatMenu({
             <button
               type="button"
               role="menuitem"
-              className="chat-menu-item"
+              className="lm-item chat-menu-item"
               onClick={() => run(() => onCopyText(anchor.message.text))}
             >
               <Copy />
@@ -304,7 +305,7 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onOpenLink(anchor.link!))}
               >
                 <ExternalLink />
@@ -313,7 +314,7 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onCopyText(anchor.link!))}
               >
                 <Copy />
@@ -326,7 +327,7 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onDownload(anchor.message.id))}
               >
                 <Download />
@@ -335,7 +336,7 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onCopyText(anchor.message.file!.name))}
               >
                 <Copy />
@@ -345,12 +346,12 @@ export function ChatMenu({
           )}
           {anchor.author && (
             <>
-              <hr className="chat-menu-sep" />
+              <hr className="lm-sep" />
               {!blocked && (
                 <button
                   type="button"
                   role="menuitem"
-                  className="chat-menu-item"
+                  className="lm-item chat-menu-item"
                   onClick={() => run(() => onMention(anchor.author!.username))}
                 >
                   <AtSign />
@@ -360,7 +361,7 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onProfile(anchor.author!.id))}
               >
                 <UserRound />
@@ -370,11 +371,11 @@ export function ChatMenu({
           )}
           {anchor.canDelete && !blocked && (
             <>
-              <hr className="chat-menu-sep" />
+              <hr className="lm-sep" />
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item danger"
+                className="lm-item chat-menu-item danger"
                 onClick={() => run(() => onDelete(anchor.message.id))}
               >
                 <Trash2 />
@@ -390,7 +391,7 @@ export function ChatMenu({
           <button
             type="button"
             role="menuitem"
-            className="chat-menu-item"
+            className="lm-item chat-menu-item"
             disabled={!anchor.hasSelection}
             onClick={() => run(onCut)}
           >
@@ -401,7 +402,7 @@ export function ChatMenu({
           <button
             type="button"
             role="menuitem"
-            className="chat-menu-item"
+            className="lm-item chat-menu-item"
             disabled={!anchor.hasSelection}
             onClick={() => run(onCopyInput)}
           >
@@ -409,7 +410,12 @@ export function ChatMenu({
             Copy
             <small>Ctrl+C</small>
           </button>
-          <button type="button" role="menuitem" className="chat-menu-item" onClick={() => run(onPasteInput)}>
+          <button
+            type="button"
+            role="menuitem"
+            className="lm-item chat-menu-item"
+            onClick={() => run(onPasteInput)}
+          >
             <ClipboardPaste />
             Paste
             <small>Ctrl+V</small>
@@ -417,7 +423,7 @@ export function ChatMenu({
           <button
             type="button"
             role="menuitem"
-            className="chat-menu-item"
+            className="lm-item chat-menu-item"
             disabled={!anchor.hasText}
             onClick={() => run(onSelectAllInput)}
           >
@@ -425,12 +431,22 @@ export function ChatMenu({
             Select all
             <small>Ctrl+A</small>
           </button>
-          <hr className="chat-menu-sep" />
-          <button type="button" role="menuitem" className="chat-menu-item" onClick={() => run(onAttach)}>
+          <hr className="lm-sep" />
+          <button
+            type="button"
+            role="menuitem"
+            className="lm-item chat-menu-item"
+            onClick={() => run(onAttach)}
+          >
             <Paperclip />
             Attach file
           </button>
-          <button type="button" role="menuitem" className="chat-menu-item" onClick={() => run(onOpenEmoji)}>
+          <button
+            type="button"
+            role="menuitem"
+            className="lm-item chat-menu-item"
+            onClick={() => run(onOpenEmoji)}
+          >
             <Smile />
             Insert emoji
           </button>
@@ -444,16 +460,21 @@ export function ChatMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="chat-menu-item"
+                className="lm-item chat-menu-item"
                 onClick={() => run(() => onCopyText(anchor.selectedText))}
               >
                 <Copy />
                 Copy selection
               </button>
-              <hr className="chat-menu-sep" />
+              <hr className="lm-sep" />
             </>
           )}
-          <button type="button" role="menuitem" className="chat-menu-item" onClick={() => run(onSearch)}>
+          <button
+            type="button"
+            role="menuitem"
+            className="lm-item chat-menu-item"
+            onClick={() => run(onSearch)}
+          >
             <Search />
             Search messages
             <small>Ctrl+F</small>
@@ -461,7 +482,7 @@ export function ChatMenu({
           <button
             type="button"
             role="menuitem"
-            className="chat-menu-item"
+            className="lm-item chat-menu-item"
             onClick={() => run(onTogglePinned)}
           >
             {pinnedFilter ? <PinOff /> : <Pin />}
@@ -471,26 +492,41 @@ export function ChatMenu({
             <button
               type="button"
               role="menuitem"
-              className="chat-menu-item"
+              className="lm-item chat-menu-item"
               onClick={() => run(onJumpLatest)}
             >
               <ArrowDown />
               Jump to latest
             </button>
           )}
-          <hr className="chat-menu-sep" />
+          <hr className="lm-sep" />
           {!blocked && (
-            <button type="button" role="menuitem" className="chat-menu-item" onClick={() => run(onAttach)}>
+            <button
+              type="button"
+              role="menuitem"
+              className="lm-item chat-menu-item"
+              onClick={() => run(onAttach)}
+            >
               <Paperclip />
               Attach file
             </button>
           )}
-          <button type="button" role="menuitem" className="chat-menu-item" onClick={() => run(onToggleMute)}>
+          <button
+            type="button"
+            role="menuitem"
+            className="lm-item chat-menu-item"
+            onClick={() => run(onToggleMute)}
+          >
             {muted ? <Bell /> : <BellOff />}
             {muted ? 'Unmute channel' : 'Mute channel'}
           </button>
           {canInvite && (
-            <button type="button" role="menuitem" className="chat-menu-item" onClick={() => run(onInvite)}>
+            <button
+              type="button"
+              role="menuitem"
+              className="lm-item chat-menu-item"
+              onClick={() => run(onInvite)}
+            >
               <UserPlus />
               Invite friends
             </button>
@@ -498,7 +534,7 @@ export function ChatMenu({
           <button
             type="button"
             role="menuitem"
-            className="chat-menu-item"
+            className="lm-item chat-menu-item"
             onClick={() => run(() => onCopyText((channel.type === 'dm' ? '@' : '#') + channel.name))}
           >
             {channel.type === 'dm' ? <AtSign /> : <Hash />}

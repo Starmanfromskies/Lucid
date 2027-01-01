@@ -27,7 +27,8 @@ const UNSAVED_PICTURES = 12
 const UNSAVED_GRACE = 10 * 60000
 const PICTURE_BYTES = 64 * 1024 * 1024
 const unreferenced = `userId=? AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.userId=pictures.userId AND
- pictures.id IN (json_extract(p.data,'$.avatar'),json_extract(p.data,'$.banner'),json_extract(p.data,'$.background')))`
+ pictures.id IN (json_extract(p.data,'$.avatar'),json_extract(p.data,'$.banner'),json_extract(p.data,'$.background')))
+ AND NOT EXISTS (SELECT 1 FROM server_pages s WHERE s.picture=pictures.id)`
 const schema = `
 CREATE TABLE IF NOT EXISTS profiles (
  userId INTEGER REFERENCES users, serverId INTEGER, data TEXT NOT NULL, PRIMARY KEY(userId,serverId)
@@ -45,6 +46,11 @@ CREATE TABLE IF NOT EXISTS pass_history (
  userId INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE, last INTEGER NOT NULL
 );
 INSERT OR IGNORE INTO pass_history SELECT userId,expires-${14 * day} FROM passes;
+CREATE TABLE IF NOT EXISTS server_pages (
+ serverId INTEGER PRIMARY KEY REFERENCES servers ON DELETE CASCADE,
+ picture TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS server_page_pictures ON server_pages(picture);
 CREATE TABLE IF NOT EXISTS boosts (
  id INTEGER PRIMARY KEY, serverId INTEGER REFERENCES servers, userId INTEGER REFERENCES users,
  FOREIGN KEY(serverId,userId) REFERENCES members(serverId,userId) ON DELETE CASCADE
@@ -65,7 +71,8 @@ export function customization({
   portal,
 }) {
   db.exec(schema)
-  const isPremiumCosmetic = (k, value) => !!value && (premium[k] === value || !!portal?.isPremium?.(k, value))
+  // Every look is open to everyone since VIP left the app.
+  const isPremiumCosmetic = () => false
   function publicLook(data, isVip) {
     const look = JSON.parse(data || '{}')
     if (!isVip) for (const k of cosmeticFields) if (isPremiumCosmetic(k, look[k])) look[k] = ''
@@ -192,7 +199,8 @@ export function customization({
       entitlements &&
       !entitlements.allowed(me, 'profile.avatar') &&
       !entitlements.allowed(me, 'profile.banner') &&
-      !entitlements.allowed(me, 'profile.background')
+      !entitlements.allowed(me, 'profile.background') &&
+      !entitlements.allowed(me, 'app.serverPage')
     ) {
       entitlements.enforce(me, 'profile.avatar')
     }
@@ -268,7 +276,18 @@ export function customization({
           )
         )
       })
-      requireValue(linked, 'Image unavailable.', 404)
+      // A server's picture is open to the members of that server.
+      requireValue(
+        linked ||
+          get(
+            `SELECT 1 FROM server_pages s JOIN members m ON m.serverId=s.serverId
+             WHERE s.picture=? AND m.userId=?`,
+            key,
+            me,
+          ),
+        'Image unavailable.',
+        404,
+      )
     }
     const stored = get('SELECT data FROM pictures WHERE id=?', key)
     if (!still || !stored) return stored
@@ -378,12 +397,31 @@ export function customization({
       }
       run('INSERT OR REPLACE INTO profiles VALUES(?,?,?)', me, sid, JSON.stringify(look))
       run(
-        "DELETE FROM pictures WHERE userId=? AND created<? AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.userId=? AND pictures.id IN (json_extract(data,'$.avatar'),json_extract(data,'$.banner'),json_extract(data,'$.background')))",
+        "DELETE FROM pictures WHERE userId=? AND created<? AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.userId=? AND pictures.id IN (json_extract(data,'$.avatar'),json_extract(data,'$.banner'),json_extract(data,'$.background'))) AND NOT EXISTS (SELECT 1 FROM server_pages s WHERE s.picture=pictures.id)",
         me,
         Date.now() - day,
         me,
       )
     })
+  }
+  const serverPage = (sid) =>
+    get('SELECT picture,bio FROM server_pages WHERE serverId=?', sid) ?? { picture: '', bio: '' }
+  /** The picture and the bio of a server. The caller has checked that `me` may edit it. */
+  function editServerPage(me, sid, body) {
+    const saved = serverPage(sid)
+    const next = {
+      picture: body.picture === undefined ? saved.picture : text(body.picture, 32, 0),
+      bio: body.bio === undefined ? saved.bio : text(body.bio, 320, 0),
+    }
+    if (next.picture === saved.picture && next.bio === saved.bio) return
+    const adds = (next.picture && next.picture !== saved.picture) || (next.bio && next.bio !== saved.bio)
+    if (adds && entitlements) entitlements.enforce(me, 'app.serverPage')
+    if (next.picture && next.picture !== saved.picture) {
+      const own = get('SELECT 1 FROM pictures WHERE id=? AND userId=?', next.picture, me)
+      requireValue(own, 'Upload your own image first.', 403)
+      if (entitlements && animated(next.picture)) entitlements.enforce(me, 'profile.animatedMedia')
+    }
+    run('INSERT OR REPLACE INTO server_pages VALUES(?,?,?)', sid, next.picture, next.bio)
   }
   function revokeStyle(uid) {
     if (vip(uid)) return
@@ -491,6 +529,8 @@ export function customization({
     pass,
     boost,
     revokeStyle,
+    serverPage,
+    editServerPage,
     entranceSound,
   }
 }

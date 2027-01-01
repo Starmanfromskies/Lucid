@@ -109,6 +109,7 @@ try {
   assert.ok(sent && !sent.includes(secret))
   await shot('secure-chat')
 
+  await page.locator('.dc-menu-button').click()
   await $('[aria-label="End-to-end encrypted"]').click()
   await dialog.getByText('Needs to update Lucid').first().waitFor()
   await dialog.getByRole('button', { name: /Mina/ }).click()
@@ -134,13 +135,14 @@ try {
     .first()
     .waitFor()
   assert.equal(await page.evaluate(() => window.__harness.messages.length), count)
+  await page.locator('.dc-menu-button').click()
   await $('[aria-label*="encryption key changed"]').click()
   await dialog.getByRole('button', { name: /Mina/ }).click()
   await dialog.getByText('This person has a new key').waitFor()
   await shot('secure-changed')
   await dialog.getByRole('button', { name: 'Go on without comparing' }).click()
   await dialog.getByRole('button', { name: 'Close' }).click()
-  await $('button[aria-label="End-to-end encrypted"]').waitFor()
+  await $('button[aria-label="End-to-end encrypted"]').waitFor({ state: 'attached' })
   console.log('Encrypted sending, safety numbers and a changed key passed')
   assert.deepEqual(errors, [])
 } finally {

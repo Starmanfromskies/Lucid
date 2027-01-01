@@ -41,18 +41,37 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
   user-select: none;
 }
-.spaces .spaces-rooms {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 12px;
+.spaces-servers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* As wide as its servers, so the plus stands right behind the last one and never leaves. */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scroll-padding-inline: 48px;
+  scrollbar-width: none;
 }
-.spaces .spaces-rooms[aria-pressed='true'] {
-  color: var(--green);
+/* An edge that hides servers fades out. */
+.spaces-servers:is([data-before], [data-after]) {
+  --before: 0px;
+  --after: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--before),
+    #000 calc(100% - var(--after)),
+    transparent
+  );
+}
+.spaces-servers[data-before] {
+  --before: 44px;
+}
+.spaces-servers[data-after] {
+  --after: 44px;
 }
 .space {
   position: relative;
@@ -121,6 +140,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent);
 }
 .space.space-add {
+  margin-right: 24px;
   width: 38px;
   padding: 0;
   justify-content: center;
@@ -130,11 +150,43 @@
   margin: 0;
 }
 
+/* A server's picture, or its initials. */
+.server-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  font-style: normal;
+}
+.server-icon > :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ld-server-bio {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 2px 0 10px;
+  padding: 0 8px;
+  color: #a9abb8;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* Rooms panel */
 .workspace[data-layout='dock'] .sidebar {
   grid-area: rooms;
   width: clamp(208px, 18vw, 268px);
-  overflow: hidden;
+  /* The line that changes the width lies outside, in the gap. */
+  overflow: clip;
+  overflow-clip-margin: 12px;
   background: var(--ld-glass);
 }
 [data-layout='dock'] .sidebar .sidehead {
@@ -165,6 +217,80 @@
   border-radius: 10px;
 }
 
+/* Hides and shows the rooms panel: a small dot that opens into an arrow when the pointer comes near (see
+   RoomsHandle.tsx). Absolute inside the panel's grid area, so it follows the panel's width and takes no
+   room of its own. */
+.ld-rooms-handle {
+  grid-area: rooms;
+  position: absolute;
+  z-index: 6;
+  top: calc(50% - 24px);
+  right: -14px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 48px;
+  padding: 0;
+  border-radius: 9px;
+  background: none;
+  color: #a6a9b4;
+}
+.ld-rooms-handle[data-closed] {
+  right: -9px;
+}
+.ld-rooms-handle::before {
+  content: '';
+  position: absolute;
+  inset: 20px 5px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #5d606b;
+}
+.ld-rooms-handle:is([data-near], :focus-visible)::before {
+  inset: 0;
+  border-color: var(--ld-edge);
+  background: var(--sf-4, #23252c);
+}
+.ld-rooms-handle:hover {
+  color: var(--green);
+}
+.ld-rooms-handle:hover::before {
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+}
+.ld-rooms-handle svg {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  transform: scale(0.4);
+}
+.ld-rooms-handle:is([data-near], :focus-visible) svg {
+  opacity: 1;
+  transform: none;
+}
+.ld-rooms-handle[data-closed] svg {
+  rotate: 180deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ld-rooms-handle {
+    transition:
+      right 240ms cubic-bezier(0.4, 0, 0.2, 1),
+      color 0.15s;
+  }
+  .ld-rooms-handle::before {
+    transition:
+      inset 220ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      background 0.15s,
+      border-color 0.15s;
+  }
+  .ld-rooms-handle svg {
+    transition:
+      opacity 0.15s,
+      transform 220ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      rotate 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
 /* Conversation */
 .workspace[data-layout='dock'] > .body {
   grid-area: body;
@@ -177,33 +303,203 @@
   border: 1px solid var(--ld-edge);
 }
 
-/* Members float over the conversation */
-.workspace[data-layout='dock'] > .roster {
-  grid-area: body;
-  justify-self: end;
-  align-self: stretch;
-  z-index: 20;
-  width: clamp(220px, 19vw, 270px);
-  margin: 8px;
-  background: color-mix(in srgb, var(--ld-glass) 93%, transparent);
-  backdrop-filter: blur(8px);
-  border-left: 1px solid var(--ld-edge);
+/* The sidebar holds the rooms and the members side by side: one slides out as the other slides in. */
+.ld-views {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
-/* With enough room the members get a column of their own instead of covering the conversation. */
-@media (min-width: 1160px) {
-  .workspace[data-layout='dock'] > .body {
-    transition: padding-right 260ms cubic-bezier(0.22, 0.8, 0.24, 1);
-  }
-  .workspace[data-layout='dock']:has(> .roster:not([data-leaving])) > .body {
-    padding-right: calc(clamp(220px, 19vw, 270px) + 10px);
-  }
-  .workspace[data-layout='dock'] > .roster {
-    margin: 0;
-  }
+.ld-rooms-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
-:root:is([data-inactive], [data-art-paused]) .workspace[data-layout='dock'] > .roster {
+.ld-views[data-members] > .ld-rooms-view {
+  opacity: 0;
+  transform: translateX(-100%);
+}
+.workspace[data-layout='dock'] .ld-views > .roster {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* Friends is a panel of its own at the far end. It keeps its place while the servers scroll. */
+.spaces-friends {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  /* Always at the far right, with a clear gap to the servers. */
+  margin-left: auto;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ld-edge);
+  border-radius: 14px;
   background: var(--ld-glass);
-  backdrop-filter: none;
+  box-shadow: 0 8px 22px #0004;
+  color: #c9cbd3;
+  font-size: 13.5px;
+  font-weight: 640;
+}
+.spaces-friends > svg {
+  width: 17px;
+  height: 17px;
+}
+.spaces-friends:hover {
+  border-color: #ffffff2b;
+  color: #fff;
+}
+.spaces-friends.chosen {
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  color: #fff;
+}
+.spaces-friends.chosen > svg {
+  color: var(--green);
+}
+.spaces-friends .badge {
+  background: #ff8a8e;
+}
+
+/* The server and its members are two tabs on the line under the title. A piece of the Status Line, with
+   its glow, lies on that line under the chosen tab and slides to the other one. */
+[data-layout='dock'] .sidebar .sidehead:has(.ld-switch) {
+  padding: 0;
+}
+.ld-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+.ld-switch::before,
+.ld-switch::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 50%;
+  pointer-events: none;
+}
+.ld-switch::before {
+  bottom: 0;
+  height: 30px;
+  background: radial-gradient(
+    ellipse 50% 100% at 50% 100%,
+    color-mix(in srgb, var(--green) 20%, transparent),
+    transparent
+  );
+}
+.ld-switch::after {
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 8%, var(--green) 35% 65%, transparent 92%);
+}
+.ld-switch[data-side='members']::before,
+.ld-switch[data-side='members']::after {
+  transform: translateX(100%);
+}
+.ld-switch button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: #8f929e;
+}
+.ld-switch button > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ld-switch button:hover,
+.ld-switch button[aria-pressed='true'] {
+  color: #fff;
+}
+/* How many members are online: a green dot and a quiet number. */
+.ld-online-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #a6a9b4;
+}
+.ld-online-count::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+/* What can be done with the server, at the foot of its panel. */
+.ld-server-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 9px;
+  border-top: 1px solid #ffffff0d;
+}
+.ld-server-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: #ffffff0a;
+  color: #b4b7c1;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ld-server-tools button:hover {
+  background: #ffffff14;
+  color: #fff;
+}
+.ld-server-tools svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ld-rooms-view {
+    transition:
+      transform 280ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      opacity 280ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  .ld-switch::before,
+  .ld-switch::after {
+    transition: transform 280ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  .ld-switch button,
+  .ld-server-tools button {
+    transition:
+      color 0.2s,
+      background 0.2s;
+  }
 }
 
 /* Bottom dock */
@@ -375,36 +671,8 @@
   justify-content: flex-end;
   gap: 4px;
 }
-.ld-people {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 40px;
-  padding: 0 12px 0 8px;
-  margin-right: 4px;
-  border-radius: 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #c9cbd3;
-}
-.ld-people:hover,
-.ld-people[aria-pressed='true'] {
-  background: #ffffff10;
-  color: #fff;
-}
-.ld-faces {
-  display: flex;
-}
-.ld-faces > * {
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--ld-glass);
-}
-.ld-faces > * + * {
-  margin-left: -8px;
-}
 @media (max-width: 860px) {
-  .ld-idle-slot,
-  .ld-people > span:last-child {
+  .ld-idle-slot {
     display: none;
   }
 }
@@ -549,7 +817,7 @@
   width: 19px;
   height: 19px;
 }
-.ld-room-card > span:not(.ld-faces) {
+.ld-room-card > span:not(.ld-faces, .badge) {
   display: grid;
   flex: 1;
   min-width: 0;
@@ -599,15 +867,14 @@
   [data-layout='dock'] .channels {
     animation: ld-swap 280ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
   }
-  .workspace[data-layout='dock'] > .roster {
-    animation: ld-float-in 260ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  .ld-views > .roster {
+    animation: ld-members-in 280ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
   }
-  .workspace[data-layout='dock'] > .roster[data-leaving] {
+  .ld-views > .roster[data-leaving] {
     pointer-events: none;
-    animation: ld-float-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+    animation: ld-members-out 280ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
   }
-  .space,
-  .ld-people {
+  .space {
     transition:
       background 0.18s,
       border-color 0.18s,
@@ -644,15 +911,16 @@
     transform: translateX(-14px);
   }
 }
-@keyframes ld-float-in {
+
+@keyframes ld-members-in {
   from {
     opacity: 0;
-    transform: translateX(18px) scale(0.98);
+    transform: translateX(100%);
   }
 }
-@keyframes ld-float-out {
+@keyframes ld-members-out {
   to {
     opacity: 0;
-    transform: translateX(18px) scale(0.98);
+    transform: translateX(100%);
   }
 }

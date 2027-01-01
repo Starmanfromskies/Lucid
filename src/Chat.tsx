@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  Menu,
   ArrowDown,
   ArrowUp,
   AtSign,
@@ -38,6 +39,7 @@ import {
   X,
   LockOpen,
   ShieldAlert,
+  Eye,
 } from 'lucide-react'
 import { shownLink } from './links'
 import { api } from './api'
@@ -104,6 +106,37 @@ function summary(message: Message) {
         : kind === 'emoji'
           ? 'Animated emoji'
           : name
+}
+
+/* One row of the chat menu. Choosing it closes the menu. */
+function MenuItem({
+  label,
+  hint,
+  active,
+  onClick,
+  children,
+}: {
+  label: string
+  hint?: string
+  active?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className="lm-item"
+      aria-label={label}
+      aria-pressed={active}
+      popoverTarget="dc-menu"
+      popoverTargetAction="hide"
+      onClick={onClick}
+    >
+      {children}
+      <span>{label}</span>
+      {hint && <kbd>{hint}</kbd>}
+    </button>
+  )
 }
 
 function Icon({
@@ -390,7 +423,26 @@ const Row = memo(function Row({
   // Stickers and lone emoji stand on their own, as in Telegram.
   const bare = !editing && !msg.replyTo && (large || (!msg.text && (kind === 'sticker' || kind === 'emoji')))
   const picture = kind === 'photo' || kind === 'gif'
-  const meta = (
+  // The time, and how many people have seen the message, show while the pointer is on it.
+  const seenState = useFeature('chat.seen')
+  const [hover, setHover] = useState(false)
+  const [seen, setSeen] = useState<number | null>(null)
+  useEffect(() => {
+    if (!hover || seenState !== 'enabled') return
+    let live = true
+    // A short wait, so moving the pointer across the list asks for nothing.
+    const timer = window.setTimeout(() => {
+      api<{ count: number }>('seen', { messageId: msg.id }).then(
+        (r) => live && setSeen(r.count),
+        () => live && setSeen(null),
+      )
+    }, 250)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [hover, seenState, msg.id])
+  const meta = (msg.pinned || flagged || msg.editedAt) && (
     <span className="dc-meta">
       {msg.pinned && <Pin size={11} aria-label="Pinned" />}
       {flagged && (
@@ -398,15 +450,16 @@ const Row = memo(function Row({
           <LockOpen size={11} aria-label="Not encrypted" />
         </span>
       )}
-      {msg.editedAt && 'edited '}
-      <time dir="ltr" title={stampMeta.title}>
-        {stampMeta.label}
-      </time>
+      {msg.editedAt && 'edited'}
     </span>
   )
   return (
     <article
       data-message-id={msg.id}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onFocus={() => setHover(true)}
+      onBlur={() => setHover(false)}
       className={
         'dc-row' +
         (own ? ' dc-own' : '') +
@@ -510,6 +563,19 @@ const Row = memo(function Row({
             </div>
           ) : (
             meta
+          )}
+          {hover && (
+            <span className="dc-when" dir="ltr">
+              <time dateTime={new Date(msg.createdAt).toISOString()} title={stampMeta.title}>
+                {stampMeta.label}
+              </time>
+              {seen !== null && (
+                <span aria-label={'Seen by ' + seen}>
+                  <Eye size={12} aria-hidden />
+                  {seen}
+                </span>
+              )}
+            </span>
           )}
         </div>
         {msg.reactions.length > 0 && (
@@ -645,6 +711,21 @@ const Feed = memo(function Feed({
   } = useMessageHistory(channel.id, search, pinned, sent)
   useLaunchReady(!loading)
   useEffect(() => preloadAttachments(items), [items])
+  // Tells the server how far this member has read: the newest message, on screen, in a focused window.
+  const newest = items.at(-1)?.id
+  const reported = useRef(0)
+  useEffect(() => {
+    if (!newest || away || filtered) return
+    const report = () => {
+      if (newest <= reported.current || document.visibilityState !== 'visible' || !document.hasFocus()) return
+      reported.current = newest
+      // A server from before the seen count refuses this, and nothing is lost.
+      api('markRead', { channelId: channel.id, messageId: newest }).catch(() => {})
+    }
+    report()
+    window.addEventListener('focus', report)
+    return () => window.removeEventListener('focus', report)
+  }, [channel.id, newest, away, filtered])
 
   const byId = useMemo(() => new Map(users.map((user) => [user.id, user])), [users])
   const author = useCallback((id: number) => byId.get(id)?.displayName ?? 'Former member', [byId])
@@ -1258,50 +1339,63 @@ function Conversation(props: Props) {
             </span>
           )}
         </h1>
-        {isDM && !props.blocked && props.onCall && (
-          <Icon label="Start a voice call" onClick={props.onCall}>
-            <Phone />
-          </Icon>
-        )}
-        <Icon
-          label={keyChanged ? 'Somebody’s encryption key changed' : 'End-to-end encrypted'}
-          onClick={() => inspect(true)}
+        {/* Every action of the conversation sits behind one button. */}
+        <button
+          type="button"
+          className="dc-icon dc-menu-button"
+          aria-label="Chat menu"
+          title="Chat menu"
+          popoverTarget="dc-menu"
         >
-          {keyChanged ? <ShieldAlert className="dc-key-changed" /> : <LockKeyhole />}
-        </Icon>
-        {!isDM && onInvite && (
-          <Icon label="Invite friends" onClick={onInvite}>
-            <UserPlus />
-          </Icon>
-        )}
-        <Icon
-          label="Pinned messages"
-          active={filter === 'pinned'}
-          onClick={() => setFilter(filter === 'pinned' ? null : 'pinned')}
-        >
-          <Pin />
-        </Icon>
-        <Icon
-          label="Search messages (Ctrl+F)"
-          active={filter === 'search'}
-          onClick={() => setFilter(filter === 'search' ? null : 'search')}
-        >
-          <Search />
-        </Icon>
-        {!isDM && onMembers && (
-          <Icon
-            label={membersOpen ? 'Hide members' : 'Show members'}
-            active={membersOpen}
-            onClick={onMembers}
+          <Menu />
+          {keyChanged && <i className="dc-menu-alert" />}
+        </button>
+        <div id="dc-menu" className="lm dc-menu" popover="auto">
+          {isDM && !props.blocked && props.onCall && (
+            <MenuItem label="Start a voice call" onClick={props.onCall}>
+              <Phone />
+            </MenuItem>
+          )}
+          <MenuItem
+            label={keyChanged ? 'Somebody’s encryption key changed' : 'End-to-end encrypted'}
+            onClick={() => inspect(true)}
           >
-            <Users />
-          </Icon>
-        )}
-        {props.onClose && (
-          <Icon label="Close chat" onClick={props.onClose}>
-            <X />
-          </Icon>
-        )}
+            {keyChanged ? <ShieldAlert className="dc-key-changed" /> : <LockKeyhole />}
+          </MenuItem>
+          <MenuItem
+            label="Pinned messages"
+            active={filter === 'pinned'}
+            onClick={() => setFilter(filter === 'pinned' ? null : 'pinned')}
+          >
+            <Pin />
+          </MenuItem>
+          <MenuItem
+            label="Search messages"
+            hint="Ctrl+F"
+            active={filter === 'search'}
+            onClick={() => {
+              setFilter('search')
+              // After the menu has closed, so the cursor stays in the box even if it was already open.
+              requestAnimationFrame(() => searchBox.current?.select())
+            }}
+          >
+            <Search />
+          </MenuItem>
+          {!isDM && onMembers && (
+            <MenuItem
+              label={membersOpen ? 'Hide members' : 'Show members'}
+              active={membersOpen}
+              onClick={onMembers}
+            >
+              <Users />
+            </MenuItem>
+          )}
+          {props.onClose && (
+            <MenuItem label="Close chat" onClick={props.onClose}>
+              <X />
+            </MenuItem>
+          )}
+        </div>
       </header>
       {security && (
         <ConversationSecurity

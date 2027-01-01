@@ -14,7 +14,7 @@ export const RoleBadge = memo(function RoleBadge({
   forceShow?: boolean
   className?: string
 }) {
-  if (!role) return null
+  if (!role || role.id === 'vip') return null
   if (!forceShow && role.badgePlacement === 'hidden') return null
   if (compact && !forceShow && role.badgePlacement !== 'everywhere') return null
   const styleId = role.badgeStyle && BADGE_STYLE_MAP[role.badgeStyle] ? role.badgeStyle : 'titanium-crest'

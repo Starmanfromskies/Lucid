@@ -1,7 +1,6 @@
 import { findPortalNameStyle } from '../portal'
 
 // Display name styles. IDs are saved in profiles, so never rename or remove one.
-// `vip` styles stay locked for members without VIP, matching the server's premium list.
 // The look of every style lives in names.css, keyed by `data-style` on the DisplayName span.
 export type NameStyle = { id: string; label: string; vip?: boolean; group: string }
 
@@ -11,7 +10,7 @@ export const nameStyles: NameStyle[] = [
   { id: 'neon', label: 'Neon', group: 'Classic' },
   { id: 'serif', label: 'Serif', group: 'Classic' },
   { id: 'mono', label: 'Mono', group: 'Classic' },
-  { id: 'prism', label: 'Prism', vip: true, group: 'Classic' },
+  { id: 'prism', label: 'Prism', group: 'Classic' },
   { id: 'neonpulse', label: 'Neon Pulse', group: 'Neon' },
   { id: 'neonflicker', label: 'Flicker Tube', group: 'Neon' },
   { id: 'neondual', label: 'Dual Neon', group: 'Neon' },
@@ -46,12 +45,8 @@ export const nameStyles: NameStyle[] = [
 
 const byId = new Map(nameStyles.map((style) => [style.id, style]))
 
-// The style a member may show: unknown IDs and VIP styles without VIP fall back to Classic ('').
-export function shownNameStyle(id: string | undefined, vip: boolean | undefined) {
+// The style a member shows: unknown IDs fall back to Classic ('').
+export function shownNameStyle(id: string | undefined) {
   if (!id) return ''
-  const style = byId.get(id)
-  if (style) return !style.vip || vip ? style.id : ''
-  const portalStyle = findPortalNameStyle(id)
-  if (portalStyle) return !portalStyle.vip || vip ? portalStyle.id : ''
-  return ''
+  return byId.get(id)?.id ?? findPortalNameStyle(id)?.id ?? ''
 }

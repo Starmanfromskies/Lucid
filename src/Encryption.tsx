@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { Avatar } from './Avatar'
 import { Check, Copy, Download, KeyRound, LockKeyhole, ShieldAlert, ShieldCheck, X } from 'lucide-react'
 import type { User } from './model'
 import {
@@ -28,12 +29,16 @@ export function useEncryption() {
 
 function Dialog({
   title,
+  note,
   icon,
+  danger,
   onClose,
   children,
 }: {
   title: string
+  note: string
   icon: ReactNode
+  danger?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -46,6 +51,7 @@ function Dialog({
     <dialog
       ref={node}
       className="en-dialog"
+      data-danger={danger || undefined}
       aria-label={title}
       onClose={onClose}
       onKeyDown={(e) => e.key === 'Escape' && e.stopPropagation()}
@@ -53,8 +59,13 @@ function Dialog({
     >
       <div className="en-body">
         <header>
-          {icon}
-          <h2>{title}</h2>
+          <span className="en-icon" aria-hidden>
+            {icon}
+          </span>
+          <div>
+            <h2>{title}</h2>
+            <p dir="auto">{note}</p>
+          </div>
           <button type="button" className="en-close" aria-label="Close" onClick={() => node.current?.close()}>
             <X size={18} />
           </button>
@@ -108,15 +119,23 @@ function RecoveryKey({ username, onSaved }: { username: string; onSaved?: () => 
 
 function SaveDialog({ username, onClose }: { username: string; onClose: () => void }) {
   return (
-    <Dialog title="Your recovery key" icon={<KeyRound size={20} />} onClose={onClose}>
+    <Dialog
+      title="Your recovery key"
+      note="A spare way into your chats"
+      icon={<KeyRound size={20} />}
+      onClose={onClose}
+    >
       <p>
         You need it only if you forget your password. It then brings back your encrypted chats. Save it
         outside this PC, for example on your phone, and show it to nobody.
       </p>
       <RecoveryKey username={username} />
-      <button type="button" className="en-primary" onClick={onClose}>
-        Done
-      </button>
+      <div className="en-foot">
+        <span />
+        <button type="button" className="en-primary" onClick={onClose}>
+          Done
+        </button>
+      </div>
     </Dialog>
   )
 }
@@ -166,6 +185,8 @@ function OpenDialog({
   return (
     <Dialog
       title={title}
+      note={way === 'reset' ? 'This cannot be undone' : 'To open your encrypted chats'}
+      danger={way === 'reset'}
       icon={way === 'reset' ? <ShieldAlert size={20} /> : <KeyRound size={20} />}
       onClose={onClose}
     >
@@ -362,7 +383,10 @@ export function ConversationSecurity({
       active = false
     }
   }, [chosen, withKeys, chosen === null ? '' : contact(chosen)?.key])
-  const name = (id: number) => users.find((user) => user.id === id)?.displayName ?? 'Member'
+  const person = (id: number) => users.find((user) => user.id === id)
+  const name = (id: number) => person(id)?.displayName ?? 'Member'
+  const tone = (id: number) =>
+    contact(id)?.changed ? 'warn' : contact(id)?.verified && withKeys?.has(id) ? 'good' : undefined
   const state = (id: number) =>
     withKeys && !withKeys.has(id)
       ? 'Needs to update Lucid'
@@ -373,7 +397,14 @@ export function ConversationSecurity({
           : 'Encrypted'
   const known = chosen === null ? undefined : contact(chosen)
   return (
-    <Dialog title="End-to-end encrypted" icon={<LockKeyhole size={20} />} onClose={onClose}>
+    <Dialog
+      title="End-to-end encrypted"
+      note={
+        others.length === 1 ? 'You and ' + name(others[0]) : members.length + ' people in this conversation'
+      }
+      icon={<LockKeyhole size={20} />}
+      onClose={onClose}
+    >
       <p>
         Only the people in this conversation can read new messages and files. Lucid’s servers store them
         locked and have no key. They still see who writes, when, how much, and reactions.
@@ -392,8 +423,9 @@ export function ConversationSecurity({
                 aria-expanded={chosen === id}
                 onClick={() => choose(chosen === id ? null : id)}
               >
+                {person(id) && <Avatar user={person(id)!} size={28} />}
                 <span dir="auto">{name(id)}</span>
-                <small data-tone={contact(id)?.changed ? 'warn' : undefined}>{state(id)}</small>
+                <small data-tone={tone(id)}>{state(id)}</small>
               </button>
             </li>
           ))}
@@ -401,7 +433,11 @@ export function ConversationSecurity({
       )}
       {chosen !== null && (
         <section className="en-safety">
-          <h3 dir="auto">{name(chosen)}</h3>
+          <header>
+            {others.length === 1 && person(chosen) && <Avatar user={person(chosen)!} size={36} />}
+            <h3 dir="auto">{others.length === 1 ? name(chosen) : 'Safety number with ' + name(chosen)}</h3>
+            {others.length === 1 && <small data-tone={tone(chosen)}>{state(chosen)}</small>}
+          </header>
           {withKeys && !withKeys.has(chosen) ? (
             <p>
               This person still has an older version of Lucid. Your messages wait encrypted and open for them
@@ -428,6 +464,7 @@ export function ConversationSecurity({
               <div className="en-actions">
                 <button
                   type="button"
+                  className={known?.verified ? undefined : 'en-primary'}
                   disabled={!digits}
                   onClick={() => setVerified(chosen, !known?.verified)}
                 >

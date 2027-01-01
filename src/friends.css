@@ -1,0 +1,269 @@
+/* Friends takes the whole place. A conversation or a call opens on its right and pushes it to the side. */
+.ld-pane.fr-pane {
+  container: friends / inline-size;
+  flex: 1 1 0;
+  min-width: 250px;
+}
+[data-space='friends'] .ld-panes:has(:is(.ld-stage-pane, .ld-chat-pane):not([data-shut])) > .fr-pane {
+  flex-grow: 0.5;
+}
+[data-space='friends'] .ld-pane[data-shut] {
+  flex-grow: 0;
+  min-width: 0;
+  margin-left: -10px;
+  border-width: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+/* The conversation keeps its width while its pane opens, so its lines never wrap anew. */
+[data-space='friends'] .ld-chat-pane > * {
+  min-width: 352px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-space='friends'] .ld-pane {
+    transition:
+      flex-grow 320ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      min-width 320ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      margin-left 320ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      opacity 200ms,
+      visibility 320ms;
+  }
+}
+.fr {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.fr > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 18px 18px 14px 22px;
+}
+.fr > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.fr h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.fr p {
+  margin: 1px 0 0;
+  color: var(--quiet);
+  font-size: 12.5px;
+}
+.fr-search {
+  position: relative;
+  width: 230px;
+}
+.fr-search svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 15px;
+  height: 15px;
+  color: #8f929e;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.fr-search input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 37px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  outline: none;
+  background: #ffffff0b;
+  color: #f2f3f5;
+  font-size: 13px;
+}
+.fr-search input::placeholder {
+  color: #8f929e;
+}
+.fr-search input:focus {
+  border-color: var(--green);
+}
+.fr-add {
+  gap: 8px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 13px;
+  background: var(--green);
+  color: #141519;
+  font-size: 13px;
+  font-weight: 650;
+}
+.fr-add:hover {
+  background: color-mix(in srgb, var(--green), white 18%);
+}
+.fr-add svg {
+  width: 16px;
+  height: 16px;
+}
+.fr-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 18px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
+}
+.fr-list > section + section {
+  margin-top: 20px;
+}
+.fr-list > section > h3 {
+  margin: 0 5px 8px;
+  color: #a9abb8;
+  font-size: 12.5px;
+  font-weight: 620;
+}
+.fr-list > section > h3 span {
+  margin-left: 4px;
+  color: #9a9da9;
+  font-weight: 560;
+}
+.fr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.fr-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #ffffff09;
+}
+.fr-card:hover {
+  background: #ffffff12;
+}
+.fr-card[data-current] {
+  background: color-mix(in srgb, var(--green) 13%, transparent);
+}
+.fr-ask[data-received] {
+  background: color-mix(in srgb, var(--green) 9%, transparent);
+}
+.fr-cover {
+  position: relative;
+  flex: 0 0 100%;
+  height: 74px;
+  overflow: hidden;
+}
+.fr-card .person {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  padding: 12px 6px 12px 13px;
+  gap: 12px;
+  background: none;
+}
+.fr-card .portrait i {
+  border-color: var(--sf-3, #1f2026);
+}
+.fr-card .badge {
+  flex-shrink: 0;
+  background: #ff8a8e;
+}
+.fr-round {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin-right: 11px;
+  padding: 0;
+  border-radius: 50%;
+  background: #ffffff0f;
+  color: #c3c5ce;
+}
+.fr-round + .fr-round {
+  margin-left: -4px;
+}
+.fr-round svg {
+  width: 16px;
+  height: 16px;
+}
+.fr-round:hover {
+  background: #ffffff21;
+  color: #fff;
+}
+.fr-round.fr-yes {
+  background: var(--green);
+  color: #141519;
+}
+.fr-round.fr-yes:hover {
+  background: color-mix(in srgb, var(--green), white 18%);
+}
+.fr-blocked {
+  width: 16px;
+  height: 16px;
+  margin-right: 20px;
+  color: #ff9ca1;
+}
+.fr-empty {
+  display: grid;
+  place-items: center;
+  padding: 90px 16px;
+  text-align: center;
+}
+.fr-empty svg {
+  width: 30px;
+  height: 30px;
+  color: var(--quiet);
+}
+.fr-empty h3 {
+  margin: 12px 0 3px;
+  font-size: 17px;
+  font-weight: 650;
+}
+/* Only people who are online wear their banner, and only with room for it. New messages stay in one low row. */
+.fr-card:not([data-cover]) .fr-cover {
+  display: none;
+}
+@container friends (max-width: 620px) {
+  .fr-cover {
+    display: none;
+  }
+}
+/* Beside a conversation the page is a list. */
+@container friends (max-width: 560px) {
+  .fr > header {
+    padding: 16px 14px 12px 18px;
+  }
+  .fr-search {
+    order: 1;
+    width: 100%;
+  }
+  .fr-add {
+    width: 38px;
+    padding: 0;
+  }
+  .fr-add span {
+    display: none;
+  }
+  .fr-list {
+    padding-inline: 12px;
+  }
+  .fr-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .fr-card:not(:hover, [data-current], [data-received]) {
+    background: none;
+  }
+  .fr-card .person {
+    padding: 9px 6px 9px 10px;
+  }
+  /* The handset waits for the pointer or the keyboard. */
+  .fr-card:not(:hover, :focus-within, .fr-ask) .fr-round {
+    opacity: 0;
+  }
+}

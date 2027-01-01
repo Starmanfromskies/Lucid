@@ -119,6 +119,13 @@ CREATE TABLE IF NOT EXISTS large_files (
   messageId INTEGER PRIMARY KEY REFERENCES messages ON DELETE CASCADE,
   storageKey TEXT UNIQUE NOT NULL, size INTEGER NOT NULL
 );
+-- The newest message each member has had on screen, for the "seen by" count.
+CREATE TABLE IF NOT EXISTS reads (
+  channelId INTEGER NOT NULL REFERENCES channels ON DELETE CASCADE,
+  userId INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  messageId INTEGER NOT NULL,
+  PRIMARY KEY(channelId, userId)
+);
 CREATE TABLE IF NOT EXISTS reactions (
   messageId INTEGER REFERENCES messages ON DELETE CASCADE,
   userId INTEGER REFERENCES users, emoji TEXT, PRIMARY KEY(messageId,userId,emoji)
@@ -481,6 +488,7 @@ export function createStore(config, events) {
     for (const server of servers) {
       if (server.id === firstServer) server.protected = true
       const quality = get('SELECT audioBitrate,stream FROM server_quality WHERE serverId=?', server.id)
+      Object.assign(server, looks.serverPage(server.id))
       server.nodeId = fleet.route(server.id)
       server.quality = {
         audioBitrate: quality?.audioBitrate ?? 64,
@@ -803,6 +811,8 @@ export function createStore(config, events) {
     'picture',
     'file',
     'messages',
+    'markRead',
+    'seen',
     'musicLibrary',
     'inviteVoice',
     'moveVoice',
@@ -823,6 +833,8 @@ export function createStore(config, events) {
     'picture',
     'file',
     'messages',
+    'markRead',
+    'seen',
     'voice',
     'musicLibrary',
     'identities',
@@ -943,6 +955,7 @@ export function createStore(config, events) {
         transaction(() => {
           if (body.nodeId !== undefined) fleet.setRoute(sid, body.nodeId)
           if (body.name !== undefined) run('UPDATE servers SET name=? WHERE id=?', text(body.name), sid)
+          looks.editServerPage(me, sid, body)
           if (body.audioBitrate !== undefined || body.stream !== undefined)
             run('INSERT OR IGNORE INTO server_quality(serverId) VALUES(?)', sid)
           if (body.audioBitrate !== undefined) {
@@ -1050,6 +1063,7 @@ export function createStore(config, events) {
           run('DELETE FROM profiles WHERE serverId=?', sid)
           run('DELETE FROM members WHERE serverId=?', sid)
           run('DELETE FROM server_quality WHERE serverId=?', sid)
+          run('DELETE FROM server_pages WHERE serverId=?', sid)
           run('DELETE FROM servers WHERE id=?', sid)
           return keys
         })
@@ -1220,6 +1234,36 @@ export function createStore(config, events) {
         return encryption.unreadable(me, body)
       case 'messages':
         return history(me, body)
+      case 'markRead': {
+        const c = channel(me, body.channelId)
+        const mid = id(body.messageId)
+        requireValue(
+          get('SELECT 1 FROM messages WHERE id=? AND channelId=?', mid, c.id),
+          'Message not found.',
+          404,
+        )
+        run(
+          'INSERT INTO reads VALUES(?,?,?) ON CONFLICT(channelId,userId) DO UPDATE SET messageId=max(messageId,excluded.messageId)',
+          c.id,
+          me,
+          mid,
+        )
+        return {}
+      }
+      case 'seen': {
+        entitlements.enforce(me, 'chat.seen')
+        const mid = id(body.messageId)
+        const row = get('SELECT userId,channelId FROM messages WHERE id=?', mid)
+        requireValue(row, 'Message not found.', 404)
+        channel(me, row.channelId)
+        const { n } = get(
+          'SELECT count(*) AS n FROM reads WHERE channelId=? AND messageId>=? AND userId<>?',
+          row.channelId,
+          mid,
+          row.userId,
+        )
+        return { count: n }
+      }
       case 'send':
         return send(me, body)
       case 'file':

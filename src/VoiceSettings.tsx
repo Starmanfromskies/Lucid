@@ -18,13 +18,7 @@ import {
 } from './sounds'
 import { builtinSounds } from './soundLibrary'
 import { playBuiltinSound, stopPreviewSound } from './soundPlayer'
-import {
-  isPortalItemNew,
-  isSafePortalAssetUrl,
-  usePortal,
-  usePortalAsset,
-  type PortalItem,
-} from './portal'
+import { isPortalItemNew, isSafePortalAssetUrl, usePortal, usePortalAsset, type PortalItem } from './portal'
 
 function PortalCameraBgOption({
   item,
@@ -129,7 +123,9 @@ export function VoiceSettingsForm({
     [],
   )
   const portal = usePortal()
-  const portalCameraBgs = (portal?.cameraBackgrounds ?? []).filter((item) => isSafePortalAssetUrl(item.assetUrl))
+  const portalCameraBgs = (portal?.cameraBackgrounds ?? []).filter((item) =>
+    isSafePortalAssetUrl(item.assetUrl),
+  )
   const noiseAiState = useFeature('audio.noiseAi')
   const noiseDfn3State = useFeature('audio.noiseDfn3')
   const enhanceState = useFeature('audio.listeningEnhancement')
@@ -200,6 +196,11 @@ export function VoiceSettingsForm({
       setPending(false)
     }
   }
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 2500)
+    return () => clearTimeout(timer)
+  }, [notice])
   function revert() {
     setPrefs(saved)
     setCustom(customImage(saved.background))
@@ -416,8 +417,7 @@ export function VoiceSettingsForm({
   const isPortalBg = prefs.background.startsWith('portal:')
   const activePortalBg = isPortalBg
     ? portalCameraBgs.find(
-        (item) =>
-          prefs.background === 'portal:' + item.assetUrl || prefs.background === 'portal:' + item.id,
+        (item) => prefs.background === 'portal:' + item.assetUrl || prefs.background === 'portal:' + item.id,
       )
     : undefined
   const video = (
@@ -443,14 +443,17 @@ export function VoiceSettingsForm({
                 onChange={(e) => {
                   if (e.target.value === 'picture' && !image) imagePicker.current?.click()
                   else if (e.target.value === 'portal') return
-                  else setPrefs({ ...prefs, background: e.target.value === 'picture' ? image : e.target.value })
+                  else
+                    setPrefs({ ...prefs, background: e.target.value === 'picture' ? image : e.target.value })
                 }}
               >
                 <option value="">None</option>
                 <option value="blur">Blur</option>
                 <option value="picture">{image ? 'My image' : 'Choose image…'}</option>
                 {isPortalBg && (
-                  <option value="portal">{activePortalBg ? activePortalBg.label : 'Curated background'}</option>
+                  <option value="portal">
+                    {activePortalBg ? activePortalBg.label : 'Curated background'}
+                  </option>
                 )}
               </select>
               <button
@@ -657,23 +660,23 @@ export function VoiceSettingsForm({
         <div className="vc-panel vc-settings vc-page">
           <div className="vc-group">
             <h3>Microphone and speakers</h3>
-            {audio}
+            <div className="st-card">{audio}</div>
           </div>
           <div className="vc-group">
             <h3>App &amp; feature sounds</h3>
-            {appSounds}
+            <div className="st-card">{appSounds}</div>
           </div>
           <div className="vc-group">
             <h3>Camera</h3>
-            {video}
+            <div className="st-card">{video}</div>
           </div>
           <div className="vc-group">
             <h3>Speaking</h3>
-            {talk}
+            <div className="st-card">{talk}</div>
           </div>
           {picker}
           {errorLine}
-          <div className="vc-page-actions">
+          <div className="vc-page-actions" data-open={dirty || pending || notice ? '' : undefined}>
             <span className="vc-help" role="status">
               {dirty ? 'You have unsaved changes.' : notice}
             </span>

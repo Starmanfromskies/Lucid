@@ -131,13 +131,9 @@ export function ProfileEffect({ effect }: { effect?: string }) {
 
 // The banner shown on profile cards and member menus: an uploaded image first,
 // then the chosen built-in or Portal scene, then the default horizon.
-export function ProfileBanner({ user }: { user: Look & { vip?: boolean } }) {
+export function ProfileBanner({ user }: { user: Look }) {
   usePortal()
-  const effect = effects.find((item) => item.id === user.effect)
-  const portalEffect = !effect && user.effect ? findPortalEffect(user.effect) : undefined
-  const effectVip = effect?.vip || portalEffect?.vip
-  const portalScene = user.scene ? findPortalScene(user.scene) : undefined
-  const allowScene = !!user.scene && hasScene(user.scene) && (!portalScene?.vip || !!user.vip)
+  const allowScene = !!user.scene && hasScene(user.scene)
   return (
     <>
       {user.banner ? (
@@ -147,7 +143,7 @@ export function ProfileBanner({ user }: { user: Look & { vip?: boolean } }) {
       ) : (
         <Horizon />
       )}
-      {(!effectVip || user.vip) && <ProfileEffect effect={user.effect} />}
+      <ProfileEffect effect={user.effect} />
     </>
   )
 }

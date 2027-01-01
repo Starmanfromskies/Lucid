@@ -4,13 +4,11 @@ The owner ended the hold on Linux releases on January 1, 2027. Every release now
 
 | | Version |
 | --- | --- |
-| Last published Linux version | 1.0.50 |
-| Newest Windows version when this was written | 1.0.60 |
-| Core | 1.0.55 |
+| Last published Linux version | 1.0.62 |
+| Newest Windows version when this was written | 1.0.62 |
+| Core | 1.0.57 |
 
-Update this table after the first Linux release and remove the sections below that are done. Linux members on 1.0.50 update directly to it, so its notes have to cover every version in between.
-
-Publishing needs the packages from `bash ops/build-linux.sh` of the released commit. `linux-latest.json` stays at 1.0.50 until then.
+The first Linux release after 1.0.50 was 1.0.61. Publishing needs the packages from `bash ops/build-linux.sh` of the released commit.
 
 ## The keyring prompt on Ubuntu 26.04
 
@@ -49,3 +47,4 @@ Linux shares no system audio with a screen share. That is an older difference, s
 - 1.0.59: limits for drawings and sounds in calls, honest links, Electron 45.8.3, and only Lucid's own files open in the app.
 - 1.0.60: Support on a slow launch.
 - 1.0.61: end-to-end encryption of messages, files and calls. Older versions cannot join calls anymore.
+- 1.0.62: the new look, Friends as one page, server picture and bio, and the seen count. Nothing in it is special to Linux.

@@ -2,13 +2,12 @@ import { Activity } from './activity'
 import { ListeningCard } from './SongLine'
 import { useState, useRef, useEffect, type ReactNode, type CSSProperties } from 'react'
 import {
+  UserRoundPen,
   AudioLines,
   Ban,
   CalendarDays,
   Camera,
-  ChevronDown,
   CircleDashed,
-  Gem,
   Globe2,
   ImagePlus,
   LoaderCircle,
@@ -29,6 +28,7 @@ import { RoleBadge } from './RoleBadge'
 import { FeatureGuard, FeatureNotice, optionLabel, useFeature } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
 import { stopPreviewSound } from './soundPlayer'
+import './server-settings.css'
 import './profile.css'
 
 type Scope = 'global' | 'server'
@@ -36,13 +36,13 @@ type ImageKey = 'avatar' | 'banner' | 'background'
 type Props = {
   user: User
   own: boolean
+  // Opened from the dock: the window slides up above your own profile there.
+  docked?: boolean
   startEditing?: boolean
   serverName?: string
   hasOverride: boolean
   scope: Scope
   onScope: (scope: Scope) => void
-  canGrant: boolean
-  onGrant: (vip: boolean) => Promise<void>
   onSave: (look: Look | null) => Promise<void>
   onClose: () => void
   children?: ReactNode
@@ -60,7 +60,7 @@ const tabs = [
   ['Effects', Sparkles],
   ['Entrance', AudioLines],
 ] as const
-async function readPhoto(
+export async function readPhoto(
   file: File,
   allowGif: boolean,
   gifState: 'enabled' | 'locked' | 'disabled' | 'hidden',
@@ -127,80 +127,68 @@ function scheme(look: Look) {
   } as CSSProperties
 }
 
-function ProfileCard({
+export function ProfileCard({
   user,
   controls,
-  edit,
   preview,
+  compact,
   children,
 }: {
+  compact?: boolean
   user: User
   controls?: ReactNode
-  edit?: () => void
   preview?: boolean
   children?: ReactNode
 }) {
-  const size = preview ? 78 : 100
+  const size = compact || preview ? 72 : 84
   const joined = user.joined
     ? new Date(user.joined).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
     : ''
   return (
     <article className="pc-card" style={scheme(user)} aria-label={preview ? 'Live preview' : 'Profile card'}>
+      {user.background && <Picture className="pc-image pc-wall" picture={user.background} />}
       <div className="pc-cover">
         <ProfileBanner user={user} />
         {controls}
       </div>
-      <div className="pc-sheet">
-        {user.background && <Picture className="pc-image pc-wall" picture={user.background} />}
-        <div className="pc-content">
-          <div className="pc-overlap">
-            <div className="pc-portrait">
-              <Avatar user={user} size={size} />
-              <span
-                className="pc-availability"
-                data-online={user.online}
-                title={user.online ? 'Online' : 'Offline'}
-              />
-            </div>
-            {user.role ? (
-              <RoleBadge role={user.role} />
-            ) : (
-              user.vip && (
-                <span className="pc-vip" title="Special profile effects enabled">
-                  <Gem size={14} /> VIP
-                </span>
-              )
-            )}
-            {edit && (
-              <button className="pc-edit" type="button" onClick={edit}>
-                <PenLine size={14} />
-                Edit profile
-              </button>
-            )}
+      <div className="pc-content">
+        <div className="pc-overlap">
+          <div className="pc-portrait">
+            <Avatar user={user} size={size} />
+            <span
+              className="pc-availability"
+              data-online={user.online}
+              title={user.online ? 'Online' : 'Offline'}
+            />
           </div>
-          <h2>
-            <DisplayName user={user} />
-          </h2>
-          <div className="pc-handle">
-            <span>@{user.username}</span>
-            {user.pronouns?.trim() && (
-              <>
-                <i />
-                <span dir="auto">{user.pronouns}</span>
-              </>
-            )}
-          </div>
-          {(user.game || (!user.online && user.lastSeen)) && (
-            <div className="game-detail">
-              <Activity user={user} detail />
-            </div>
-          )}
-          <ListeningCard user={user} />
           {user.status?.trim() && (
             <div className="pc-status" dir="auto">
               {user.status}
             </div>
           )}
+        </div>
+        <div className="pc-title">
+          <h2>
+            <DisplayName user={user} />
+          </h2>
+          {user.role && <RoleBadge role={user.role} />}
+        </div>
+        <div className="pc-handle">
+          <span>@{user.username}</span>
+          {user.pronouns?.trim() && (
+            <>
+              <i />
+              <span dir="auto">{user.pronouns}</span>
+            </>
+          )}
+        </div>
+        {(user.game || (!user.online && user.lastSeen)) && (
+          <div className="game-detail">
+            <Activity user={user} detail />
+          </div>
+        )}
+        <ListeningCard user={user} />
+        <div className="pc-info">
           {user.bio?.trim() && (
             <div className="pc-biography">
               <h3>About me</h3>
@@ -218,8 +206,8 @@ function ProfileCard({
               </span>
             )}
           </div>
-          {children}
         </div>
+        {children}
       </div>
     </article>
   )
@@ -339,13 +327,12 @@ function Artwork({
 export default function Profile({
   user,
   own,
+  docked,
   startEditing,
   serverName,
   hasOverride,
   scope,
   onScope,
-  canGrant,
-  onGrant,
   onSave,
   onClose,
   children,
@@ -384,6 +371,8 @@ export default function Profile({
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
+    // Otherwise the first control opens with a focus ring.
+    el.focus()
     return () => {
       stopPreviewSound()
       el.close()
@@ -445,7 +434,6 @@ export default function Profile({
             {edit ? optionLabel(serverName, serverProfileState) : serverName}
           </option>
         </select>
-        <ChevronDown size={14} />
       </label>
     ) : null
   const close = (
@@ -476,8 +464,9 @@ export default function Profile({
   )
   return (
     <dialog
-      className="pc-dialog"
+      className={'pc-dialog' + (docked ? ' pc-docked' : '')}
       ref={dialog}
+      tabIndex={-1}
       aria-label={edit ? 'Edit profile' : 'Profile'}
       onCancel={(e) => {
         e.preventDefault()
@@ -497,7 +486,17 @@ export default function Profile({
           }}
         >
           <header>
-            <h2>Edit profile</h2>
+            <span className="pc-head-icon" aria-hidden>
+              <UserRoundPen size={19} />
+            </span>
+            <div>
+              <h2>Edit profile</h2>
+              <p>
+                {scope === 'server'
+                  ? 'Your look in ' + serverName + ' only.'
+                  : 'How people see you across Lucid.'}
+              </p>
+            </div>
             {scopePicker}
             {close}
           </header>
@@ -514,7 +513,16 @@ export default function Profile({
             <ProfileCard preview user={preview} />
           </aside>
           <div className="pc-settings">
-            <nav aria-label="Profile options">
+            <nav
+              className="sq-tabs"
+              aria-label="Profile options"
+              style={
+                {
+                  '--sq-tabs': visibleTabs.length,
+                  '--sq-tab': visibleTabs.findIndex(([name]) => name === activeTab),
+                } as CSSProperties
+              }
+            >
               {visibleTabs.map(([name, Icon]) => {
                 const locked =
                   (name === 'Frames' && framesState === 'locked') ||
@@ -531,7 +539,8 @@ export default function Profile({
             <fieldset disabled={busy} key={scope + activeTab}>
               {activeTab === 'Details' && (
                 <>
-                  <div className="pc-details">
+                  <h3>Picture and name</h3>
+                  <div className="pc-panel pc-details">
                     {avatarState !== 'hidden' && (
                       <button
                         className="pc-edit-photo"
@@ -567,37 +576,40 @@ export default function Profile({
                     </label>
                   </div>
                   <FeatureGuard state={bioState} label="Bio, pronouns and custom status">
-                    <label>
-                      Pronouns
-                      <input
-                        name="pronouns"
-                        maxLength={40}
-                        placeholder="How should people refer to you?"
-                        value={look.pronouns || ''}
-                        onChange={(e) => change({ pronouns: e.currentTarget.value })}
-                      />
-                    </label>
-                    <label>
-                      Custom status
-                      <input
-                        name="status"
-                        maxLength={100}
-                        placeholder="What are you up to?"
-                        value={look.status || ''}
-                        onChange={(e) => change({ status: e.currentTarget.value })}
-                      />
-                    </label>
-                    <label>
-                      About me
-                      <span className="pc-length">{look.bio?.length || 0} / 320</span>
-                      <textarea
-                        name="bio"
-                        maxLength={320}
-                        placeholder="Tell friends a little about yourself"
-                        value={look.bio || ''}
-                        onChange={(e) => change({ bio: e.currentTarget.value })}
-                      />
-                    </label>
+                    <h3>About you</h3>
+                    <div className="pc-panel pc-about">
+                      <label>
+                        Pronouns
+                        <input
+                          name="pronouns"
+                          maxLength={40}
+                          placeholder="How should people refer to you?"
+                          value={look.pronouns || ''}
+                          onChange={(e) => change({ pronouns: e.currentTarget.value })}
+                        />
+                      </label>
+                      <label>
+                        Custom status
+                        <input
+                          name="status"
+                          maxLength={100}
+                          placeholder="What are you up to?"
+                          value={look.status || ''}
+                          onChange={(e) => change({ status: e.currentTarget.value })}
+                        />
+                      </label>
+                      <label>
+                        About me
+                        <span className="pc-length">{look.bio?.length || 0} / 320</span>
+                        <textarea
+                          name="bio"
+                          maxLength={320}
+                          placeholder="Tell friends a little about yourself"
+                          value={look.bio || ''}
+                          onChange={(e) => change({ bio: e.currentTarget.value })}
+                        />
+                      </label>
+                    </div>
                   </FeatureGuard>
                 </>
               )}
@@ -648,7 +660,7 @@ export default function Profile({
         <div className="pc-view">
           <ProfileCard
             user={user}
-            edit={own ? () => toggleEdit(true) : undefined}
+            compact={docked}
             controls={
               <div className="pc-controls">
                 {scopePicker}
@@ -657,18 +669,13 @@ export default function Profile({
             }
           >
             <div className="pc-actions">
-              {children}
-              {canGrant && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="secondary pc-grant"
-                  onClick={() => run(() => onGrant(!user.vip))}
-                >
-                  <Gem size={16} />
-                  {user.vip ? 'Remove VIP' : 'Grant VIP'}
+              {own && (
+                <button type="button" className="pc-edit" onClick={() => toggleEdit(true)}>
+                  <PenLine size={15} />
+                  Edit profile
                 </button>
               )}
+              {children}
             </div>
             {problem}
           </ProfileCard>

@@ -91,6 +91,8 @@ const state: any = {
     {
       id: 1,
       name: 'The Hangout',
+      picture: '',
+      bio: '',
       protected: true,
       invite: 'abc123',
       quality: { audioBitrate: 64, stream: null },
@@ -247,6 +249,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   else if (action === '/portal/manifest') result = JSON.parse(localStorage.fixturePortal || '{}')
   else if (action.startsWith('/portal/asset/') && localStorage.fixtureDrawing)
     return new Response(new Blob([localStorage.fixtureDrawing], { type: 'image/svg+xml' }))
+  else if (action === 'seen') result = { count: 3 }
   else if (action === 'messages') {
     if (location.search === '?intro') {
       await new Promise((resolve) => ((window as any).__harness.showMessages = resolve))

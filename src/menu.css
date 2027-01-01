@@ -1,0 +1,265 @@
+/* One design for every menu: a message, the chat, the message box, a person, a room and the chat's own
+   menu. The class is doubled, so the button styles of the chat never win over it. */
+.lm.lm {
+  box-sizing: border-box;
+  padding: 7px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
+  direction: ltr;
+  text-align: left;
+  border: 1px solid #ffffff1c;
+  border-radius: 18px;
+  outline: none;
+  background: var(--sf-2, #1b1c21);
+  box-shadow: 0 18px 50px #0009;
+  color: #e6e8ee;
+  font-size: 13px;
+}
+/* One line: a quiet icon and what it does. */
+.lm.lm .lm-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: none;
+  color: #e6e8ee;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+}
+.lm.lm .lm-item > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: #a0a3af;
+  opacity: 1;
+}
+.lm.lm .lm-item > span:not(.avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lm.lm .lm-item > :is(small, kbd) {
+  flex: none;
+  margin-left: auto;
+  padding-left: 14px;
+  color: #9a9da9;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.lm.lm .lm-item:is(:hover, :focus-visible):enabled {
+  background: #ffffff12;
+  color: #fff;
+}
+.lm.lm .lm-item:is(:hover, :focus-visible):enabled > svg {
+  color: #fff;
+}
+.lm.lm .lm-item[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: #fff;
+}
+.lm.lm .lm-item[aria-pressed='true'] > svg {
+  color: var(--green);
+}
+.lm.lm .lm-item:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.lm.lm .lm-item.danger,
+.lm.lm .lm-item.danger > svg {
+  color: #ff9a9f;
+}
+.lm.lm .lm-item.danger:is(:hover, :focus-visible):enabled,
+.lm.lm .lm-item.danger:is(:hover, :focus-visible):enabled > svg {
+  color: #ffb3b7;
+}
+.lm.lm .lm-item.danger:is(:hover, :focus-visible):enabled {
+  background: #e5484d24;
+}
+.lm.lm button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.lm .lm-sep {
+  flex: none;
+  height: 1px;
+  margin: 6px 11px;
+  border: 0;
+  background: #ffffff12;
+}
+.lm .lm-note {
+  margin: 0;
+  padding: 7px 11px;
+  color: #a9abb8;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.lm .lm-note[role='alert'] {
+  display: block;
+  color: #ffa6aa;
+}
+/* Who or what it is about, in a card on top. */
+.lm .lm-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 7px;
+  padding: 11px;
+  border-radius: 13px;
+  background: #ffffff0a;
+}
+.lm .lm-head > div:not(.member-badges) {
+  flex: 1;
+  min-width: 0;
+}
+.lm .lm-head :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lm .lm-head strong {
+  color: #f6f7f9;
+  font-size: 14.5px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.lm .lm-head small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.lm .lm-badge,
+.lm.lm .lm-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+  color: var(--green);
+}
+.lm.lm .lm-back {
+  background: #ffffff12;
+  color: #e6e8ee;
+}
+.lm.lm .lm-back:hover {
+  background: #ffffff21;
+}
+.lm :is(.lm-badge, .lm-back) svg {
+  width: 17px;
+  height: 17px;
+}
+/* The most used things first, as tiles side by side. */
+.lm .lm-tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.lm.lm .lm-tiles button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 58px;
+  padding: 0 4px;
+  border-radius: 13px;
+  background: #ffffff0a;
+  color: #d5d7de;
+  font-size: 12px;
+  font-weight: 600;
+}
+.lm.lm .lm-tiles button:hover {
+  background: #ffffff17;
+  color: #fff;
+}
+.lm.lm .lm-tiles button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+}
+.lm .lm-tiles svg {
+  width: 18px;
+  height: 18px;
+}
+/* Volume: its name, its value and the slider. */
+.lm .lm-volume {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px;
+  margin-bottom: 7px;
+  padding: 11px 13px 12px;
+  border-radius: 13px;
+  background: #ffffff0a;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.lm .lm-volume output {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.lm .lm-volume input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+/* Quick reactions of a message. */
+.lm .lm-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  margin-bottom: 5px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #ffffff0a;
+}
+.lm.lm .lm-quick button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  color: #c9cbd3;
+  font-size: 18px;
+  line-height: 1;
+}
+.lm.lm .lm-quick button:hover {
+  background: #ffffff1c;
+  color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lm {
+    animation: lm-in 140ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  .lm .lm-quick button {
+    transition: transform 120ms;
+  }
+  .lm .lm-quick button:hover {
+    transform: scale(1.12);
+  }
+  @keyframes lm-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+}

@@ -103,7 +103,7 @@ export const personColor = (user: { id: number; accent?: string }) =>
 // copies from `data-text` in pseudo-elements, which screen readers skip.
 export const DisplayName = memo(function DisplayName({ user }: { user: Identity }) {
   usePortal()
-  const styleId = shownNameStyle(user.nameStyle, user.vip)
+  const styleId = shownNameStyle(user.nameStyle)
   const portalStyle = styleId ? findPortalNameStyle(styleId) : undefined
   const portalProps = portalStyle ? portalNameStyleProps(portalStyle) : undefined
   return (
@@ -138,8 +138,7 @@ export const Avatar = memo(function Avatar({
 }) {
   usePortal()
   const portalFrame = user.decoration ? findPortalFrame(user.decoration) : undefined
-  const blockedFrame = (user.decoration === 'royal' || !!portalFrame?.vip) && !user.vip
-  const decoration = blockedFrame ? '' : user.decoration
+  const decoration = user.decoration
   const shade = personColor(user)
   return (
     <span

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lucid local preview (monitor size)</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+      iframe {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        border: 0;
+        transform-origin: center;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="app" title="Lucid"></iframe>
+    <script>
+      // The app is laid out at a normal window width in the monitor's shape, then scaled as one picture.
+      // The shape never changes, and a smaller width draws everything larger.
+      const app = document.getElementById('app')
+      const width = 1152
+      const height = Math.round((width * window.screen.height) / window.screen.width)
+      const fit = () => {
+        app.style.width = width + 'px'
+        app.style.height = height + 'px'
+        app.style.transform =
+          'translate(-50%, -50%) scale(' + Math.min(innerWidth / width, innerHeight / height) + ')'
+      }
+      addEventListener('resize', fit)
+      fit()
+      app.src = 'index.html' + location.search
+    </script>
+  </body>
+</html>

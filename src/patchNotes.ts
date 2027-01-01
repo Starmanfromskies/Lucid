@@ -14,6 +14,49 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.62',
+    date: '2027-01-01',
+    title: 'A New Look',
+    changes: [
+      {
+        kind: 'new',
+        text: 'A new look for Lucid: the server panel, Settings, Edit profile, Server settings, profile cards, encryption windows and every small window were redesigned.',
+      },
+      {
+        kind: 'new',
+        text: 'Friends is one page now. Whoever wrote to you comes first, requests are answered in place, and a conversation opens beside the list.',
+      },
+      {
+        kind: 'new',
+        text: 'Servers can have their own picture and a short bio. Owners and admins set them in Server settings.',
+      },
+      {
+        kind: 'new',
+        text: 'Point at a message to see how many people have seen it.',
+      },
+      {
+        kind: 'new',
+        text: 'All banners, frames, effects and name styles are open to everyone. VIP is gone from the app.',
+      },
+      {
+        kind: 'improved',
+        text: 'Right-click menus for people, rooms and messages share one clear design, with the most used actions on top.',
+      },
+      {
+        kind: 'improved',
+        text: 'The server bar moves with the mouse wheel when you are in many servers, and the plus always stays in reach.',
+      },
+      {
+        kind: 'improved',
+        text: 'The button that hides the server panel is a small dot that opens when the pointer comes near.',
+      },
+      {
+        kind: 'fixed',
+        text: 'Search messages puts the cursor into the search field, so you can type right away.',
+      },
+    ],
+  },
+  {
     version: '1.0.61',
     date: '2027-01-01',
     title: 'End-to-End Encryption',
@@ -219,10 +262,6 @@ export const PATCH_NOTES: readonly PatchNote[] = [
       {
         kind: 'improved',
         text: 'If your stream goes above what your role allows, Lucid now tells you the limit instead of just stopping.',
-      },
-      {
-        kind: 'improved',
-        text: 'A friend can get one VIP pass every 90 days. Taking a pass back within an hour does not count.',
       },
     ],
   },
@@ -704,7 +743,7 @@ export const PATCH_NOTES: readonly PatchNote[] = [
     changes: [
       {
         kind: 'new',
-        text: '20 animated role badge styles across Founder, Co-Founder, VIP, Pro, Plus and Beta-Tester roles with reduced-motion support.',
+        text: '20 animated role badge styles across Founder, Co-Founder, Pro, Plus and Beta-Tester roles with reduced-motion support.',
       },
       {
         kind: 'new',

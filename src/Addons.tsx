@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Blocks, Check, ListMusic, Lock } from 'lucide-react'
+import { Check, ListMusic, Lock } from 'lucide-react'
 import type { AddonId, Server, User } from './model'
 import { api } from './api'
 import { featureMessage, type FeatureKey } from '../server/features.mjs'
@@ -45,29 +45,28 @@ type Props = {
   refresh: () => Promise<unknown>
 }
 
+/* What this member can see in the add-ons list. Empty also for servers from before 1.0.52. */
+export function useShownAddons(server: Server, manager: boolean) {
+  const states = {
+    music: useFeature('addons.musicBot', 'hidden'),
+    spotify: useFeature('addons.spotify', 'hidden'),
+  }
+  const addons = server.addons
+  if (!addons) return []
+  return catalog
+    .filter(({ id }) => states[id] !== 'hidden' || (manager && addons.some((a) => a.id === id)))
+    .map((addon) => ({ addon, state: states[addon.id] }))
+}
+
 export function AddonsSection(props: Props) {
-  const music = useFeature('addons.musicBot', 'hidden')
-  const spotify = useFeature('addons.spotify', 'hidden')
-  // Servers before 1.0.52 have no add-ons.
-  if (!props.server.addons) return null
-  const states = { music, spotify }
-  const shown = catalog.filter(
-    ({ id }) => states[id] !== 'hidden' || (props.manager && props.server.addons!.some((a) => a.id === id)),
-  )
+  const shown = useShownAddons(props.server, props.manager)
   if (!shown.length) return null
   return (
     <section aria-label="Add-ons" className="ad-section">
-      <div className="sq-heading">
-        <Blocks />
-        <h3>Add-ons</h3>
-        <span>
-          {props.server.addons.length ? props.server.addons.length + ' installed' : 'None installed'}
-        </span>
-      </div>
       <p>Add-ons belong to this server only. Changes here apply right away.</p>
       <div className="ad-cards">
-        {shown.map((addon) => (
-          <Addon key={addon.id} addon={addon} state={states[addon.id]} {...props} />
+        {shown.map(({ addon, state }) => (
+          <Addon key={addon.id} addon={addon} state={state} {...props} />
         ))}
       </div>
     </section>

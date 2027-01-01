@@ -2,9 +2,6 @@
   min-width: 0;
   padding-right: 4px;
 }
-.sidebar .sidehead .tool[aria-label='Server settings']:hover {
-  color: var(--green);
-}
 @media (max-width: 1120px) {
   .sidebar .sidehead {
     padding: 0 6px 0 12px;
@@ -13,150 +10,413 @@
     width: 28px;
   }
 }
+/* The server on top, its sections as tabs on the line below, and a small dock that rises to save. */
 .sq-dialog {
   --sq-base: var(--tone, #16171c);
+  top: 36px;
   margin: auto;
-  width: min(600px, 95vw);
+  width: min(640px, 94vw);
   max-width: none;
-  max-height: calc(100vh - 68px);
+  height: min(560px, calc(100vh - 68px));
+  max-height: none;
   padding: 0;
   overflow: hidden;
   color: inherit;
   background: color-mix(in srgb, var(--sq-base), white 3%);
-  border: 1px solid #ffffff20;
-  border-radius: 20px;
+  border: 1px solid #ffffff1c;
+  border-radius: 22px;
   box-shadow: 0 24px 70px #0007;
-  top: 36px;
 }
 .sq-dialog::backdrop {
   background: #08090bc7;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
+}
+.sq-dialog [hidden] {
+  display: none;
 }
 .sq-dialog form {
+  position: relative;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 70px);
-}
-.sq-dialog header,
-.sq-dialog footer,
-.sq-heading,
-.sq-ping,
-.sq-dialog .sq-rate,
-.sq-identity,
-.sq-dialog .sq-all {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.sq-dialog header,
-.sq-dialog footer {
-  padding: 15px 22px;
-  flex-shrink: 0;
+  height: 100%;
 }
 .sq-dialog header {
-  border-bottom: 1px solid #ffffff10;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex-shrink: 0;
+  padding: 18px 16px 14px 24px;
+  background: radial-gradient(
+    ellipse 55% 95% at 0% 0%,
+    color-mix(in srgb, var(--green) 11%, transparent),
+    transparent
+  );
 }
-.sq-dialog h2,
-.sq-dialog h3 {
-  margin: 0;
-  letter-spacing: -0.03em;
+.sq-dialog .server-icon {
+  background: var(--green);
+  color: #141519;
+  font-weight: 750;
+}
+.sq-dialog header > .server-icon {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+.sq-dialog header > div {
   flex: 1;
+  min-width: 0;
+}
+.sq-dialog header > .tool {
+  align-self: flex-start;
 }
 .sq-dialog h2 {
+  margin: 0;
   font-size: 19px;
-  font-weight: 680;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.sq-dialog h3 {
-  font-size: 15px;
-  font-weight: 650;
+.sq-dialog header p {
+  margin: 1px 0 0;
 }
-.sq-heading > svg,
-.sq-dialog header > svg,
-.sq-ping {
+/* The same tabs as in the server panel: a piece of the Status Line slides under the chosen one. */
+.sq-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--sq-tabs), minmax(0, 1fr));
+  flex-shrink: 0;
+  border-bottom: 1px solid #ffffff12;
+}
+.sq-tabs::before,
+.sq-tabs::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: calc(100% / var(--sq-tabs));
+  transform: translateX(calc(var(--sq-tab) * 100%));
+  pointer-events: none;
+}
+.sq-tabs::before {
+  bottom: 0;
+  height: 28px;
+  background: radial-gradient(
+    ellipse 50% 100% at 50% 100%,
+    color-mix(in srgb, var(--green) 18%, transparent),
+    transparent
+  );
+}
+.sq-tabs::after {
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 8%, var(--green) 35% 65%, transparent 92%);
+}
+.sq-tabs button {
+  position: relative;
+  z-index: 1;
+  gap: 8px;
+  height: 44px;
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 0;
+  color: #8f929e;
+  font-size: 13px;
+  font-weight: 640;
+  white-space: nowrap;
+}
+.sq-tabs button svg {
+  width: 16px;
+  height: 16px;
+}
+.sq-tabs button:is(:hover, [aria-current]) {
+  color: #fff;
+}
+.sq-tabs button[aria-current] svg {
   color: var(--green);
 }
-.sq-ping {
-  font-weight: 600;
-  gap: 6px;
-  font-size: 12px;
-}
-.sq-heading > svg {
-  width: 18px;
-  height: 18px;
+.sq-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .sq-scroll {
-  overflow: auto;
+  flex: 1;
   min-height: 0;
+  padding: 20px 24px 24px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
+}
+.sq-scroll[data-dirty] {
+  padding-bottom: 88px;
 }
 .sq-dialog fieldset {
   margin: 0;
-  padding: 18px 22px 20px;
+  padding: 0;
   min-width: 0;
   border: 0;
 }
-.sq-dialog section {
-  border-top: 1px solid #ffffff12;
-  margin-top: 18px;
-  padding-top: 18px;
+.sq-dialog h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  margin: 0 0 8px;
+  color: #a9abb8;
+  font-size: 12.5px;
+  font-weight: 620;
+}
+.sq-dialog h3 > span {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sq-dialog section + section,
+.sq-danger {
+  margin-top: 22px !important;
+}
+.sq-card {
+  display: block;
+  border-radius: 15px;
+  background: #ffffff09;
 }
 .sq-dialog label {
-  display: block;
   color: #ced0d8;
   font-size: 12px;
   font-weight: 550;
 }
-.sq-dialog :is(input:not([type='checkbox']), select) {
+.sq-page {
+  display: flex;
+  gap: 18px;
+  padding: 16px;
+}
+.sq-page > div:last-child {
+  display: grid;
+  gap: 13px;
+  flex: 1;
+  min-width: 0;
+}
+.sq-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+.sq-photo > button:first-child {
+  position: relative;
+  padding: 0;
+  border-radius: 50%;
+}
+.sq-photo .server-icon {
+  width: 84px;
+  height: 84px;
+  font-size: 27px;
+}
+.sq-photo > button:first-child > svg {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  border: 3px solid color-mix(in srgb, var(--sq-base), white 7%);
+  border-radius: 50%;
+  background: var(--sf-5, #3a3c44);
+  color: #fff;
+}
+.sq-photo > button:first-child:enabled:hover > svg {
+  background: var(--green);
+  color: #141519;
+}
+.sq-unphoto {
+  padding: 3px 8px;
+  border-radius: 8px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.sq-unphoto:hover {
+  background: #ffffff12;
+  color: #fff;
+}
+.sq-label {
+  display: flex;
+  justify-content: space-between;
+}
+.sq-label small {
+  color: var(--quiet);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.sq-dialog textarea {
   display: block;
+  width: 100%;
   margin-top: 7px;
+  padding: 9px 11px;
+  border: 1px solid #ffffff1c;
+  border-radius: 11px;
   background: color-mix(in srgb, var(--sq-base), black 11%);
   color: #f2f3f5;
-  border: 1px solid #ffffff20;
-  border-radius: 9px;
-  width: 100%;
-  padding: 9px;
   font-size: 13px;
-  font-weight: 475;
+  font-weight: 500;
+  line-height: 1.5;
+  resize: none;
+}
+.sq-dialog textarea:focus-visible {
+  outline: 1px solid var(--green);
+}
+.sq-dialog :is(input:not([type='checkbox'], [type='radio']), select) {
+  width: 100%;
+  margin-top: 7px;
+  padding: 9px 11px;
+  border: 1px solid #ffffff1c;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--sq-base), black 11%);
+  color: #f2f3f5;
+  font-size: 13px;
+  font-weight: 500;
 }
 .sq-dialog :is(input, select):focus-visible {
   outline: 1px solid var(--green);
 }
-.sq-identity label {
-  flex: 1;
-  min-width: 0;
-}
-.sq-identity span {
-  margin-top: 20px;
-  padding: 0 6px;
-}
 .sq-dialog p,
-.sq-heading > span,
-.sq-identity span,
 .sq-dialog footer span {
   color: var(--quiet);
   font-size: 12px;
   line-height: 1.55;
 }
 .sq-dialog p {
-  margin: 9px 0 0;
+  margin: 9px 2px 0;
 }
-.sq-dialog .sq-rate select {
-  width: 123px;
-  margin: 0;
+.sq-dialog .sq-all {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 2px 0;
 }
-.sq-all {
-  margin-top: 10px;
-}
-.sq-all input {
-  margin: 0;
+.sq-dialog .sq-all input {
+  flex-shrink: 0;
   width: 15px;
   height: 15px;
+  margin: 0;
   accent-color: var(--green);
+}
+.sq-dialog h3 > .sq-refresh {
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: #b4b7c1;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sq-dialog h3 > .sq-refresh:first-of-type:nth-child(1) {
+  margin-left: auto;
+}
+.sq-refresh:hover {
+  background: #ffffff12;
+  color: #fff;
+}
+.sq-refresh svg {
+  width: 13px;
+  height: 13px;
+}
+/* Tiles to tap: the bitrate and the call server. The radio buttons stay for the keyboard. */
+.sq-rates,
+.sq-places {
+  display: grid;
+  gap: 8px;
+}
+.sq-rates {
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+}
+.sq-places {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sq-dialog :is(.sq-rates, .sq-places) label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: #ffffff09;
+  cursor: pointer;
+}
+.sq-dialog .sq-rates label {
+  align-items: center;
+  padding-inline: 6px;
+}
+.sq-dialog :is(.sq-rates, .sq-places) input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.sq-rates strong {
+  color: #f2f3f5;
+  font-size: 16px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.sq-places span {
+  color: #f2f3f5;
+  font-size: 13px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+:is(.sq-rates, .sq-places) small {
+  display: flex;
+  align-items: center;
+  min-height: 17px;
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sq-places small[data-good] {
+  color: var(--green);
+  font-weight: 650;
+}
+:is(.sq-rates, .sq-places) label:hover {
+  background: #ffffff12;
+}
+:is(.sq-rates, .sq-places) label:has(:checked) {
+  border-color: color-mix(in srgb, var(--green) 60%, transparent);
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+}
+.sq-rates label:has(:checked) strong {
+  color: var(--green);
+}
+:is(.sq-rates, .sq-places) label:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+:is(.sq-rates, .sq-places) label:has(:disabled) {
+  cursor: default;
+}
+.sq-rates label:has(:disabled):not(:has(:checked)) strong {
+  opacity: 0.5;
+}
+.sq-scroll .sq-card > .vc-quality {
+  padding: 14px 16px 16px;
 }
 .sq-presets {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin: 14px 0 16px;
+  gap: 8px;
+  margin: 0 0 10px;
 }
 .sq-presets button {
   min-width: 0;
@@ -164,9 +424,9 @@
   align-items: flex-start;
   padding: 12px;
   gap: 4px;
-  border-radius: 12px;
-  background: #ffffff06;
-  border: 1px solid #ffffff12;
+  border-radius: 15px;
+  background: #ffffff09;
+  border: 1px solid transparent;
   position: relative;
 }
 .sq-presets button:disabled {
@@ -199,9 +459,41 @@
 .sq-presets button[aria-pressed='true'] :is(svg, strong) {
   color: var(--green);
 }
+/* An error stays readable above the dock. */
+.sq-dialog form > [role='alert']:has(+ footer[data-open]) {
+  padding-bottom: 88px;
+}
+/* Like Lucid's dock, with the Status Line along its foot. It is there only while something is unsaved. */
 .sq-dialog footer {
-  border-top: 1px solid #ffffff10;
-  background: #0002;
+  position: absolute;
+  inset: auto 16px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 9px 9px 18px;
+  border: 1px solid #ffffff1c;
+  border-radius: 19px;
+  background:
+    linear-gradient(90deg, transparent, var(--green), transparent) bottom / 60% 2px no-repeat,
+    color-mix(in srgb, var(--sq-base), white 8%);
+  box-shadow: 0 14px 34px #0009;
+  opacity: 0;
+  transform: translateY(76px);
+}
+.sq-dialog footer[data-open] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sq-dialog footer {
+    transition:
+      transform 300ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      opacity 200ms;
+  }
+  .sq-tabs::before,
+  .sq-tabs::after {
+    transition: transform 280ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
 }
 .sq-dialog footer span {
   flex: 1;
@@ -209,29 +501,25 @@
 .sq-dialog footer button {
   width: auto;
   margin: 0;
-  padding: 11px 16px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 12px;
   font-size: 13px;
 }
 .sq-dialog [role='alert'] {
-  padding: 10px 22px;
+  padding: 10px 24px;
   color: #ffa6aa;
   font-size: 13px;
 }
 /* Leave, transfer and delete. Each action opens an inline confirmation. */
-.sq-dialog .sq-danger {
-  padding-top: 0;
-}
-.sq-dialog .sq-danger > section {
-  margin-top: 0;
-}
-.sq-danger .sq-heading > svg {
-  color: #ffbf86;
+.sq-danger .sq-card > * + .sq-action {
+  border-top: 1px solid #ffffff0d;
 }
 .sq-action {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 14px;
+  gap: 13px;
+  padding: 13px 16px;
 }
 .sq-action > svg {
   width: 18px;
@@ -248,7 +536,7 @@
   font-weight: 620;
 }
 .sq-dialog .sq-action p {
-  margin-top: 2px;
+  margin: 2px 0 0;
 }
 .sq-dialog :is(.sq-action, .sq-confirm-actions) button {
   width: auto;
@@ -271,11 +559,10 @@
   color: #fff;
 }
 .sq-confirm {
-  margin: 12px 0 0 30px;
+  margin: 0 12px 12px;
   padding: 14px;
-  border: 1px solid #ffffff14;
   border-radius: 12px;
-  background: #0000001c;
+  background: #0000002e;
 }
 .sq-dialog .sq-confirm p {
   margin-top: 10px;
@@ -292,7 +579,9 @@
   margin-top: 12px;
 }
 .sq-dialog .sq-note {
-  margin-top: 14px;
+  margin: 0;
+  padding: 11px 16px;
+  border-top: 1px solid #ffffff0d;
 }
 .vc-stream-default {
   display: flex;
@@ -308,33 +597,4 @@
   min-height: 0;
   flex-shrink: 0;
   padding: 5px 8px;
-}
-.sq-nodes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  font-size: 12px;
-}
-.sq-nodes strong {
-  color: var(--green);
-}
-.sq-nodes .offline strong {
-  color: #b4bac8;
-}
-.sq-dialog .sq-nodes button.secondary {
-  margin: 0 0 0 auto;
-  padding: 6px 12px;
-  width: auto;
-  height: auto;
-  font-size: 12px;
-}
-.sq-dialog .sq-rate select[aria-label='Call server'] {
-  width: 220px;
-}
-.sq-dialog .sq-nodes {
-  margin-top: 12px;
-}
-.sq-nodes span {
-  overflow-wrap: anywhere;
 }

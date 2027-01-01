@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from 'react'
@@ -29,7 +30,6 @@ import {
   Mic,
   MicOff,
   MonitorUp,
-  PanelLeft,
   PhoneOff,
   Plus,
   Settings,
@@ -39,6 +39,8 @@ import {
   Volume2,
   VolumeX,
   X,
+  LogOut,
+  Trash2,
 } from 'lucide-react'
 import Chat from './Chat'
 import Voice from './Voice'
@@ -48,6 +50,7 @@ import MemberMenu, { type MemberAnchor } from './MemberMenu'
 import { ChannelMenu, SidebarGrip, useMix, type ChannelAnchor } from './ChannelMenu'
 import { ChannelSettings } from './ChannelSettings'
 import ServerSettings from './ServerSettings'
+import { ServerIcon } from './ServerIcon'
 import { RoomBot } from './RoomBot'
 import { SpotifySync } from './spotify'
 import { receiveClock, useServerClock } from './serverClock'
@@ -55,10 +58,14 @@ import SettingsPage, { type SettingsSection } from './Settings'
 import { useAppearance } from './Appearance'
 import { useLasting, usePresence } from './presence'
 import { PaneHome, type Suggestion } from './PaneHome'
+import { RoomsHandle } from './RoomsHandle'
+import { ServerRow } from './ServerRow'
+import { Friends } from './Friends'
 import { StatusLine, type StatusLineState } from './StatusLine'
 import { Slot } from './Slot'
 import { forgetWatchedStreams } from './watchedStreams'
 import './dock.css'
+import './popup.css'
 import core from '../desktop/host.json'
 import { api, ws } from './api'
 import { setInCall } from './callState'
@@ -262,13 +269,15 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
   }, [])
   const rosterOpen = dockRoster
   const toggleRoster = useCallback(() => {
+    // The list lives in the sidebar, so a hidden sidebar comes back with it.
+    if (!rosterOpen && !roomsOpen) toggleRooms()
     showDockRoster((open) => !open)
-  }, [])
+  }, [rosterOpen, roomsOpen, toggleRooms])
   const closeChat = useCallback(() => setChatOpen(false), [])
   const [chatOpen, setChatOpen] = useState(() => localStorage.getItem('chatOpen') !== 'false')
   useEffect(() => localStorage.setItem('chatOpen', String(chatOpen)), [chatOpen])
   const roomsPane = usePresence(roomsOpen, 240)
-  const rosterPane = usePresence(dockRoster, 220)
+  const rosterPane = usePresence(dockRoster, 280)
   // Each request remounts the settings page on the requested section.
   const [settings, setSettings] = useState<{ section: SettingsSection; n: number }>()
   // A second step inside the open panel: delete a channel or block a member.
@@ -1449,27 +1458,17 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     if (uid === self.id) open('profile')
     else open('user', uid)
   }
-  function friendList(ids: number[], label: string) {
-    return (
-      ids.length > 0 && (
-        <section>
-          <h4>
-            {label} · {ids.length}
-          </h4>
-          {ids.map((id) => (
-            <Person key={id} user={user(id)} click={openPerson} sub={'@' + user(id).username}>
-              {st.incoming.includes(id) ? (
-                'Review'
-              ) : st.outgoing.includes(id) ? (
-                'Pending'
-              ) : (
-                <MessageCircle size={18} />
-              )}
-            </Person>
-          ))}
-        </section>
-      )
-    )
+  async function callFriend(uid: number) {
+    try {
+      const channelId =
+        st.dms.find((d) => d.userId === uid)?.channelId ??
+        (await api<{ channelId: number }>('dm', { userId: uid })).channelId
+      await refresh()
+      navigate(0, channelId)
+      await join({ id: channelId, name: user(uid).displayName, type: 'dm' })
+    } catch (e) {
+      fail(friendlyError(e))
+    }
   }
   const stageView = call && (
     <Voice
@@ -1505,28 +1504,25 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
     />
   )
   // What the empty place of the call and of the conversation offers. Rooms with people come first.
-  const voiceRooms: Suggestion[] = (server ? [server] : state.servers)
-    .flatMap((s) =>
-      s.channels
-        .filter((c) => c.type === 'voice')
-        .map((c) => {
-          const faces = st.users.filter((u) => u.voiceId === c.id)
-          const inside = faces.length ? faces.length + ' inside' : 'Empty'
-          return {
-            key: c.id,
-            icon: <Volume2 />,
-            name: c.name,
-            note: server ? inside : inside + ' · ' + s.name,
-            live: faces.length > 0,
-            faces,
-            onClick: () => void join(c),
-          }
-        }),
-    )
+  const voiceRooms: Suggestion[] = (server?.channels ?? [])
+    .filter((c) => c.type === 'voice')
+    .map((c) => {
+      const faces = st.users.filter((u) => u.voiceId === c.id)
+      return {
+        key: c.id,
+        icon: <Volume2 />,
+        name: c.name,
+        note: faces.length ? faces.length + ' inside' : 'Empty',
+        live: faces.length > 0,
+        faces,
+        onClick: () => void join(c),
+      }
+    })
     .sort((a, b) => b.faces.length - a.faces.length)
     .slice(0, 6)
   const newest = (a: { id: number }, b: { id: number }) =>
     Number(b.id === active?.id) - Number(a.id === active?.id) || (counts[b.id] || 0) - (counts[a.id] || 0)
+  const onlineFriends = st.friends.map(user).filter((u) => u.online)
   const textRooms: Suggestion[] = server
     ? server.channels
         .filter((c) => c.type === 'text')
@@ -1540,77 +1536,27 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           badge: <Badge n={counts[c.id]} />,
           onClick: () => navigate(server.id, c.id),
         }))
-    : [
-        {
-          key: 'friends',
-          icon: <Users />,
-          name: 'Friends',
-          note: 'Requests and friends',
-          badge: <Badge n={st.incoming.length} />,
-          onClick: () => navigate(0),
-        },
-        ...st.dms
-          .map((d) => ({ id: d.channelId, person: user(d.userId) }))
-          .filter((d) => d.person && !blocked(d.person.id))
-          .sort(newest)
-          .slice(0, 5)
-          .map((d) => ({
-            key: d.id,
-            icon: <Avatar user={d.person} size={40} />,
-            name: d.person.displayName,
-            note: d.id === active?.id ? 'Continue the conversation' : 'Direct message',
-            badge: <Badge n={counts[d.id]} />,
-            onClick: () => navigate(0, d.id),
-          })),
-      ]
-  const conversation = active ? (
-    <Chat
-      key={active.id}
-      channel={active}
-      blocked={activeDM && (blocked(activeDM.userId) ? 'self' : activeDM.readOnly ? 'other' : undefined)}
-      users={st.users}
-      members={conversationMembers(st, active.id) ?? []}
-      me={self.id}
-      peer={activeDM && st.users.find((user) => user.id === activeDM.userId)}
-      canManage={manager}
-      membersOpen={rosterOpen}
-      onMembers={toggleRoster}
-      onInvite={openInvite}
-      onCall={callActiveChannel}
-      onClose={closeChat}
-      onTyping={sendTyping}
-    />
-  ) : (
-    <main className="friends">
-      <div className="sidehead">
-        Friends
-        <button className="primary" onClick={() => open('friend')}>
-          <UserPlus size={16} />
-          Add a friend
-        </button>
-        <button
-          type="button"
-          className="tool"
-          title="Close"
-          aria-label="Close friends"
-          onClick={() => setChatOpen(false)}
-        >
-          <X />
-        </button>
-      </div>
-      {friendList(st.incoming, 'Requests')}
-      {friendList(st.friends, 'Friends')}
-      {friendList(st.outgoing, 'Sent')}
-      {!st.incoming.length && !st.friends.length && !st.outgoing.length && (
-        <section>
-          <h2>Find your friends</h2>
-          <p>Add a friend by username or select a member in your server.</p>
-        </section>
-      )}
-    </main>
-  )
+    : []
+  const conversation =
+    active && chatOpen ? (
+      <Chat
+        key={active.id}
+        channel={active}
+        blocked={activeDM && (blocked(activeDM.userId) ? 'self' : activeDM.readOnly ? 'other' : undefined)}
+        users={st.users}
+        members={conversationMembers(st, active.id) ?? []}
+        me={self.id}
+        peer={activeDM && st.users.find((user) => user.id === activeDM.userId)}
+        canManage={manager}
+        membersOpen={rosterOpen}
+        onMembers={toggleRoster}
+        onInvite={openInvite}
+        onCall={callActiveChannel}
+        onClose={closeChat}
+        onTyping={sendTyping}
+      />
+    ) : null
   const screenShareState = getFeatureState(state?.features, 'stream.screenShare')
-  const friendPassState = getFeatureState(state?.features, 'app.friendPasses')
   return (
     <FeatureProvider features={state?.features}>
       <SpotifySync
@@ -1624,55 +1570,31 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
       <div
         className="workspace"
         data-layout="dock"
+        data-space={server ? undefined : 'friends'}
         onContextMenu={showMenu}
         onKeyDown={(e) => {
           if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) showMenu(e)
         }}
       >
-        <nav className="spaces" aria-label="Servers">
-          <button
-            type="button"
-            className="tool spaces-rooms"
-            title={roomsOpen ? 'Hide rooms' : 'Show rooms'}
-            aria-label={roomsOpen ? 'Hide rooms' : 'Show rooms'}
-            aria-pressed={roomsOpen}
-            onClick={toggleRooms}
-          >
-            <PanelLeft />
-          </button>
-          <button
-            type="button"
-            className={'space' + (!server ? ' chosen' : '')}
-            title="Friends and direct messages"
-            onClick={() => navigate(0)}
-          >
-            <Users />
-            <span>Friends</span>
-            <Badge n={sum(dms) + st.incoming.length} />
-          </button>
-          {st.servers.map((s) => (
-            <button
-              type="button"
-              key={s.id}
-              className={'space' + (s === server ? ' chosen' : '') + (s.boosts?.length ? ' boosted' : '')}
-              title={s.name}
-              onClick={() => navigate(s.id)}
-            >
-              <i aria-hidden>
-                {s.name
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((w) => w[0])
-                  .join('')
-                  .toUpperCase()}
-              </i>
-              <span>{s.name}</span>
-              {s.channels.some((c) => activeVoiceIds.has(c.id)) && (
-                <em className="space-live" title="People in voice" />
-              )}
-              <Badge n={sum(s.channels)} />
-            </button>
-          ))}
+        <nav className="spaces" aria-label="Servers and friends">
+          <ServerRow current={server?.id}>
+            {st.servers.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={'space' + (s === server ? ' chosen' : '') + (s.boosts?.length ? ' boosted' : '')}
+                title={s.name}
+                onClick={() => navigate(s.id)}
+              >
+                <ServerIcon name={s.name} picture={s.picture} />
+                <span>{s.name}</span>
+                {s.channels.some((c) => activeVoiceIds.has(c.id)) && (
+                  <em className="space-live" title="People in voice" />
+                )}
+                <Badge n={sum(s.channels)} />
+              </button>
+            ))}
+          </ServerRow>
           <button
             type="button"
             className="space space-add"
@@ -1682,39 +1604,66 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
           >
             <Plus />
           </button>
+          <button
+            type="button"
+            className={'spaces-friends' + (!server ? ' chosen' : '')}
+            title="Friends and direct messages"
+            onClick={() => navigate(0)}
+          >
+            <Users />
+            <span>Friends</span>
+            {onlineFriends.length > 0 && (
+              <span className="ld-faces" aria-hidden>
+                {onlineFriends.slice(0, 3).map((u) => (
+                  <Avatar key={u.id} user={u} size={22} />
+                ))}
+              </span>
+            )}
+            <Badge n={sum(dms) + st.incoming.length} />
+          </button>
         </nav>
-        {roomsPane.mounted && (
+        {server && roomsPane.mounted && (
           <aside className="sidebar" data-leaving={roomsPane.leaving || undefined}>
             <SidebarGrip />
             <div className="sidehead">
-              <b title={server?.name} style={{ flex: 1 }}>
-                {server?.name || 'Messages'}
-              </b>
-              {server && (
+              <div
+                className="ld-switch"
+                role="group"
+                aria-label="Rooms or members"
+                data-side={dockRoster ? 'members' : 'rooms'}
+              >
                 <button
                   type="button"
-                  className="tool"
-                  title="Server settings"
-                  aria-label="Server settings"
-                  onClick={() => {
-                    setEditingId(server.id)
-                    open('editServer')
-                  }}
+                  className="ld-rooms-tab"
+                  title={server.name}
+                  aria-pressed={!dockRoster}
+                  onClick={() => showDockRoster(false)}
                 >
-                  <Settings />
+                  <span>{server.name}</span>
                 </button>
-              )}
-              <button
-                className="tool"
-                title={server ? 'Invite friends' : 'Add a friend'}
-                onClick={() => open(server ? 'invite' : 'friend')}
-              >
-                <UserPlus />
-              </button>
+                <button
+                  type="button"
+                  className="ld-members-tab"
+                  aria-pressed={dockRoster}
+                  onClick={() => showDockRoster(true)}
+                >
+                  <span>Members</span>
+                  {onlineMembers.length > 0 && (
+                    <em className="ld-online-count" title={`${onlineMembers.length} online`}>
+                      {onlineMembers.length}
+                    </em>
+                  )}
+                </button>
+              </div>
             </div>
-            <div className="channels" key={server?.id ?? 0}>
-              {server ? (
-                <>
+            <div className="ld-views" data-members={dockRoster || undefined}>
+              <div className="ld-rooms-view" inert={dockRoster}>
+                <div className="channels" key={server.id}>
+                  {server.bio && (
+                    <p className="ld-server-bio" dir="auto" title={server.bio}>
+                      {server.bio}
+                    </p>
+                  )}
                   {(['text', 'voice'] as const).map((type) => (
                     <section key={type}>
                       <h4>
@@ -1792,41 +1741,66 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                         ))}
                     </section>
                   ))}
-                </>
-              ) : (
-                <>
-                  <button
-                    className={'channel' + (!active && !watch ? ' current' : '')}
-                    onClick={() => navigate(0)}
-                  >
-                    <Users />
-                    Friends
-                    <Badge n={st.incoming.length} />
-                  </button>
-                  <h4>Direct messages</h4>
-                  {st.dms.map((d) => (
-                    <Person
-                      user={user(d.userId)}
-                      speaking={isSpeaking(user(d.userId))}
-                      key={d.channelId}
-                      click={openDMByUser}
-                      active={active?.id === d.channelId && !watch}
-                      sub={blocked(d.userId) ? 'Blocked' : undefined}
-                      blocked={blocked(d.userId)}
-                    >
-                      {blocked(d.userId) ? (
-                        <Ban size={15} className="blocked-mark" aria-label="Blocked" />
-                      ) : (
-                        <Badge n={counts[d.channelId]} />
-                      )}
-                    </Person>
-                  ))}
-                  {!dms.length && <p>Open a member’s profile to start a conversation.</p>}
-                </>
+                </div>
+              </div>
+              {rosterPane.mounted && (
+                <div className="roster" data-leaving={rosterPane.leaving || undefined}>
+                  {[true, false].map((flag) => {
+                    const users = server.members.map((m) => user(m.userId)).filter((u) => u.online === flag)
+                    return (
+                      users.length > 0 && (
+                        <section key={String(flag)}>
+                          <h4>
+                            {flag ? 'Online' : 'Offline'} · {users.length}
+                          </h4>
+                          {users.map((u) => (
+                            <Person
+                              key={u.id}
+                              user={u}
+                              showWave
+                              muted={isMuted(u)}
+                              speaking={isSpeaking(u)}
+                              click={openPerson}
+                            >
+                              <RoleBadge role={u.role} compact />
+                              {server.boosts?.includes(u.id) && (
+                                <Gem size={14} color="#f0aaff" aria-label="Server booster" />
+                              )}
+                              {role(u.id) === 'owner' ? (
+                                <Crown color="#f9ce81" size={16} />
+                              ) : role(u.id) === 'admin' ? (
+                                <Shield size={16} />
+                              ) : null}
+                            </Person>
+                          ))}
+                        </section>
+                      )
+                    )
+                  })}
+                </div>
               )}
+            </div>
+            <div className="ld-server-tools">
+              <button type="button" title="Invite friends" aria-label="Invite friends" onClick={openInvite}>
+                <UserPlus />
+                Invite
+              </button>
+              <button
+                type="button"
+                aria-label="Server settings"
+                title="Server settings"
+                onClick={() => {
+                  setEditingId(server.id)
+                  open('editServer')
+                }}
+              >
+                <Settings />
+                Settings
+              </button>
             </div>
           </aside>
         )}
+        {server && <RoomsHandle open={roomsOpen} onToggle={toggleRooms} />}
         <div className="body">
           <EncryptionNotice username={self.username} />
           {activeAnnouncement && (
@@ -1908,85 +1882,73 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             <div className="strip">Joining voice…</div>
           </Slot>
           <div className="ld-panes">
-            <section className="ld-pane ld-stage-pane" aria-label="Call stage">
-              {stageView ?? (
-                <PaneHome
-                  key={server?.id ?? 0}
-                  icon={<Volume2 />}
-                  title="Join a voice room"
-                  text={voiceRooms.length ? 'The call opens here' : 'There are no voice rooms here yet'}
-                  items={voiceRooms}
-                >
-                  {server && manager && !voiceRooms.length && (
-                    <button type="button" className="ld-home-new" onClick={() => open('createChannel', 2)}>
-                      <Plus size={16} />
-                      Create a voice room
-                    </button>
-                  )}
-                </PaneHome>
-              )}
+            {/* In Friends nothing waits empty: the call and the conversation open beside the friends. */}
+            {!server && (
+              <Friends
+                state={st}
+                counts={counts}
+                current={conversation && !watch ? activeDM?.userId : undefined}
+                isBlocked={blocked}
+                isSpeaking={isSpeaking}
+                onMessage={(uid) => {
+                  if (st.dms.some((d) => d.userId === uid)) openDMByUser(uid)
+                  else void action('dm', { userId: uid })
+                }}
+                onCall={(uid) => void callFriend(uid)}
+                onProfile={openPerson}
+                onAdd={() => open('friend')}
+                onAccept={(u) => void action('friend', { username: u.username })}
+                onRemove={(uid) => void action('unfriend', { userId: uid })}
+              />
+            )}
+            <section
+              className="ld-pane ld-stage-pane"
+              aria-label="Call stage"
+              data-shut={(!server && !stageView) || undefined}
+            >
+              {stageView ??
+                (server && (
+                  <PaneHome
+                    key={server.id}
+                    icon={<Volume2 />}
+                    title="Join a voice room"
+                    text={voiceRooms.length ? 'The call opens here' : 'There are no voice rooms here yet'}
+                    items={voiceRooms}
+                  >
+                    {manager && !voiceRooms.length && (
+                      <button type="button" className="ld-home-new" onClick={() => open('createChannel', 2)}>
+                        <Plus size={16} />
+                        Create a voice room
+                      </button>
+                    )}
+                  </PaneHome>
+                ))}
             </section>
-            <section className="ld-pane ld-chat-pane" aria-label="Conversation">
-              {chatOpen ? (
-                conversation
-              ) : (
-                <PaneHome
-                  key={'c' + (server?.id ?? 0)}
-                  icon={<MessageCircle />}
-                  title={server ? 'Open a room' : 'Open a conversation'}
-                  text={textRooms.length ? 'Your messages open here' : 'There are no rooms here yet'}
-                  items={textRooms}
-                >
-                  {server && manager && !textRooms.length && (
-                    <button type="button" className="ld-home-new" onClick={() => open('createChannel', 1)}>
-                      <Plus size={16} />
-                      Create a room
-                    </button>
-                  )}
-                </PaneHome>
-              )}
+            <section
+              className="ld-pane ld-chat-pane"
+              aria-label="Conversation"
+              data-shut={(!server && !conversation) || undefined}
+            >
+              {conversation ??
+                (server && (
+                  <PaneHome
+                    key={'c' + server.id}
+                    icon={<MessageCircle />}
+                    title="Open a room"
+                    text={textRooms.length ? 'Your messages open here' : 'There are no rooms here yet'}
+                    items={textRooms}
+                  >
+                    {manager && !textRooms.length && (
+                      <button type="button" className="ld-home-new" onClick={() => open('createChannel', 1)}>
+                        <Plus size={16} />
+                        Create a room
+                      </button>
+                    )}
+                  </PaneHome>
+                ))}
             </section>
           </div>
         </div>
-        {server && rosterPane.mounted && (
-          <aside className="roster" data-leaving={rosterPane.leaving || undefined}>
-            <div className="sidehead">
-              <span>Members · {server.members.length}</span>
-            </div>
-            {[true, false].map((flag) => {
-              const users = server.members.map((m) => user(m.userId)).filter((u) => u.online === flag)
-              return (
-                users.length > 0 && (
-                  <section key={String(flag)}>
-                    <h4>
-                      {flag ? 'Online' : 'Offline'} · {users.length}
-                    </h4>
-                    {users.map((u) => (
-                      <Person
-                        key={u.id}
-                        user={u}
-                        showWave
-                        muted={isMuted(u)}
-                        speaking={isSpeaking(u)}
-                        click={openPerson}
-                      >
-                        <RoleBadge role={u.role} compact />
-                        {server.boosts?.includes(u.id) && (
-                          <Gem size={14} color="#f0aaff" aria-label="Server booster" />
-                        )}
-                        {role(u.id) === 'owner' ? (
-                          <Crown color="#f9ce81" size={16} />
-                        ) : role(u.id) === 'admin' ? (
-                          <Shield size={16} />
-                        ) : null}
-                      </Person>
-                    ))}
-                  </section>
-                )
-              )
-            })}
-          </aside>
-        )}
         <footer className="ld-dock" aria-label="Your status and call" data-line={lineState}>
           <StatusLine state={lineState} radius={22} />
           <div className="ld-self">
@@ -2086,33 +2048,7 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
               </>
             </Slot>
           </div>
-          <div className="ld-right">
-            {server && (
-              <button
-                type="button"
-                className="ld-people"
-                title="Members"
-                aria-pressed={rosterOpen}
-                onClick={toggleRoster}
-              >
-                <span className="ld-faces">
-                  {onlineMembers.slice(0, 4).map((u) => (
-                    <Avatar key={u.id} user={u} size={24} />
-                  ))}
-                </span>
-                <span>{onlineMembers.length} online</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="tool"
-              title="Settings"
-              aria-label="Settings"
-              onClick={() => openSettings('account')}
-            >
-              <Settings />
-            </button>
-          </div>
+          <div className="ld-right"></div>
         </footer>
         {channelMenu && menuChannel && server && (
           <ChannelMenu
@@ -2201,17 +2137,13 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             key={view.id}
             user={view}
             own={view.id === self.id}
+            docked={panel === 'profile'}
             startEditing={editProfile}
             serverName={member ? profileRoom?.name : undefined}
             hasOverride={!!member?.look}
             scope={profileScope}
             onScope={setScope}
             onClose={() => modal(null)}
-            canGrant={st.ownerId === self.id && view.id !== self.id}
-            onGrant={async (vip) => {
-              await api('vip', { userId: view.id, vip })
-              await refresh()
-            }}
             onSave={async (look) => {
               await api('profile', {
                 ...look,
@@ -2228,16 +2160,6 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                   <Settings size={16} />
                   Settings
                 </button>
-                {st.passUntil && (
-                  <small>VIP until {new Date(st.passUntil).toLocaleDateString('en-US')}</small>
-                )}
-                {st.canShare && friendPassState !== 'hidden' && (
-                  <small className="pass-info">
-                    {friendPassState === 'enabled'
-                      ? `${3 - (st.passes?.length ?? 0)} of 3 VIP passes available. Open a friend's profile to share one for 14 days. A friend can get one pass every 90 days.`
-                      : featureMessage(friendPassState, 'VIP friend passes')}
-                  </small>
-                )}
               </>
             ) : (
               target && (
@@ -2274,103 +2196,87 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                           : 'Remove friend'}
                     </button>
                   )}
-                  {profileRoom === server && owner && role(target.id) && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() =>
-                        action('role', {
-                          serverId: server!.id,
-                          userId: target.id,
-                          role: role(target.id) === 'admin' ? 'member' : 'admin',
-                        })
-                      }
-                    >
-                      {role(target.id) === 'admin' ? 'Remove admin role' : 'Make admin'}
-                    </button>
-                  )}
-                  {profileRoom === server &&
-                    manager &&
-                    role(target.id) &&
-                    (owner || role(target.id) === 'member') && (
-                      <button
-                        type="button"
-                        className="secondary danger"
-                        onClick={() => open('kick', target.id)}
-                      >
-                        Remove from server
-                      </button>
-                    )}
-
-                  {st.canShare &&
-                    friendPassState !== 'hidden' &&
-                    (st.passes?.some((p) => p.userId === target.id) ||
-                      (st.friends.includes(target.id) && !target.vip)) && (
+                  {/* Managing and blocking stay apart from the friendly actions. */}
+                  <div className="pc-manage">
+                    {profileRoom === server && owner && role(target.id) && (
                       <button
                         type="button"
                         className="secondary"
-                        disabled={!target.vip && friendPassState !== 'enabled'}
-                        title={
-                          !target.vip && friendPassState !== 'enabled'
-                            ? featureMessage(friendPassState, 'VIP friend passes')
-                            : undefined
+                        onClick={() =>
+                          action('role', {
+                            serverId: server!.id,
+                            userId: target.id,
+                            role: role(target.id) === 'admin' ? 'member' : 'admin',
+                          })
                         }
-                        onClick={() => action('pass', { userId: target.id, revoke: !!target.vip })}
                       >
-                        {!target.vip && friendPassState === 'locked' ? (
-                          <LockKeyhole size={15} />
-                        ) : !target.vip && friendPassState === 'disabled' ? (
-                          <Ban size={15} />
-                        ) : (
-                          <Gem size={15} />
-                        )}
-                        {target.vip
-                          ? 'Reclaim pass'
-                          : friendPassState === 'disabled'
-                            ? 'Unavailable'
-                            : 'Give 14-day VIP pass'}
+                        <Shield size={15} />
+                        {role(target.id) === 'admin' ? 'Remove admin role' : 'Make admin'}
                       </button>
                     )}
-                  {blocked(target.id) === true && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => action('block', { userId: target.id, block: false })}
-                    >
-                      <Ban size={15} />
-                      Unblock
-                    </button>
-                  )}
-                  {blocked(target.id) === false &&
-                    (confirm === 'block' ? (
-                      <div className="block-confirm" role="group" aria-label={'Block ' + target.displayName}>
-                        <p>
-                          Block {target.displayName}? They can’t message you, call you or send you friend
-                          requests, and any friendship between you ends.
-                        </p>
-                        <button
-                          type="button"
-                          className="secondary"
-                          autoFocus
-                          onClick={() => setConfirm(undefined)}
-                        >
-                          Cancel
-                        </button>
+                    {profileRoom === server &&
+                      manager &&
+                      role(target.id) &&
+                      (owner || role(target.id) === 'member') && (
                         <button
                           type="button"
                           className="secondary danger"
-                          onClick={() => action('block', { userId: target.id, block: true })}
+                          onClick={() => open('kick', target.id)}
+                        >
+                          <X size={15} />
+                          Remove from server
+                        </button>
+                      )}
+
+                    {blocked(target.id) === true && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => action('block', { userId: target.id, block: false })}
+                      >
+                        <Ban size={15} />
+                        Unblock
+                      </button>
+                    )}
+                    {blocked(target.id) === false &&
+                      (confirm === 'block' ? (
+                        <div
+                          className="block-confirm"
+                          role="group"
+                          aria-label={'Block ' + target.displayName}
+                        >
+                          <p>
+                            Block {target.displayName}? They can’t message you, call you or send you friend
+                            requests, and any friendship between you ends.
+                          </p>
+                          <button
+                            type="button"
+                            className="secondary"
+                            autoFocus
+                            onClick={() => setConfirm(undefined)}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary danger"
+                            onClick={() => action('block', { userId: target.id, block: true })}
+                          >
+                            <Ban size={15} />
+                            Block
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="secondary danger"
+                          onClick={() => setConfirm('block')}
                         >
                           <Ban size={15} />
                           Block
                         </button>
-                      </div>
-                    ) : (
-                      <button type="button" className="secondary danger" onClick={() => setConfirm('block')}>
-                        <Ban size={15} />
-                        Block
-                      </button>
-                    ))}
+                      ))}
+                  </div>
                   {formError && <p role="alert">{formError}</p>}
                 </>
               )
@@ -2408,77 +2314,162 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
             }}
           >
             <form
-              className={panel === 'editChannel' ? 'panel ch-editor' : 'panel'}
+              className="pu"
               role="dialog"
               aria-modal
               aria-label={panelTitle || ''}
-              key={panel}
+              data-danger={
+                panel === 'kick' || panel === 'logout' || confirm === 'deleteChannel' ? '' : undefined
+              }
+              key={panel === 'join' ? 'new' : panel}
               onSubmit={submit}
             >
-              <div className="panelhead">
-                <h2>{panelTitle}</h2>
-                <button type="button" className="tool" disabled={busy} onClick={() => modal(null)}>
+              <header>
+                {panel === 'invite' && server ? (
+                  <ServerIcon name={server.name} picture={server.picture} />
+                ) : panel === 'kick' && target ? (
+                  <Avatar user={target} size={44} />
+                ) : (
+                  <span aria-hidden className="pu-icon">
+                    {confirm === 'deleteChannel' ? (
+                      <Trash2 />
+                    ) : panel === 'logout' ? (
+                      <LogOut />
+                    ) : panel === 'friend' ? (
+                      <UserPlus />
+                    ) : panel === 'editChannel' && edited?.type === 'voice' ? (
+                      <Volume2 />
+                    ) : panel === 'new' || panel === 'join' ? (
+                      <Plus />
+                    ) : (
+                      <Hash />
+                    )}
+                  </span>
+                )}
+                <div>
+                  <h2>{panel === 'editChannel' && !confirm ? edited?.name : panelTitle}</h2>
+                  <p>
+                    {panel === 'kick'
+                      ? target?.displayName
+                      : panel === 'logout'
+                        ? '@' + self.username
+                        : panel === 'friend'
+                          ? 'Use the name they sign in with'
+                          : panel === 'new'
+                            ? 'A place for your group'
+                            : panel === 'join'
+                              ? 'With a code from someone inside'
+                              : panel === 'editChannel' && edited
+                                ? confirm
+                                  ? edited.name
+                                  : (edited.type === 'voice' ? 'Voice room · ' : 'Text channel · ') +
+                                    server?.name
+                                : server?.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="tool"
+                  title="Close"
+                  disabled={busy}
+                  onClick={() => modal(null)}
+                >
                   <X />
                 </button>
-              </div>
+              </header>
+              {(panel === 'new' || panel === 'join') && (
+                <nav
+                  className="sq-tabs"
+                  style={{ '--sq-tabs': 2, '--sq-tab': panel === 'join' ? 1 : 0 } as CSSProperties}
+                >
+                  {(['new', 'join'] as const).map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      disabled={busy}
+                      aria-current={panel === kind || undefined}
+                      onClick={() => open(kind)}
+                    >
+                      {kind === 'new' ? 'Create new' : 'Join with a code'}
+                    </button>
+                  ))}
+                </nav>
+              )}
               <fieldset disabled={busy}>
                 {panel === 'invite' && server && (
                   <>
-                    <p>
-                      Share this code with friends you want in <b>{server.name}</b>. They can use it to join
-                      this server.
-                    </p>
-                    <input readOnly value={server.invite} onClick={(e) => e.currentTarget.select()} />
-                    <button className="primary">
-                      {copied ? (
-                        <>
-                          <Check size={18} />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={18} />
-                          Copy invite code
-                        </>
-                      )}
-                    </button>
+                    <div className="pu-body">
+                      <input
+                        readOnly
+                        className="pu-code"
+                        aria-label="Invite code"
+                        value={server.invite}
+                        onClick={(e) => e.currentTarget.select()}
+                      />
+                    </div>
+                    <footer>
+                      <span>Anyone with this code can join.</span>
+                      <button className="primary">
+                        {copied ? <Check /> : <Copy />}
+                        {copied ? 'Copied' : 'Copy invite code'}
+                      </button>
+                    </footer>
                   </>
                 )}
                 {panel === 'new' && (
                   <>
-                    <label>
-                      Server name
-                      <input autoFocus name="name" required maxLength={48} placeholder="Friday night" />
-                    </label>
-                    <button className="primary">Create server</button>
-                    <button type="button" className="secondary" onClick={() => open('join')}>
-                      Join with an invite code
-                    </button>
+                    <div className="pu-body">
+                      <label>
+                        Server name
+                        <input autoFocus name="name" required maxLength={48} placeholder="Friday night" />
+                      </label>
+                    </div>
+                    <footer>
+                      <span>You can invite friends next.</span>
+                      <button className="primary">Create server</button>
+                    </footer>
                   </>
                 )}
                 {panel === 'join' && (
                   <>
-                    <label>
-                      Invite code
-                      <input name="invite" required autoFocus />
-                    </label>
-                    <button className="primary">Join server</button>
+                    <div className="pu-body">
+                      <label>
+                        Invite code
+                        <input name="invite" required autoFocus placeholder="Paste the code" />
+                      </label>
+                    </div>
+                    <footer>
+                      <span />
+                      <button className="primary">Join server</button>
+                    </footer>
                   </>
                 )}
                 {panel === 'createChannel' && (
                   <>
-                    <label>
-                      Channel name
-                      <input autoFocus name="name" required maxLength={48} />
-                    </label>
-                    <label>
-                      Channel type
-                      <select name="type" defaultValue={person === 2 ? 'voice' : 'text'}>
-                        <option value="text">Text</option>
-                        <option value="voice">Voice & video</option>
-                      </select>
-                    </label>
-                    <button className="primary">Create channel</button>
+                    <div className="pu-body">
+                      <div className="pu-kinds" role="radiogroup" aria-label="Channel type">
+                        <label>
+                          <input type="radio" name="type" value="text" defaultChecked={person !== 2} />
+                          <Hash />
+                          <strong>Text</strong>
+                          <small>Messages and files</small>
+                        </label>
+                        <label>
+                          <input type="radio" name="type" value="voice" defaultChecked={person === 2} />
+                          <Volume2 />
+                          <strong>Voice & video</strong>
+                          <small>Calls and screen sharing</small>
+                        </label>
+                      </div>
+                      <label>
+                        Channel name
+                        <input autoFocus name="name" required maxLength={48} />
+                      </label>
+                    </div>
+                    <footer>
+                      <span />
+                      <button className="primary">Create channel</button>
+                    </footer>
                   </>
                 )}
                 {panel === 'editChannel' && edited && server && (
@@ -2497,27 +2488,38 @@ export default function Workspace({ token, logout }: { token: string; logout: ()
                     audioSettings={audioSettings}
                   />
                 )}
-                {panel === 'logout' && (
-                  <>
-                    <p>You’ll need your username and password to sign back in.</p>
-                    <button className="primary">Sign out</button>
-                  </>
-                )}
                 {panel === 'friend' && (
                   <>
-                    <label>
-                      Username
-                      <input name="username" required autoFocus placeholder="Enter their username" />
-                    </label>
-                    <button className="primary">Send friend request</button>
+                    <div className="pu-body">
+                      <label>
+                        Username
+                        <input name="username" required autoFocus placeholder="Enter their username" />
+                      </label>
+                    </div>
+                    <footer>
+                      <span>They have to accept it first.</span>
+                      <button className="primary">Send friend request</button>
+                    </footer>
                   </>
                 )}
-                {panel === 'kick' && (
+                {(panel === 'kick' || panel === 'logout') && (
                   <>
-                    <p>
-                      Remove {target?.displayName} from {server?.name}? The current invite will be replaced.
-                    </p>
-                    <button className="primary">Remove member</button>
+                    <div className="pu-body">
+                      <p>
+                        {panel === 'kick'
+                          ? `They leave ${server?.name}, and the current invite code is replaced.`
+                          : 'You’ll need your username and password to sign back in.'}
+                      </p>
+                    </div>
+                    <footer>
+                      <span />
+                      <button type="button" className="secondary" autoFocus onClick={() => modal(null)}>
+                        Cancel
+                      </button>
+                      <button className="primary danger-fill">
+                        {panel === 'kick' ? 'Remove member' : 'Sign out'}
+                      </button>
+                    </footer>
                   </>
                 )}
                 {formError && <p role="alert">{formError}</p>}

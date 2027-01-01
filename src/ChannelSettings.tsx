@@ -1,4 +1,4 @@
-import { Mic, Trash2, Hash, Volume2 } from 'lucide-react'
+import { BellOff, ChevronRight, Mic, Trash2 } from 'lucide-react'
 import type { Channel, Server } from './model'
 import { voiceRates } from './ServerSettings'
 import { FeatureNotice, optionLabel, useFeature } from './FeatureGate'
@@ -31,34 +31,29 @@ export function ChannelSettings({
     <>
       {confirming && (
         <>
-          <p>
-            Delete <b>{(edited.type === 'text' ? '#' : '') + edited.name}</b>?{' '}
-            {edited.type === 'voice'
-              ? 'Anyone in it is disconnected.'
-              : 'Its messages, pins and files are deleted for everyone.'}{' '}
-            This can’t be undone.
-          </p>
-          <button type="button" className="primary danger-fill" onClick={remove}>
-            <Trash2 size={17} />
-            {busy ? 'Deleting…' : 'Delete channel'}
-          </button>
-          <button type="button" className="secondary" autoFocus onClick={() => confirmDelete(false)}>
-            Cancel
-          </button>
+          <div className="pu-body">
+            <p>
+              {edited.type === 'voice'
+                ? 'Anyone in it is disconnected.'
+                : 'Its messages, pins and files are deleted for everyone.'}{' '}
+              This can’t be undone.
+            </p>
+          </div>
+          <footer>
+            <span />
+            <button type="button" className="secondary" autoFocus onClick={() => confirmDelete(false)}>
+              Cancel
+            </button>
+            <button type="button" className="primary danger-fill" onClick={remove}>
+              <Trash2 />
+              {busy ? 'Deleting…' : 'Delete channel'}
+            </button>
+          </footer>
         </>
       )}
 
       <div hidden={confirming}>
-        <div className="ch-preview">
-          {edited.type === 'voice' ? <Volume2 /> : <Hash />}
-          <div>
-            <small>
-              {server.name} · {edited.type} channel
-            </small>
-            <strong>{edited.name}</strong>
-          </div>
-        </div>
-        <div className="ch-fields">
+        <div className="pu-body">
           <label>
             Channel name
             <input
@@ -100,38 +95,41 @@ export function ChannelSettings({
               {highVoiceState !== 'enabled' && highVoiceState !== 'hidden' && (
                 <FeatureNotice state={highVoiceState} label="High voice bitrate (128–256 kbps)" />
               )}
-              <p>Higher bitrates use more data for clearer voice.</p>
+              <p className="pu-note">Higher bitrates use more data for clearer voice.</p>
+              <button type="button" className="pu-row" onClick={audioSettings}>
+                <Mic />
+                <span>Microphone and speakers</span>
+                <ChevronRight />
+              </button>
             </>
           ) : (
-            <label>
+            <label className="pu-row">
+              <BellOff />
+              <span>Mute desktop alerts for this channel</span>
               <input
                 name="silentChannel"
                 type="checkbox"
                 defaultChecked={localStorage.getItem('silent:' + me + ':' + edited.id) === 'true'}
-              />{' '}
-              Mute desktop alerts for this channel
+              />
             </label>
           )}
+          {manager && lastText && <p className="pu-note">A server needs at least one text channel.</p>}
         </div>
-        <button className="primary">{manager || edited.type === 'text' ? 'Save changes' : 'Done'}</button>
-        {edited.type === 'voice' && (
-          <button className="secondary" type="button" onClick={audioSettings}>
-            <Mic size={16} />
-            Microphone and speakers
-          </button>
-        )}
-        {manager && (
-          <button
-            className="secondary danger"
-            type="button"
-            disabled={lastText}
-            onClick={() => confirmDelete(true)}
-          >
-            <Trash2 size={16} />
-            Delete channel
-          </button>
-        )}
-        {manager && lastText && <p className="panel-note">A server needs at least one text channel.</p>}
+        <footer>
+          {manager && (
+            <button
+              type="button"
+              className="pu-delete"
+              disabled={lastText}
+              onClick={() => confirmDelete(true)}
+            >
+              <Trash2 />
+              Delete channel
+            </button>
+          )}
+          <span />
+          <button className="primary">{manager || edited.type === 'text' ? 'Save changes' : 'Done'}</button>
+        </footer>
       </div>
     </>
   )

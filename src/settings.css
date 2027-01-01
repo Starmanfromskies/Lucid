@@ -2,14 +2,28 @@
    under the panels (z-index 100) and dialogs it can open, such as the profile editor. */
 .st-page {
   --st-base: var(--tone, #141519);
-  --st-card: color-mix(in srgb, var(--st-base), white 3.5%);
+  --st-panel: color-mix(in srgb, var(--st-base), white 2.5%);
+  --st-card: color-mix(in srgb, var(--st-base), white 6%);
   --st-field: color-mix(in srgb, var(--st-base), black 18%);
   --st-line: #ffffff12;
   position: fixed;
   inset: 36px 0 0;
   z-index: 90;
   display: flex;
-  background: var(--st-base);
+  gap: 10px;
+  padding: 8px 12px 12px;
+  background:
+    radial-gradient(
+      ellipse 70% 55% at 12% 0%,
+      color-mix(in srgb, var(--green) 9%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 50% at 100% 100%,
+      color-mix(in srgb, var(--glow, var(--green)) var(--glow-share, 6%), transparent),
+      transparent 70%
+    ),
+    var(--tone, #121317);
   color: #f1f2f5;
   animation: st-enter 0.18s ease-out;
 }
@@ -19,46 +33,75 @@
     transform: scale(0.985);
   }
 }
+/* Two floating panels, like the main window. */
+.st-nav,
+.st-body {
+  background: var(--st-panel);
+  border: 1px solid #ffffff14;
+  border-radius: 18px;
+  box-shadow: 0 12px 32px #0005;
+}
 .st-nav {
-  width: clamp(216px, 21vw, 260px);
+  width: 236px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 22px 12px 14px;
+  padding: 18px 10px 14px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  background: color-mix(in srgb, var(--st-base), white 2.5%);
-  border-right: 1px solid var(--line);
+  scrollbar-width: none;
   user-select: none;
 }
 .st-nav h1 {
-  margin: 0 10px 12px;
-  font-size: 19px;
-  font-weight: 680;
-  letter-spacing: -0.04em;
+  margin: 0 10px 14px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.st-me {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 16px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #ffffff09;
+}
+.st-me > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.st-me :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-me b {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.st-me small {
+  color: var(--quiet);
+  font-size: 12px;
 }
 .st-group + .st-group {
   margin-top: 14px;
 }
 .st-group h4 {
-  margin: 0 0 4px;
+  margin: 0 0 5px;
   padding: 0 10px;
-  font-size: 11px;
-  font-weight: 630;
-  text-transform: uppercase;
-  letter-spacing: 0.055em;
+  font-size: 12.5px;
+  font-weight: 560;
   color: #9699a6;
 }
 .st-tab {
   width: 100%;
   justify-content: flex-start;
   gap: 11px;
-  padding: 9px 10px;
+  padding: 9px 12px;
   margin: 1px 0;
-  border-radius: 9px;
-  font-size: 14px;
-  font-weight: 520;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 560;
   color: #b6b9c3;
   text-align: left;
 }
@@ -71,11 +114,11 @@
   color: #fff;
 }
 .st-tab[aria-current='page'] {
-  background: color-mix(in srgb, var(--green) 13%, transparent);
-  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: #fff;
 }
 .st-tab[aria-current='page'] svg {
-  color: inherit;
+  color: var(--green);
 }
 .st-nav-foot {
   margin: auto 10px 0;
@@ -85,18 +128,19 @@
 }
 .st-main {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding-right: 58px;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
 }
 .st-content {
-  max-width: 740px;
+  max-width: 732px;
   margin: 0 auto;
-  padding: 30px 36px 56px;
+  padding: 22px 24px 32px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 22px;
   animation: st-section 0.2s ease-out;
 }
 @keyframes st-section {
@@ -105,68 +149,94 @@
     transform: translateY(5px);
   }
 }
+.st-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .st-head {
-  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex-shrink: 0;
+  padding: 16px 16px 15px 22px;
+  border-bottom: 1px solid var(--st-line);
+  background: radial-gradient(
+    ellipse 320px 110px at 0% 0%,
+    color-mix(in srgb, var(--green) 10%, transparent),
+    transparent
+  );
+}
+.st-head-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+  color: var(--green);
+}
+.st-head-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.st-head > div {
+  flex: 1;
+  min-width: 0;
 }
 .st-head h2 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 680;
-  letter-spacing: -0.04em;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 .st-head p {
-  margin: 6px 0 0;
-  font-size: 13px;
+  margin: 1px 0 0;
+  font-size: 12.5px;
   color: var(--quiet);
   line-height: 1.5;
 }
 .st-close {
-  position: absolute;
-  top: 22px;
-  right: 18px;
-  flex-direction: column;
-  gap: 4px;
-  color: #a6a8b2;
-  font-size: 10px;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 12px;
+  color: #b4b7c1;
+}
+.st-close kbd {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ffffff12;
+  font: inherit;
+  font-size: 10.5px;
   font-weight: 650;
-  letter-spacing: 0.04em;
 }
 .st-close svg {
-  width: 36px;
-  height: 36px;
-  padding: 8px;
-  border-radius: 50%;
-  border: 1.5px solid #ffffff2c;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
+  width: 18px;
+  height: 18px;
 }
 .st-close:hover {
-  color: #fff;
-}
-.st-close:hover svg {
   background: #ffffff12;
-  border-color: #ffffff55;
-}
-.st-close:focus-visible {
-  outline: none;
-}
-.st-close:focus-visible svg {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
+  color: #fff;
 }
 
 /* Cards, rows and controls */
 .st-card {
   background: var(--st-card);
-  border: 1px solid var(--st-line);
-  border-radius: 14px;
-  padding: 6px 18px;
+  border-radius: 16px;
+  padding: 4px 18px;
   min-width: 0;
 }
-.st-card:has(> .st-card-head),
-.st-form {
-  padding-top: 16px;
+.st-section {
+  min-width: 0;
+}
+.st-form > .st-card,
+.st-card:has(> .st-card-text:first-child, > .en-settings) {
+  padding-top: 15px;
   padding-bottom: 16px;
 }
 .st-card-head {
@@ -174,14 +244,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
-  min-height: 26px;
+  margin: 0 4px 8px;
+  min-height: 22px;
 }
 .st-card-head h3 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  color: #a9abb8;
+  font-size: 12.5px;
+  font-weight: 620;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -212,8 +282,8 @@
 .st-sounds select {
   padding: 8px;
   border: 1px solid var(--st-line);
-  border-radius: 9px;
-  background: var(--sf-2, #17181d);
+  border-radius: 11px;
+  background: var(--st-field);
   color: #eef0f4;
   font-size: 13px;
 }
@@ -290,7 +360,7 @@
 }
 .st-switch[aria-checked='true'] i {
   transform: translateX(18px);
-  background: #fff;
+  background: var(--sf-0, #141519);
 }
 .st-switch:focus-visible {
   outline-offset: 2px;
@@ -298,7 +368,7 @@
 .st-button {
   flex-shrink: 0;
   padding: 9px 14px;
-  border-radius: 9px;
+  border-radius: 11px;
   font-size: 13px;
   font-weight: 620;
   background: #ffffff12;
@@ -448,34 +518,6 @@
   color: var(--quiet);
   font-size: 13px;
 }
-.st-facts {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.st-facts div {
-  padding: 12px 0;
-  min-width: 0;
-}
-.st-facts div + div {
-  padding-left: 18px;
-  border-left: 1px solid var(--st-line);
-}
-.st-facts dt {
-  font-size: 11px;
-  font-weight: 630;
-  text-transform: uppercase;
-  letter-spacing: 0.055em;
-  color: #9699a6;
-}
-.st-facts dd {
-  margin: 5px 0 0;
-  font-size: 14px;
-  font-weight: 540;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .st-form .st-row {
   margin-bottom: 10px;
 }
@@ -491,9 +533,9 @@
   display: block;
   width: 100%;
   margin-top: 7px;
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid #ffffff1f;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid #ffffff1c;
   background: var(--st-field);
   font-size: 14px;
   font-weight: 450;
@@ -532,76 +574,6 @@
   grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
   gap: 22px;
   align-items: start;
-}
-.st-profile-card {
-  border-radius: 18px;
-  overflow: hidden;
-  isolation: isolate;
-  padding: 1px;
-  background: linear-gradient(
-    165deg,
-    var(--pc-accent),
-    var(--pc-base) 58%,
-    color-mix(in srgb, var(--pc-accent) 32%, transparent)
-  );
-  box-shadow: 0 18px 46px #0005;
-}
-.st-profile-cover.pc-cover {
-  position: relative;
-  aspect-ratio: 3.1/1;
-  overflow: hidden;
-  border-radius: 17px 17px 0 0;
-  background: linear-gradient(140deg, var(--pc-base), var(--pc-accent));
-}
-.st-profile-body {
-  position: relative;
-  display: grid;
-  gap: 4px;
-  padding: 0 18px 18px;
-  border-radius: 0 0 17px 17px;
-  background: linear-gradient(
-    148deg,
-    color-mix(in srgb, var(--pc-base) 52%, var(--sf-2, #14151e)),
-    var(--sf-2, #14151e)
-  );
-  min-width: 0;
-}
-.st-profile-avatar {
-  display: flex;
-  margin-top: -42px;
-  margin-bottom: 6px;
-  width: max-content;
-  border-radius: 50%;
-  box-shadow: 0 0 0 5px var(--sf-2, #17181f);
-}
-.st-profile-name {
-  font-size: 19px;
-  font-weight: 680;
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-}
-.st-profile-body small {
-  color: #c3c5ce;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.st-profile-body p {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.st-profile-status {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #ffffff0f;
-  color: #e9eaf0;
-}
-.st-profile-bio {
-  color: #d3d5dd;
-  max-height: 9em;
-  overflow: hidden;
 }
 .st-profile-side h3 {
   margin: 4px 0 8px;
@@ -666,7 +638,7 @@
 /* Notifications */
 .st-channel-lists {
   display: grid;
-  gap: 16px;
+  gap: 22px;
   transition: opacity 0.15s;
 }
 .st-channel-lists.dimmed {
@@ -1122,11 +1094,8 @@
 
 /* Narrow windows: the minimum is 1000 × 660. */
 @media (max-width: 1120px) {
-  .st-main {
-    padding-right: 52px;
-  }
-  .st-content {
-    padding: 26px 26px 48px;
+  .st-nav {
+    width: 214px;
   }
   .st-profile {
     grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
@@ -1134,7 +1103,10 @@
 }
 @media (max-height: 720px) {
   .st-nav {
-    padding-top: 16px;
+    padding-top: 14px;
+  }
+  .st-me {
+    margin-bottom: 10px;
   }
   .st-tab {
     padding-block: 7px;
@@ -1155,7 +1127,6 @@
   .st-switch i,
   .st-progress i,
   .st-tab svg,
-  .st-close svg,
   .st-patch-chevron,
   .st-channel-lists {
     transition: none;

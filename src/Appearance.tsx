@@ -166,70 +166,72 @@ function SizeSettings({
           </button>
         )}
       </header>
-      <div className="ap-size-preview" aria-hidden>
-        <div
-          className="ap-size-chat"
-          style={{ zoom: zoomFactor(pending) / zoomFactor(interfaceScale), fontSize: textSize(textScale) }}
-        >
-          {samples.map(([name, text], n) => (
-            <div className="ap-size-message" key={n}>
-              <b>{[...name][0]}</b>
-              <div>
-                <span>
-                  <strong>{name}</strong>
-                  <time>9:4{n} PM</time>
-                </span>
-                <p dir="auto">{text}</p>
+      <div className="st-card ap-sizes">
+        <div className="ap-size-preview" aria-hidden>
+          <div
+            className="ap-size-chat"
+            style={{ zoom: zoomFactor(pending) / zoomFactor(interfaceScale), fontSize: textSize(textScale) }}
+          >
+            {samples.map(([name, text], n) => (
+              <div className="ap-size-message" key={n}>
+                <b>{[...name][0]}</b>
+                <div>
+                  <span>
+                    <strong>{name}</strong>
+                    <time>9:4{n} PM</time>
+                  </span>
+                  <p dir="auto">{text}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
+        <label className="ap-scale">
+          <span>
+            <b>Chat text size</b>
+            <small>
+              {textScale} · {textSize(textScale)}px
+            </small>
+          </span>
+          <input
+            type="range"
+            min={1}
+            max={levels}
+            step={1}
+            value={textScale}
+            onChange={(e) => setTextScale(Number(e.target.value))}
+          />
+          <i aria-hidden>
+            {ticks.map((n) => (
+              <em key={n}>{n}</em>
+            ))}
+          </i>
+        </label>
+        <label className="ap-scale">
+          <span>
+            <b>Interface size</b>
+            <small>
+              {pending} · {Math.round(zoomFactor(pending) * 100)}%
+            </small>
+          </span>
+          <input
+            type="range"
+            min={1}
+            max={levels}
+            step={1}
+            value={pending}
+            onChange={(e) => setPending(Number(e.target.value))}
+            onPointerUp={commit}
+            onKeyUp={commit}
+            onBlur={commit}
+          />
+          <i aria-hidden>
+            {ticks.map((n) => (
+              <em key={n}>{n}</em>
+            ))}
+          </i>
+        </label>
       </div>
-      <label className="ap-scale">
-        <span>
-          <b>Chat text size</b>
-          <small>
-            {textScale} · {textSize(textScale)}px
-          </small>
-        </span>
-        <input
-          type="range"
-          min={1}
-          max={levels}
-          step={1}
-          value={textScale}
-          onChange={(e) => setTextScale(Number(e.target.value))}
-        />
-        <i aria-hidden>
-          {ticks.map((n) => (
-            <em key={n}>{n}</em>
-          ))}
-        </i>
-      </label>
-      <label className="ap-scale">
-        <span>
-          <b>Interface size</b>
-          <small>
-            {pending} · {Math.round(zoomFactor(pending) * 100)}%
-          </small>
-        </span>
-        <input
-          type="range"
-          min={1}
-          max={levels}
-          step={1}
-          value={pending}
-          onChange={(e) => setPending(Number(e.target.value))}
-          onPointerUp={commit}
-          onKeyUp={commit}
-          onBlur={commit}
-        />
-        <i aria-hidden>
-          {ticks.map((n) => (
-            <em key={n}>{n}</em>
-          ))}
-        </i>
-      </label>
     </section>
   )
 }
@@ -246,40 +248,38 @@ export function AppearancePage(props: ReturnType<typeof useAppearance>) {
   return (
     <div className="ap-page">
       <div className="ap-preview" aria-hidden>
-        <div className="ap-p-bar">
-          <i />
-          <span />
+        <div className="ap-p-tabs">
+          <b className="on" />
+          <b />
+          <b />
         </div>
         <div className="ap-p-body">
-          <div className="ap-p-rail">
-            <b className="on" />
-            <b />
-            <b />
-          </div>
           <div className="ap-p-side">
             <i className="ap-p-title" />
             <span className="on" />
             <span />
             <span />
-            <span />
-            <div className="ap-p-dock">
-              <i />
-            </div>
+          </div>
+          <div className="ap-p-stage">
+            <i />
+            <i />
           </div>
           <div className="ap-p-chat">
             {[62, 44, 70].map((width, n) => (
               <div className="ap-p-message" key={n}>
                 <b />
-                <span>
-                  <i />
-                  <i style={{ width: width + '%' }} />
-                </span>
+                <i style={{ width: width + '%' }} />
               </div>
             ))}
             <div className="ap-p-input">
               <i />
             </div>
           </div>
+        </div>
+        <div className="ap-p-dock">
+          <b />
+          <i />
+          <i />
         </div>
       </div>
       <SizeSettings {...props} />

@@ -8,7 +8,6 @@ import {
   useReducer,
   useRef,
   useState,
-  type CSSProperties,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -47,7 +46,7 @@ import { api } from './api'
 import { cueNames, type Cue } from './cues'
 import { playCue, setSoundVolume, soundVolume, subscribeSoundSettings } from './sounds'
 import { getNotificationPrefs, saveNotificationPrefs, subscribeNotificationPrefs } from './notifications'
-import { Avatar, DisplayName, lightColor } from './Avatar'
+import { Avatar, DisplayName } from './Avatar'
 import { AppearancePage, type useAppearance } from './Appearance'
 import type { State, User } from './model'
 import {
@@ -58,7 +57,7 @@ import {
   subscribePreferences,
   type Preferences,
 } from './preferences'
-import { ProfileBanner, themes as profileThemes } from './ProfileArt'
+import { ProfileCard } from './Profile'
 import { RoleBadge } from './RoleBadge'
 import { SubscriptionCard } from './Subscription'
 import { FeatureBadge, FeatureGuard, FeatureNotice, useFeature } from './FeatureGate'
@@ -252,6 +251,15 @@ export default function SettingsPage(props: SettingsPageProps) {
     >
       <nav className="st-nav" aria-label="Settings sections" onKeyDown={moveFocus}>
         <h1 id={titleId}>Settings</h1>
+        <div className="st-me">
+          <Avatar user={me} size={36} />
+          <span>
+            <b>
+              <DisplayName user={me} />
+            </b>
+            <small>@{me.username}</small>
+          </span>
+        </div>
         {groups.map((group) => (
           <div className="st-group" role="group" aria-label={group.title} key={group.title}>
             <h4 aria-hidden>{group.title}</h4>
@@ -271,62 +279,70 @@ export default function SettingsPage(props: SettingsPageProps) {
         ))}
         <small className="st-nav-foot">Lucid{version ? ' ' + version + ' Beta' : ' Beta'}</small>
       </nav>
-      <div className="st-main" ref={main}>
-        <div className="st-content" key={section}>
-          <header className="st-head">
+      <div className="st-body">
+        <header className="st-head">
+          <span className="st-head-icon" aria-hidden>
+            <current.icon />
+          </span>
+          <div>
             <h2>{current.label}</h2>
             <p>{current.blurb}</p>
-          </header>
-          {section === 'account' && (
-            <AccountSection
-              me={me}
-              state={state}
-              refresh={props.refresh}
-              onLogout={props.onLogout}
-              onEditProfile={props.onEditProfile}
-            />
-          )}
-          {section === 'profile' && <ProfileSection me={me} onEditProfile={props.onEditProfile} />}
-          {section === 'privacy' && (
-            <>
-              <FeatureGuard feature="app.gameActivity" label="Game activity status">
-                <GameSettings id={me.id} current={me.game?.name} />
-              </FeatureGuard>
-              {state.spotifyClientId !== undefined && (
-                <FeatureGuard feature="addons.spotify" label="Spotify">
-                  <Card title="Spotify">
-                    <SpotifyAccount clientId={state.spotifyClientId} />
-                  </Card>
+          </div>
+          <button
+            type="button"
+            className="st-close"
+            aria-label="Close settings"
+            title="Close settings (Esc)"
+            onClick={() => close.current()}
+          >
+            <kbd aria-hidden>Esc</kbd>
+            <X />
+          </button>
+        </header>
+        <div className="st-main" ref={main}>
+          <div className="st-content" key={section}>
+            {section === 'account' && (
+              <AccountSection
+                me={me}
+                state={state}
+                refresh={props.refresh}
+                onLogout={props.onLogout}
+                onEditProfile={props.onEditProfile}
+              />
+            )}
+            {section === 'profile' && <ProfileSection me={me} onEditProfile={props.onEditProfile} />}
+            {section === 'privacy' && (
+              <>
+                <FeatureGuard feature="app.gameActivity" label="Game activity status">
+                  <GameSettings id={me.id} current={me.game?.name} />
                 </FeatureGuard>
-              )}
-              <Card title="End-to-end encryption">
-                <EncryptionSettings username={me.username} />
-              </Card>
-              <PrivacySection state={state} refresh={props.refresh} />
-            </>
-          )}
-          {section === 'appearance' && <AppearancePage {...appearance} />}
-          {section === 'voice' && <VoiceSection />}
-          {section === 'notifications' && <NotificationsSection state={state} me={me} />}
-          {section === 'keybinds' && <KeybindsSection />}
-          {section === 'app' && <DesktopSection />}
-          {section === 'about' && <AboutSection />}
+                {state.spotifyClientId !== undefined && (
+                  <FeatureGuard feature="addons.spotify" label="Spotify">
+                    <Card title="Spotify">
+                      <SpotifyAccount clientId={state.spotifyClientId} />
+                    </Card>
+                  </FeatureGuard>
+                )}
+                <Card title="End-to-end encryption">
+                  <EncryptionSettings username={me.username} />
+                </Card>
+                <PrivacySection state={state} refresh={props.refresh} />
+              </>
+            )}
+            {section === 'appearance' && <AppearancePage {...appearance} />}
+            {section === 'voice' && <VoiceSection />}
+            {section === 'notifications' && <NotificationsSection state={state} me={me} />}
+            {section === 'keybinds' && <KeybindsSection />}
+            {section === 'app' && <DesktopSection />}
+            {section === 'about' && <AboutSection />}
+          </div>
         </div>
       </div>
-      <button
-        type="button"
-        className="st-close"
-        aria-label="Close settings"
-        title="Close settings (Esc)"
-        onClick={() => close.current()}
-      >
-        <X />
-        <span aria-hidden>Esc</span>
-      </button>
     </div>
   )
 }
 
+/* A heading above its card. */
 function Card({
   title,
   aside,
@@ -339,14 +355,14 @@ function Card({
   className?: string
 }) {
   return (
-    <section className={className ? 'st-card ' + className : 'st-card'}>
+    <section className={className ? 'st-section ' + className : 'st-section'}>
       {(title || aside) && (
         <header className="st-card-head">
           {title && <h3>{title}</h3>}
           {aside}
         </header>
       )}
-      {children}
+      <div className="st-card">{children}</div>
     </section>
   )
 }
@@ -465,18 +481,6 @@ function AccountSection({
           Edit profile
         </button>
       </section>
-      <Card>
-        <dl className="st-facts">
-          <div>
-            <dt>Display name</dt>
-            <dd dir="auto">{me.displayName}</dd>
-          </div>
-          <div>
-            <dt>Username</dt>
-            <dd>{me.username}</dd>
-          </div>
-        </dl>
-      </Card>
       <SubscriptionCard state={state} refresh={refresh} />
       <PasswordForm username={me.username} />
       <Sessions onLogout={onLogout} />
@@ -530,7 +534,7 @@ function PasswordForm({ username }: { username: string }) {
     </label>
   )
   return (
-    <form className="st-card st-form" onSubmit={submit} noValidate aria-labelledby={id + 'title'}>
+    <form className="st-section st-form" onSubmit={submit} noValidate aria-labelledby={id + 'title'}>
       <header className="st-card-head">
         <h3 id={id + 'title'}>Change password</h3>
         <button type="button" className="st-link" aria-pressed={show} onClick={() => setShow(!show)}>
@@ -538,20 +542,22 @@ function PasswordForm({ username }: { username: string }) {
           {show ? 'Hide passwords' : 'Show passwords'}
         </button>
       </header>
-      <p className="st-card-text">
-        Other devices are signed out when you change it. This PC stays signed in.
-      </p>
-      {field('current', 'Current password', 'current-password')}
-      <div className="st-pair">
-        {field('next', 'New password', 'new-password')}
-        {field('confirm', 'Confirm new password', 'new-password')}
-      </div>
-      <small className="st-hint">Use at least 10 characters. It also opens your chats on a new PC.</small>
-      {result && <Note tone={result.ok ? 'ok' : 'error'}>{result.text}</Note>}
-      <div className="st-actions">
-        <button className="st-button accent" disabled={busy}>
-          {busy ? 'Changing…' : 'Change password'}
-        </button>
+      <div className="st-card">
+        <p className="st-card-text">
+          Other devices are signed out when you change it. This PC stays signed in.
+        </p>
+        {field('current', 'Current password', 'current-password')}
+        <div className="st-pair">
+          {field('next', 'New password', 'new-password')}
+          {field('confirm', 'Confirm new password', 'new-password')}
+        </div>
+        <small className="st-hint">Use at least 10 characters. It also opens your chats on a new PC.</small>
+        {result && <Note tone={result.ok ? 'ok' : 'error'}>{result.text}</Note>}
+        <div className="st-actions">
+          <button className="st-button accent" disabled={busy}>
+            {busy ? 'Changing…' : 'Change password'}
+          </button>
+        </div>
       </div>
     </form>
   )
@@ -634,44 +640,9 @@ function Sessions({ onLogout }: { onLogout: () => void }) {
 }
 
 function ProfileSection({ me, onEditProfile }: { me: User; onEditProfile: () => void }) {
-  const colors = {
-    '--pc-accent': lightColor(me.accent || profileThemes[0][1]),
-    '--pc-base': me.color || profileThemes[0][2],
-  } as CSSProperties
   return (
     <div className="st-profile">
-      <article className="st-profile-card" style={colors} aria-label="Profile preview">
-        <div className="pc-cover st-profile-cover">
-          <ProfileBanner user={me} />
-        </div>
-        <div className="st-profile-body">
-          <div className="st-profile-avatar">
-            <Avatar user={me} size={80} />
-          </div>
-          <b className="st-profile-name">
-            <DisplayName user={me} />
-          </b>
-          {me.role && (
-            <div style={{ margin: '4px 0 2px' }}>
-              <RoleBadge role={me.role} />
-            </div>
-          )}
-          <small>
-            @{me.username}
-            {me.pronouns?.trim() ? ' · ' + me.pronouns.trim() : ''}
-          </small>
-          {me.status?.trim() && (
-            <p className="st-profile-status" dir="auto">
-              {me.status}
-            </p>
-          )}
-          {me.bio?.trim() && (
-            <p className="st-profile-bio" dir="auto">
-              {me.bio}
-            </p>
-          )}
-        </div>
-      </article>
+      <ProfileCard preview user={me} />
       <div className="st-profile-side">
         <h3>Make it yours</h3>
         <p>

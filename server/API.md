@@ -35,7 +35,7 @@ type State = {me:number,ownerId:number,canShare:boolean,features?:Record<string,
 | pass | {userId,revoke?} | Permanent VIPs can lend up to three friends a 14-day VIP pass each. |
 | boost | {serverId,remove?} | Apply or remove one of two boosts. Server.boosts lists one user ID per boost. |
 | createServer | {name} | {serverId} |
-| editServer | {serverId,name?,audioBitrate?,stream?,applyToAll?} | Server owner or admin. Saves changes together and broadcasts a state refresh. Omitted fields keep their saved values. |
+| editServer | {serverId,name?,picture?,bio?,audioBitrate?,stream?,applyToAll?} | Server owner or admin. Saves changes together and broadcasts a state refresh. Omitted fields keep their saved values. |
 | join | {invite} | {serverId} |
 | createChannel | {serverId,name,type} | {channelId} |
 | editChannel | {channelId,name,topic,audioBitrate?} | Server owner or admin. Topic up to 240 characters. Send a voice rate in kbps, 0 to follow the server, or omit to preserve the existing choice. Broadcasts a state refresh. |
@@ -203,3 +203,15 @@ The canonical feature catalog, 7 default roles (`founder`, `co-founder`, `vip`, 
 - `POST /api/state` returns `features` for the current user and public `role` badge display metadata on each user in `users`.
 - `POST /api/admin` adds APP operations: `roleCreate`, `roleUpdate`, `roleDelete` (reassigns affected accounts back to `user`), `roleRestoreDefaults`, `userRole`, `userFeatureOverride`, and `userFeatureReset`. All changes log to `admin_log` and broadcast a live WebSocket `state` refresh.
 - Any API call attempting a `locked`, `disabled`, or `hidden` feature returns HTTP 403 (`"This feature is currently unavailable."` when `disabled`, or `"<Feature> is locked for your role."` when `locked` or `hidden`).
+
+## Seen count
+
+- `markRead` `{channelId, messageId}`: the newest message this member has had on screen. It only moves forward.
+- `seen` `{messageId}`: `{count}`, the members other than the author who have read that far. Needs the `chat.seen` feature.
+
+### Server picture and bio
+
+- Each server in the state has `picture` (an ID for the `picture` action, or an empty string) and `bio`. Cores without this feature leave both out, and the app then hides the fields.
+- `editServer` takes `picture` (an ID from `uploadPicture` by the same member, or an empty string to remove it) and `bio` (up to 320 characters). Adding or changing one needs the `app.serverPage` feature. A moving picture also needs `profile.animatedMedia`. Removing is always allowed.
+- Every member of the server can load its picture.
+- Neither announces a change to other clients. Apps from before this change report nothing, so they are not counted.

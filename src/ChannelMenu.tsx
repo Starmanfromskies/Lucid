@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRightLeft, Check, Hash, Settings, UserPlus, Volume2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Check, Hash, Settings, UserPlus, Volume2 } from 'lucide-react'
 import type { Channel, Server, User } from './model'
 import { api } from './api'
 import { Avatar } from './Avatar'
+import './menu.css'
 import './channels.css'
 
 export type ChannelAnchor = { id: number; x: number; y: number; row: HTMLElement }
@@ -159,9 +160,10 @@ export function ChannelMenu({
     }
   }
   const voice = channel.type === 'voice'
+  const inside = users.filter((u) => u.voiceId === channel.id).length
   return (
     <div
-      className="ch-menu"
+      className="lm ch-menu"
       ref={ref}
       tabIndex={-1}
       role="dialog"
@@ -177,45 +179,63 @@ export function ChannelMenu({
         }
       }}
     >
-      <header>
+      <header className="lm-head">
         {mode ? (
-          <button aria-label="Back" onClick={() => select()}>
+          <button className="lm-back" aria-label="Back" onClick={() => select()}>
             <ArrowLeft />
           </button>
-        ) : voice ? (
-          <Volume2 />
         ) : (
-          <Hash />
+          <span className="lm-badge" aria-hidden>
+            {voice ? <Volume2 /> : <Hash />}
+          </span>
         )}
-        <strong>{channel.name}</strong>
-        <button aria-label="Close channel actions" onClick={close}>
-          <X />
-        </button>
+        <div>
+          <strong dir="auto">{channel.name}</strong>
+          <small>
+            {mode === 'moveVoice'
+              ? 'Move people here'
+              : mode
+                ? 'Invite people'
+                : !voice
+                  ? 'Text room'
+                  : inside
+                    ? inside + ' inside'
+                    : 'Empty voice room'}
+          </small>
+        </div>
       </header>
       {mode ? (
         <>
-          <p>{mode === 'moveVoice' ? 'Move from another voice channel' : 'Invite an online member'}</p>
-          {!eligible.length && <p>No eligible members online.</p>}
+          {!eligible.length && <p className="lm-note">Nobody is available right now.</p>}
           {eligible.map((u) => (
-            <button key={u.id} disabled={busy || sent.includes(u.id)} onClick={() => act(u)}>
+            <button
+              className="lm-item"
+              key={u.id}
+              disabled={busy || sent.includes(u.id)}
+              onClick={() => act(u)}
+            >
               <Avatar user={u} size={25} />
               <span>{u.displayName}</span>
               {sent.includes(u.id) ? <Check /> : mode === 'moveVoice' ? <ArrowRightLeft /> : <UserPlus />}
             </button>
           ))}
           {sent.length > 0 && (
-            <p role="status">
+            <p className="lm-note" role="status">
               {mode === 'moveVoice' ? 'Move requested' : 'Invitation sent'} · {sent.length}
             </p>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="lm-note" role="alert">
+              {error}
+            </p>
+          )}
         </>
       ) : (
         <>
           {voice && (
             <>
-              <label>
-                Channel volume <output>{master}%</output>
+              <label className="lm-volume">
+                Room volume <output>{master}%</output>
                 <input
                   type="range"
                   aria-label="Channel volume"
@@ -226,19 +246,19 @@ export function ChannelMenu({
                   onChange={(e) => change(e.currentTarget.valueAsNumber)}
                 />
               </label>
-              <button onClick={() => select('inviteVoice')}>
+              <button className="lm-item" onClick={() => select('inviteVoice')}>
                 <UserPlus />
                 Invite members
               </button>
               {manager && (
-                <button onClick={() => select('moveVoice')}>
+                <button className="lm-item" onClick={() => select('moveVoice')}>
                   <ArrowRightLeft />
                   Move members here
                 </button>
               )}
             </>
           )}
-          <button onClick={edit}>
+          <button className="lm-item" onClick={edit}>
             <Settings />
             Channel settings
           </button>

@@ -122,6 +122,7 @@ try {
 
   // Installing, the owner's setup and connecting an account.
   await button('Server settings').click()
+  await button('Add-ons', $('.sq-tabs')).click()
   const music = page.getByRole('article', { name: 'Music bot add-on' })
   const spotify = page.getByRole('article', { name: 'Spotify add-on' })
   await button('Install', music).click()
@@ -215,10 +216,7 @@ try {
     h.emit({ type: 'state' })
   })
   await $('.room-bot').getByText('Shab Zade').waitFor()
-  await page
-    .getByTitle(/members/i)
-    .first()
-    .click()
+  await $('.ld-members-tab').click()
   await $('.roster .song-now').first().waitFor()
   await page.waitForTimeout(350)
   await shot('live-songs')

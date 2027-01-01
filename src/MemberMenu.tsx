@@ -4,10 +4,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEve
 import {
   Ban,
   Check,
-  ChevronRight,
   Copy,
   Crown,
-  Gem,
   Hash,
   MessageCircle,
   Mic,
@@ -19,9 +17,10 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { Avatar, DisplayName, Picture, lightColor } from './Avatar'
-import { ProfileBanner, themes } from './ProfileArt'
+import { Avatar, DisplayName, lightColor } from './Avatar'
+import { themes } from './ProfileArt'
 import type { Role, State, User } from './model'
+import './menu.css'
 import './member-menu.css'
 
 export type MemberAnchor = {
@@ -97,7 +96,7 @@ export default function MemberMenu({
     const observer = new ResizeObserver(position)
     observer.observe(panel)
     position()
-    const focus = anchor.keyboard ? panel.querySelector<HTMLElement>('.member-actions button') : panel
+    const focus = anchor.keyboard ? panel.querySelector<HTMLElement>('.lm-tiles button, .lm-item') : panel
     focus?.focus({ preventScroll: true })
     const leave = () => dismiss.current()
     const outside = (e: Event) => {
@@ -176,128 +175,113 @@ export default function MemberMenu({
       popover="manual"
       role="dialog"
       aria-label={user.displayName + ' options'}
-      className="member-menu"
+      className="lm member-menu"
       tabIndex={-1}
       style={style}
       onKeyDown={keydown}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <header className="member-card">
-        <div className="member-cover">
-          <ProfileBanner user={user} />
-        </div>
-        <div className="member-info">
-          {user.background && <Picture picture={user.background} className="pc-image member-wall" />}
-          <div className="member-summary">
-            <span className="member-avatar">
-              <Avatar user={user} size={56} speaking={speaking} />
-              <i title={user.online ? 'Online' : 'Offline'} data-online={user.online} />
-            </span>
-            <div className="member-badges">
-              {blocked && (
-                <span className="member-blocked">
-                  <Ban size={12} />
-                  Blocked
-                </span>
-              )}
-              {user.vip && (
-                <span>
-                  <Gem size={12} />
-                  VIP
-                </span>
-              )}
-              {role === 'owner' && <Crown aria-label="Owner" size={15} />}
-              {role === 'admin' && <Shield aria-label="Admin" size={15} />}
-            </div>
-          </div>
-          <div className="member-name">
+      <header className="lm-head member-card">
+        <span className="member-avatar">
+          <Avatar user={user} size={40} speaking={speaking} />
+          <i title={user.online ? 'Online' : 'Offline'} data-online={user.online} />
+        </span>
+        <div>
+          <strong>
             <DisplayName user={user} />
-          </div>
-          <button
-            className="member-handle"
-            onClick={() => copy('username')}
-            title="Copy username"
-            aria-label="Copy username"
-          >
-            <span>@{user.username}</span>
-            {copied === 'username' ? <Check size={13} /> : <Copy size={12} />}
-          </button>
-          {(user.game || (!user.online && user.lastSeen)) && (
-            <div className="game-detail">
-              <Activity user={user} detail />
-            </div>
-          )}
-          <ListeningCard user={user} />
-          {user.status && (
-            <p title={user.status} dir="auto">
-              {user.status}
-            </p>
-          )}
+          </strong>
+          <small>{blocked ? 'Blocked' : '@' + user.username}</small>
+        </div>
+        <div className="member-badges">
+          {blocked && <Ban className="member-blocked" aria-label="Blocked" size={15} />}
+          {role === 'owner' && <Crown aria-label="Owner" size={15} />}
+          {role === 'admin' && <Shield aria-label="Admin" size={15} />}
         </div>
       </header>
-      <div className="member-actions">
+      <div className="member-doing">
+        {(user.game || (!user.online && user.lastSeen)) && <Activity user={user} detail />}
+        <ListeningCard user={user} />
+        {user.status && (
+          <p title={user.status} dir="auto">
+            {user.status}
+          </p>
+        )}
+      </div>
+      <div className="lm-tiles">
         {!me && !blocked && (
           <button onClick={() => activate(() => onAction('dm', { userId: user.id }))}>
             <MessageCircle />
             Message
           </button>
         )}
-        <button onClick={profile}>
+        <button aria-label="View profile" onClick={profile}>
           <UserRound />
-          View profile
-          <ChevronRight className="member-more" />
+          Profile
         </button>
-        {me && (
-          <button onClick={() => activate(audioSettings)}>
-            <Mic />
-            Microphone and speakers
+        {volume !== undefined && (
+          <button
+            aria-pressed={!volume}
+            aria-label={volume === 0 ? 'Unmute for me' : 'Mute for me'}
+            title={volume === 0 ? 'Unmute for me' : 'Mute for me'}
+            onClick={() => onVolume(volume === 0 ? restore : 0)}
+          >
+            {volume === 0 ? <VolumeX /> : <Volume2 />}
+            {volume === 0 ? 'Muted' : 'Mute'}
           </button>
         )}
-        {volume !== undefined && (
-          <section className="member-audio">
-            <div>
-              <button aria-pressed={!volume} onClick={() => onVolume(volume === 0 ? restore : 0)}>
-                {volume === 0 ? <VolumeX /> : <Volume2 />}
-                {volume === 0 ? 'Unmute for me' : 'Mute for me'}
-              </button>
-              <output>{volume}%</output>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="200"
-              step="1"
-              value={volume}
-              aria-label="User volume"
-              aria-valuetext={volume + '%'}
-              onChange={(e) => onVolume(e.currentTarget.valueAsNumber)}
-            />
-          </section>
+        {me && (
+          <button aria-label="Microphone and speakers" onClick={() => activate(audioSettings)}>
+            <Mic />
+            Audio
+          </button>
         )}
+      </div>
+      {volume !== undefined && (
+        <label className="lm-volume">
+          Volume for me
+          <output>{volume}%</output>
+          <input
+            type="range"
+            min="0"
+            max="200"
+            step="1"
+            value={volume}
+            aria-label="User volume"
+            aria-valuetext={volume + '%'}
+            onChange={(e) => onVolume(e.currentTarget.valueAsNumber)}
+          />
+        </label>
+      )}
+      <div>
         {!me && !blocked && !friend && !outgoing && (
-          <button onClick={() => onAction('friend', { username: user.username })}>
+          <button className="lm-item" onClick={() => onAction('friend', { username: user.username })}>
             <UserPlus />
             {incoming ? 'Accept request' : 'Add friend'}
           </button>
         )}
         {!me && !blocked && (incoming || outgoing || friend) && (
-          <button onClick={() => onAction('unfriend', { userId: user.id })}>
+          <button className="lm-item" onClick={() => onAction('unfriend', { userId: user.id })}>
             <UserMinus />
             {incoming ? 'Decline request' : outgoing ? 'Cancel request' : 'Remove friend'}
           </button>
         )}
-        <button onClick={() => copy('id')}>
+        <button className="lm-item" onClick={() => copy('username')}>
+          {copied === 'username' ? <Check /> : <Copy />}
+          {copied === 'username' ? 'Username copied' : 'Copy username'}
+        </button>
+        <button className="lm-item" onClick={() => copy('id')}>
           {copied === 'id' ? <Check /> : <Hash />}
           {copied === 'id' ? 'User ID copied' : 'Copy user ID'}
         </button>
+        {!me && (blocked !== undefined || canRemove) && <hr className="lm-sep" />}
         {!me && blocked === true && (
-          <button onClick={() => onAction('block', { userId: user.id, block: false })}>
+          <button className="lm-item" onClick={() => onAction('block', { userId: user.id, block: false })}>
             <Ban />
             Unblock
           </button>
         )}
         {!me && blocked === false && !confirmBlock && (
-          <button className="member-remove" onClick={() => setConfirmBlock(true)}>
+          <button className="lm-item danger" onClick={() => setConfirmBlock(true)}>
             <Ban />
             Block…
           </button>
@@ -322,12 +306,16 @@ export default function MemberMenu({
           </section>
         )}
         {canRemove && !me && (
-          <button className="member-remove" onClick={() => activate(() => onOpen('kick'))}>
+          <button className="lm-item danger" onClick={() => activate(() => onOpen('kick'))}>
             <UserX />
             Remove from server…
           </button>
         )}
-        {copied === 'error' && <small role="alert">Could not copy to the clipboard.</small>}
+        {copied === 'error' && (
+          <small className="lm-note" role="alert">
+            Could not copy to the clipboard.
+          </small>
+        )}
       </div>
     </div>
   )

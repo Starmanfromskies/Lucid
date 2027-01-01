@@ -1,8 +1,4 @@
 /* Add-ons in the server settings, the Music bot and Spotify in a call, and live songs in profiles. */
-.sq-dialog .ad-section {
-  margin: 0 22px;
-  padding: 18px 0 20px;
-}
 .ad-cards {
   display: grid;
   gap: 10px;
