@@ -137,6 +137,8 @@ const BUNDLED_CORE_FILES = [
   'limits.mts',
   'livekit.mjs',
   'node.mjs',
+  'mail.mts',
+  'mailPage.mts',
   'pictureLimits.mts',
   'pictures.mts',
   'portal.mjs',

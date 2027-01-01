@@ -73,6 +73,9 @@ export function createEncryption(options: Options) {
     db.exec('ALTER TABLE messages ADD COLUMN enc TEXT')
   if (!all('PRAGMA table_info(users)').some((column) => column.name === 'proof'))
     db.exec('ALTER TABLE users ADD COLUMN proof INTEGER NOT NULL DEFAULT 0')
+  // From the sign-up on lucidapp.ir. No answer of the core contains it.
+  if (!all('PRAGMA table_info(users)').some((column) => column.name === 'email'))
+    db.exec('ALTER TABLE users ADD COLUMN email TEXT')
 
   const currentKey = (uid: number) =>
     get('SELECT keyId FROM identity_keys WHERE userId=? AND current=1', uid)?.keyId as string | undefined

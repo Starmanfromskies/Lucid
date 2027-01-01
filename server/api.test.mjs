@@ -24,6 +24,7 @@ import { start } from './index.mjs'
 import { X509Certificate } from 'node:crypto'
 import transport from '../desktop/transport.cjs'
 import desktopNetwork from '../desktop/network.cjs'
+import { startFakeMail } from '../tests/fakeMail.mjs'
 import { startNode } from './node.mjs'
 import { bestRoute } from './fleet.mjs'
 
@@ -81,6 +82,16 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
   writeFileSync(exe, 'installer')
   writeFileSync(manifest, '{"version":"1.0"}')
   const ca = readFileSync(config.TLS_CERT)
+  const mail = await startFakeMail(readFileSync(config.TLS_KEY), ca)
+  t.after(() => mail.server.close())
+  Object.assign(config, {
+    MAIL_HOST: config.HOST,
+    MAIL_PORT: mail.port,
+    MAIL_USER: 'user',
+    MAIL_PASS: 'secret',
+    MAIL_FROM: 'no-reply@lucidapp.ir',
+    MAIL_CA: config.TLS_CERT,
+  })
   // Records LiveKit room service calls such as RemoveParticipant and DeleteRoom.
   const roomCalls = []
   // The people in a room. The list of LiveKit keeps the size that a sender announced, here a small
@@ -298,7 +309,48 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
   })
 
   await t.test('open registration without invite and entrance sounds only on voice entry', async () => {
-    const { token: openToken } = await anon('register', { username: 'openbeta', password })
+    await anon('register', { username: 'openbeta', password, email: 'not an address' }, 400)
+    const openbeta = { username: 'openbeta', password, email: 'open@example.com' }
+    await anon('register', openbeta, 403)
+    await anon('emailCode', { username: 'ADA', email: openbeta.email }, 409)
+    await anon('emailCode', { username: 'openbeta', email: 'not an address' }, 400)
+    assert.deepEqual(await anon('emailCode', { username: 'openbeta', email: openbeta.email }), {})
+    const emailCode = mail.mails[0].code
+    await anon('register', { ...openbeta, username: 'ada', emailCode }, 409)
+    const { token: openToken } = await anon('register', { ...openbeta, emailCode })
+    // A code makes one account, also for two requests at the same moment. Either of them may come first.
+    await anon('emailCode', { username: 'racer1', email: 'race@example.com' })
+    const racer = { password, email: 'race@example.com', emailCode: mail.mails[1].code }
+    const both = await Promise.allSettled(
+      ['racer1', 'racer2'].map((username) => anon('register', { ...racer, username })),
+    )
+    assert.equal(both.filter((one) => one.status === 'fulfilled').length, 1)
+    assert.match(both.find((one) => one.status === 'rejected').reason.message, /got 403/)
+    const open = call(openToken)
+    assert.doesNotMatch(
+      JSON.stringify([await open('state'), await open('profile', { bio: 'hi' }), await ada('state')]),
+      /open@example\.com/,
+    )
+    const accounts = new DatabaseSync(config.DB, { readOnly: true })
+    const saved = accounts.prepare('SELECT username,email FROM users WHERE username IN (?,?) ORDER BY id')
+    assert.deepEqual(
+      saved.all('ada', 'openbeta').map((row) => row.email),
+      [null, 'open@example.com'],
+    )
+    // The website hands a new member over with a code that works once and opens no session before.
+    const handed = await anon('register', { username: 'fromsite', password, handoff: true })
+    assert.deepEqual(Object.keys(handed), ['code'])
+    const count = 'SELECT count(*) AS n FROM sessions WHERE userId=(SELECT id FROM users WHERE username=?)'
+    assert.equal(accounts.prepare(count).get('fromsite').n, 0)
+    accounts.close()
+    await anon('login', { code: 'wrong' }, 401)
+    await anon('login', { code: null }, 401)
+    await anon('adminLogin', { code: handed.code }, 400)
+    const entered = await anon('login', { code: handed.code })
+    assert.equal(entered.username, 'fromsite')
+    const own = await call(entered.token)('state')
+    assert.equal(own.users.find((user) => user.id === own.me).username, 'fromsite')
+    await anon('login', { code: handed.code }, 401)
     const openUser = call(openToken)
     const openState = await openUser('state')
     assert.equal(openState.servers.length, 0)
@@ -1148,6 +1200,8 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     const dashboard = await admin('dashboard')
     const userId = dashboard.users.find((u) => u.username === 'test-user').id
     assert.ok(!JSON.stringify(dashboard).includes(password))
+    assert.ok(dashboard.users.some((u) => u.username === 'openbeta'))
+    assert.ok(!JSON.stringify(dashboard).includes('open@example.com'))
     assert.ok(!dashboard.users.some((u) => 'salt' in u || 'hash' in u))
     const user = call((await anon('login', { username: 'test-user', password })).token)
     await user('admin', { op: 'suspend', userId: a }, 403)

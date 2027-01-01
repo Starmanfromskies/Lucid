@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer as createSecure } from 'node:https'
+import { createRequire } from 'node:module'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -192,6 +194,137 @@ test('the website server serves the page and retires the web version', { timeout
   const source = await worker.text()
   assert.doesNotThrow(() => new Function('self', 'caches', source))
   assert.match(source, /registration\.unregister\(\)/)
+})
+
+test('sign-up makes the proof of the app and passes only that on', { timeout: 30000 }, async (t) => {
+  // The worker of the page, run here.
+  const worker = readFileSync(site('assets/password-proof.js'), 'utf8')
+  const proofOf = new Function('self', worker + ';return proofOf')({})
+  const passwordKey = createRequire(import.meta.url)('../desktop/passwordKey.cjs')
+  for (const [name, password] of [
+    ['Saman.R', 'four random words 42'],
+    ['ali_1', 'رمز عبور خیلی قشنگ ۱۲'],
+    ['kai', 'e\u0301clair-'.repeat(20)],
+  ])
+    assert.equal(await proofOf(name, password), (await passwordKey(name, password)).proof, name)
+
+  const html = readFileSync(site('signup.html'), 'utf8')
+  const script = readFileSync(site('assets/signup.js'), 'utf8')
+  const english = script.slice(script.indexOf('const en = {'), script.indexOf('const T = {'))
+  for (const [, key] of html.matchAll(/data-i18n="([^"]+)"/g))
+    assert.match(english, new RegExp('^    ' + key + ':', 'm'), 'No English text for ' + key)
+  assert.equal(/signup\.js\?v=(\w+)/.exec(html)[1], /VERSION = '(\w+)'/.exec(script)[1])
+
+  const dir = mkdtempSync(join(tmpdir(), '.lucid-signup-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const openssl = 'C:/Program Files/Git/usr/bin/openssl.exe'
+  const certificate = (name) => {
+    const files = [join(dir, name + '.key'), join(dir, name + '.crt')]
+    const args = ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=' + name]
+    execFileSync(
+      existsSync(openssl) ? openssl : 'openssl',
+      [...args, '-keyout', files[0], '-out', files[1]],
+      {
+        stdio: 'pipe',
+      },
+    )
+    return files
+  }
+  const [key, cert] = certificate('core')
+  const [, otherCert] = certificate('other')
+  const asked = []
+  const core = createSecure({ key: readFileSync(key), cert: readFileSync(cert) }, async (req, res) => {
+    let text = ''
+    for await (const part of req) text += part
+    const body = JSON.parse(text)
+    asked.push({ url: req.url, body })
+    const taken = body.username === 'taken'
+    res.writeHead(taken ? 409 : 200).end(JSON.stringify(taken ? { error: 'x' } : { code: 'c'.repeat(43) }))
+  }).listen(0, '127.0.0.1')
+  await once(core, 'listening')
+  t.after(() => core.close())
+
+  async function website(env) {
+    const probe = createServer().listen(0, '127.0.0.1')
+    await once(probe, 'listening')
+    const { port } = probe.address()
+    probe.close()
+    await once(probe, 'close')
+    const child = spawn(process.execPath, [site('serve.mjs')], {
+      env: {
+        ...process.env,
+        PORT: String(port),
+        HOST: '127.0.0.1',
+        CORE_PORT: String(core.address().port),
+        ...env,
+      },
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    t.after(() => child.kill())
+    await once(child.stdout, 'data')
+    return async (body, headers, action = 'register') => {
+      const answer = await fetch('http://127.0.0.1:' + port + '/api/' + action, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'https://lucidapp.ir', ...headers },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      })
+      return [answer.status, await answer.text()]
+    }
+  }
+  const good = {
+    username: 'nima',
+    email: 'nima@example.com',
+    emailCode: '123456',
+    proof: Buffer.alloc(32, 7).toString('base64'),
+  }
+  const ok = [200, JSON.stringify({ ok: true, code: 'c'.repeat(43) })]
+  const sign = await website({ CORE_CERT: cert, MAX_ACCOUNTS: '2', MAX_MAILS: '3' })
+  assert.equal((await sign(good, { origin: 'https://evil.example' }))[0], 403)
+  assert.equal((await sign(good, { 'content-type': 'text/plain' }))[0], 415)
+  for (const bad of [
+    { username: 'نیما' },
+    { email: undefined },
+    { email: 'nima' },
+    { emailCode: undefined },
+    { emailCode: '12345' },
+    { proof: undefined, password: 'four random words' },
+    { proof: 'short' },
+  ])
+    assert.equal((await sign({ ...good, ...bad }))[0], 400, JSON.stringify(bad))
+  assert.equal((await sign('{"a":"' + 'x'.repeat(4000) + '"}'))[0], 400)
+  assert.deepEqual(asked, [])
+  assert.deepEqual(await sign({ ...good, username: 'taken' }), [409, '{"error":"taken"}'])
+  asked.length = 0
+  assert.deepEqual(await sign({ ...good, invite: 'x', password: 'never' }), ok)
+  assert.deepEqual(asked, [{ url: '/api/register', body: { ...good, handoff: true } }])
+  asked.length = 0
+  const { username, email } = good
+  const mail = (body, lang) => sign({ ...body, lang }, {}, 'email-code')
+  assert.deepEqual(await mail({ username, email }, 'en'), [200, '{"ok":true}'])
+  assert.deepEqual(asked, [{ url: '/api/emailCode', body: { username, email, lang: 'en' } }])
+  assert.deepEqual(await mail({ username: 'taken', email }), [409, '{"error":"taken"}'])
+  assert.equal((await mail({ username, email: 'a@b.cc\r\nx' }))[0], 400)
+  assert.equal((await mail({ username, email }))[0], 429)
+  // An address that the visitor names itself does not give a new allowance.
+  assert.deepEqual(await sign(good, { 'ar-real-ip': '198.51.100.1' }), ok)
+  assert.equal((await sign(good, { 'ar-real-ip': '198.51.100.2' }))[0], 429)
+
+  // Behind the CDN every visitor has an allowance of their own.
+  const behind = await website({ CORE_CERT: cert, MAX_ACCOUNTS: '1', CDN_RANGES: '127.0.0.0/8' })
+  for (const [address, status] of [
+    ['198.51.100.1', 200],
+    ['198.51.100.1', 429],
+    ['198.51.100.2', 200],
+    ['2001:db8:1:2::1', 200],
+    ['2001:db8:1:2::9', 429],
+  ])
+    assert.equal((await behind(good, { 'ar-real-ip': address }))[0], status, address)
+
+  // Another certificate is not the core, and nothing is sent to it.
+  const wrong = await website({ CORE_CERT: otherCert })
+  const other = { ...good, username: 'other' }
+  assert.deepEqual(await wrong(other), [502, '{"error":"down"}'])
+  assert.ok(!asked.some((one) => one.body.username === 'other'))
 })
 
 test('built-in sounds load relative to the page, also from the installed app', () => {

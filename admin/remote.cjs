@@ -144,6 +144,8 @@ function script(root, host, core, mode, sshPort = 22, extra = {}) {
     'server/entitlements.mts',
     'server/features.mjs',
     'server/livekit.mjs',
+    'server/mail.mts',
+    'server/mailPage.mts',
     'server/pictureLimits.mts',
     'server/pictures.mts',
     'server/portal.mjs',

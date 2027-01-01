@@ -15,6 +15,8 @@ export const CORE_FILES = [
   'index.mjs',
   'limits.mts',
   'livekit.mjs',
+  'mail.mts',
+  'mailPage.mts',
   'node.mjs',
   'pictureLimits.mts',
   'pictures.mts',

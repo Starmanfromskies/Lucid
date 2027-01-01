@@ -11,6 +11,7 @@ import { createSubscriptions } from './subscriptions.mts'
 import { createAddons } from './addons.mts'
 import { grantFor, tokenSources } from './callGuard.mts'
 import { createEncryption, ENCRYPTED_FILE, ENCRYPTED_TEXT, UPDATE_TO_CALL } from './encryption.mts'
+import { createEmailCodes, isAddress } from './mail.mts'
 import { createPortal } from './portal.mjs'
 import { createCoreTraffic } from './traffic.mjs'
 import { MAX_OWNED_SERVERS, MAX_SERVER_CHANNELS, MAX_UPLOADS } from './limits.mts'
@@ -21,6 +22,7 @@ import { join, dirname } from 'node:path'
 
 const hashPassword = promisify(scrypt)
 const random = (n = 32) => randomBytes(n).toString('base64url')
+const HANDOFF_MS = 15 * 60000
 const digest = (token) => createHash('sha256').update(token).digest('hex')
 const MAX_FAILURES = 10
 const FAILURE_WINDOW = 15 * 60000
@@ -318,7 +320,51 @@ export function createStore(config, events) {
     announce: (users) => events.keysChanged?.(users),
   })
   const suspended = (uid) => get('SELECT 1 FROM suspended WHERE userId=?', uid)
+  const emailCodes = createEmailCodes(config, requireValue)
+  /** Sends the code for a new account. A taken username is said now, before the mail. */
+  async function sendEmailCode({ username, email, lang }) {
+    requireValue(typeof username === 'string' && /^[a-zA-Z0-9._-]{2,32}$/.test(username))
+    requireValue(!get('SELECT id FROM users WHERE username=?', username), 'Username already in use.', 409)
+    await emailCodes.send(email, lang)
+    return {}
+  }
+  // The sign-up on lucidapp.ir hands the new member over to the app with a code. It works once and for a
+  // short time, because links stay in browser histories. A restart forgets them.
+  const handoffs = new Map()
+  function handOff(userId) {
+    const now = Date.now()
+    for (const [key, one] of handoffs) if (one.expires <= now) handoffs.delete(key)
+    const code = random()
+    handoffs.set(digest(code), { userId, expires: now + HANDOFF_MS })
+    return { code }
+  }
+  function takeHandOff(code) {
+    const key = typeof code === 'string' ? digest(code) : ''
+    const one = handoffs.get(key)
+    handoffs.delete(key)
+    requireValue(one && one.expires > Date.now(), 'This link has expired. Sign in with your password.', 401)
+    requireValue(!suspended(one.userId), 'Account suspended.', 403)
+    return one.userId
+  }
+  function openSession(userId, panel = false) {
+    const token = random()
+    run('DELETE FROM sessions WHERE expires<=?', Date.now())
+    run(
+      'INSERT INTO sessions VALUES(?,?,?)',
+      digest(token),
+      userId,
+      Date.now() + (panel ? 8 * 3600000 : 90 * 86400000),
+    )
+    if (panel) run('INSERT INTO admin_sessions VALUES(?)', digest(token))
+    return { token }
+  }
   async function login(body, registration, panel = false, ip = '') {
+    if (!registration && !panel && body.code !== undefined) {
+      const userId = takeHandOff(body.code)
+      // The app asks with this name before it keeps the session.
+      const { username } = get('SELECT username FROM users WHERE id=?', userId)
+      return { ...openSession(userId), username }
+    }
     const username = text(body.username, 32, 2)
     requireValue(/^[a-zA-Z0-9._-]+$/.test(username), 'Use letters A–Z, numbers, a dot, dash or underscore.')
     const { password, proof } = body
@@ -329,6 +375,8 @@ export function createStore(config, events) {
       'Use 8–256 password characters.',
     )
     requireValue(proof === undefined || isProof(proof))
+    const email = registration && body.email !== undefined ? body.email : null
+    requireValue(email === null || isAddress(email), 'Enter a valid email address.')
     let userId
     if (registration) {
       const invite = typeof body.invite === 'string' ? text(body.invite, 256, 0) : ''
@@ -339,6 +387,7 @@ export function createStore(config, events) {
           'Invalid invite code.',
         )
       }
+      if (email) emailCodes.check(email, body.emailCode)
       requireValue(!get('SELECT id FROM users WHERE username=?', username), 'Username already in use.', 409)
       allow('register', ip, 'Too many new accounts from this network. Try again later.')
       const salt = random(16)
@@ -348,13 +397,15 @@ export function createStore(config, events) {
         const server = invite ? get('SELECT id FROM servers WHERE invite=?', invite) : undefined
         if (invite) requireValue(first ? invite === config.INVITE : server, 'Invalid invite code.')
         requireValue(!get('SELECT id FROM users WHERE username=?', username), 'Username already in use.', 409)
+        if (email) emailCodes.use(email)
         const { lastInsertRowid: uid } = run(
-          'INSERT INTO users(username,displayName,salt,hash,proof) VALUES(?,?,?,?,?)',
+          'INSERT INTO users(username,displayName,salt,hash,proof,email) VALUES(?,?,?,?,?,?)',
           username,
           username,
           salt,
           hash,
           proof ? 1 : 0,
+          email,
         )
         run('INSERT INTO people(userId,joined) VALUES(?,?)', uid, Date.now())
         if (first) createServer(uid, 'The Hangout', invite || config.INVITE || random(16))
@@ -362,6 +413,7 @@ export function createStore(config, events) {
         return uid
       })
       events.changed(audience(userId))
+      if (body.handoff === true) return handOff(userId)
     } else {
       let user = get('SELECT id,salt,hash,proof FROM users WHERE username=?', username)
       // The app asks with the proof first, and sends the password only to an account from before.
@@ -385,16 +437,7 @@ export function createStore(config, events) {
       if (proof && !user.proof) user = (await moveToProof(user, proof)) ?? user
       userId = user.id
     }
-    const token = random()
-    run('DELETE FROM sessions WHERE expires<=?', Date.now())
-    run(
-      'INSERT INTO sessions VALUES(?,?,?)',
-      digest(token),
-      userId,
-      Date.now() + (panel ? 8 * 3600000 : 90 * 86400000),
-    )
-    if (panel) run('INSERT INTO admin_sessions VALUES(?)', digest(token))
-    return { token }
+    return openSession(userId, panel)
   }
 
   function allow(rule, who, message = 'You are doing this too quickly. Wait a few seconds and try again.') {
@@ -1387,6 +1430,7 @@ export function createStore(config, events) {
     traffic,
     portal,
     login,
+    sendEmailCode,
     authenticate,
     api,
     access,

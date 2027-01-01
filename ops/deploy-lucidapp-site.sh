@@ -119,7 +119,7 @@ echo "==> Found lucidapp.ir web root: ${SITE_DIR}"
 OWNER_GROUP=$(stat -c '%u:%g' "${SITE_DIR}/index.html" 2>/dev/null || echo "0:0")
 BACKUP_DIR="/var/backups/lucidapp-site-$(date -u +%Y%m%d-%H%M%S)"
 mkdir -p "$BACKUP_DIR"
-for rel in index.html assets/site.js releases.json; do
+for rel in index.html signup.html assets/site.js assets/signup.js assets/password-proof.js releases.json; do
   if [[ -f "${SITE_DIR}/${rel}" ]]; then
     mkdir -p "${BACKUP_DIR}/$(dirname "$rel")"
     cp -a "${SITE_DIR}/${rel}" "${BACKUP_DIR}/${rel}"
@@ -348,6 +348,9 @@ PY_CODE
 rc=0
 sync_static_file "index.html" "data-i18n=" || rc=1
 sync_static_file "assets/site.js" "Starmanfromskies/Lucid" || rc=1
+sync_static_file "signup.html" "data-i18n=" || rc=1
+sync_static_file "assets/signup.js" "/api/register" || rc=1
+sync_static_file "assets/password-proof.js" "lucid-password-v1" || rc=1
 sync_static_file "robots.txt" "Sitemap:" || rc=1
 sync_static_file "sitemap.xml" "<urlset" || rc=1
 sync_static_file "assets/og.png" "PNG" || rc=1

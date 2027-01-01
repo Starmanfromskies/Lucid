@@ -12,4 +12,9 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://lucidapp.ir/?lang=en" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://lucidapp.ir/" />
   </url>
+  <url>
+    <loc>https://lucidapp.ir/signup</loc>
+    <xhtml:link rel="alternate" hreflang="fa" href="https://lucidapp.ir/signup" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://lucidapp.ir/signup?lang=en" />
+  </url>
 </urlset>

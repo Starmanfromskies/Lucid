@@ -1,8 +1,11 @@
 // Static server for lucidapp.ir, without dependencies. It runs as lucid-site.service on the website host.
 //
 // Production: PORT=8080 HOST=0.0.0.0 SITE_CACHE=1 node serve.mjs (behind ArvanCloud)
+import { X509Certificate } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { createServer } from 'node:http'
+import { request } from 'node:https'
+import { BlockList, isIP } from 'node:net'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
@@ -29,7 +32,9 @@ const types = {
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
 }
-const hidden = new Set(['serve.mjs', 'tools', 'README.md'])
+const hidden = new Set(['serve.mjs', 'tools', 'README.md', 'core.crt'])
+// One page for both addresses. It makes accounts and says where to sign in.
+const accountPage = new Set(['/signup', '/login'])
 const headers = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -200,6 +205,173 @@ function cacheFor(ext) {
   return ext === '.html' || ext === '.json' ? 'no-cache' : 'public, max-age=3600'
 }
 
+// New accounts. Browsers cannot reach the core themselves, because its certificate is its own. So these
+// two requests go through here. The first mails a code to the address. The second has that code, the username, the email address and a proof made from the password in the browser.
+// The password never arrives, and nothing of the request is written down.
+const core = {
+  host: process.env.CORE_HOST || '127.0.0.1',
+  port: Number(process.env.CORE_PORT) || 18443,
+  // A copy of desktop/server.crt.
+  cert: process.env.CORE_CERT || join(root, 'core.crt'),
+}
+const origins = new Set((process.env.ORIGINS || 'https://lucidapp.ir,https://www.lucidapp.ir').split(','))
+const MAX_BODY = 1024
+const HOUR = 3600000
+// Mobile carriers in Iran put many people behind one address. The core adds its own limit for all of
+// them together, because for the core every account from here comes from one address.
+const MAX_TRIES = Number(process.env.MAX_TRIES) || 40
+const MAX_ACCOUNTS = Number(process.env.MAX_ACCOUNTS) || 10
+const MAX_MAILS = Number(process.env.MAX_MAILS) || 15
+const MAX_WAITING = 20
+let waiting = 0
+
+// https://www.arvancloud.ir/fa/ips.txt, January 1, 2027. Anyone can send the header with the visitor
+// address, so it counts only when the request comes from the CDN.
+const cdn = new BlockList()
+for (const range of (
+  process.env.CDN_RANGES ||
+  '185.143.232.0/22,188.229.116.16/30,94.101.182.0/27,2.144.3.128/28,37.32.16.0/27,37.32.17.0/27,' +
+    '37.32.18.0/27,37.32.19.0/27,185.215.232.0/22,178.131.120.48/28,94.101.183.0/28,78.157.36.112/28,' +
+    '95.38.61.80/28,193.24.119.0/29'
+).split(',')) {
+  const [net, bits] = range.split('/')
+  cdn.addSubnet(net, Number(bits))
+}
+function visitorOf(req) {
+  const peer = (req.socket.remoteAddress || '').replace(/^::ffff:/, '')
+  const named = req.headers['ar-real-ip']
+  const address = isIP(peer) === 4 && cdn.check(peer) && isIP(named) ? named : peer
+  // One IPv6 connection owns a whole /64.
+  return isIP(address) === 6 ? address.split(':').slice(0, 4).join(':') : address
+}
+
+const counts = new Map()
+/** False when this visitor has used up the hour. */
+function take(kind, visitor, most) {
+  const now = Date.now()
+  if (counts.size > 20000) for (const [key, one] of counts) if (one.until <= now) counts.delete(key)
+  if (counts.size > 40000) return false
+  const key = kind + ' ' + visitor
+  let one = counts.get(key)
+  if (!one || one.until <= now) counts.set(key, (one = { used: 0, until: now + HOUR }))
+  return ++one.used <= most
+}
+
+async function bodyOf(req) {
+  if (Number(req.headers['content-length']) > MAX_BODY) return null
+  let text = ''
+  req.setEncoding('utf8')
+  for await (const part of req) if ((text += part).length > MAX_BODY) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+async function askCore(action, body) {
+  const ca = await readFile(core.cert)
+  const pin = new X509Certificate(ca).fingerprint256
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(body)
+    const req = request(
+      {
+        host: core.host,
+        port: core.port,
+        path: '/api/' + action,
+        method: 'POST',
+        ca,
+        agent: false,
+        // The address here is not the one in the certificate, so the certificate itself is compared.
+        checkServerIdentity: (_host, { fingerprint256 }) =>
+          fingerprint256 === pin ? undefined : Error('This is not the core.'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(data),
+        },
+        timeout: 20000,
+      },
+      async (res) => {
+        let text = ''
+        res.setEncoding('utf8')
+        try {
+          for await (const part of res) if ((text += part).length > 65536) throw Error('Too long.')
+          resolve({ status: res.statusCode, body: JSON.parse(text) })
+        } catch (error) {
+          reject(error)
+        }
+      },
+    )
+    req.on('timeout', () => req.destroy(Error('The core did not answer.')))
+    req.on('error', reject)
+    req.end(data)
+  })
+}
+
+const isAddress = (value) =>
+  typeof value === 'string' &&
+  value.length <= 254 &&
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z0-9-]{2,63}$/.test(value)
+
+async function account(req, res, register) {
+  const answer = (status, error, code) => {
+    res.writeHead(status, {
+      'Content-Type': types['.json'],
+      'Cache-Control': 'no-store',
+      // The rest of a body that was too long is not read.
+      ...(req.complete ? {} : { Connection: 'close' }),
+      ...headers,
+    })
+    res.end(JSON.stringify(error ? { error } : { ok: true, code }))
+  }
+  if (!origins.has(req.headers.origin)) return answer(403, 'origin')
+  if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return answer(415, 'invalid')
+  const visitor = visitorOf(req)
+  if (!take(register ? 'try' : 'mail', visitor, register ? MAX_TRIES : MAX_MAILS)) return answer(429, 'limit')
+  if (waiting >= MAX_WAITING) return answer(503, 'down')
+  waiting++
+  // A visitor that sends nothing would keep the place.
+  const late = setTimeout(() => req.destroy(), 10000)
+  try {
+    const { username, email, lang, emailCode, proof } = (await bodyOf(req)) ?? {}
+    clearTimeout(late)
+    if (
+      typeof username !== 'string' ||
+      !/^[a-zA-Z0-9._-]{2,32}$/.test(username) ||
+      !isAddress(email) ||
+      (register &&
+        (typeof proof !== 'string' ||
+          !/^[A-Za-z0-9+/]{43}=$/.test(proof) ||
+          typeof emailCode !== 'string' ||
+          !/^\d{6}$/.test(emailCode)))
+    )
+      return answer(400, 'invalid')
+    if (!register) {
+      const { status } = await askCore('emailCode', { username, email, lang: lang === 'en' ? 'en' : 'fa' })
+      if (status === 200) return answer(200)
+      const problem = { 400: 'invalid', 409: 'taken', 429: 'wait' }[status]
+      return answer(problem ? status : 502, problem ?? 'mail')
+    }
+    const made = counts.get('made ' + visitor)
+    if (made && made.until > Date.now() && made.used >= MAX_ACCOUNTS) return answer(429, 'limit')
+    const { status, body } = await askCore('register', { username, email, emailCode, proof, handoff: true })
+    if (status !== 200) {
+      const problem = { 400: 'invalid', 403: 'code', 409: 'taken', 429: 'limit' }[status]
+      return answer(problem ? status : 502, problem ?? 'down')
+    }
+    take('made', visitor, MAX_ACCOUNTS)
+    // The page opens the app with this code. It works once and for 15 minutes.
+    answer(200, undefined, /^[\w-]{20,100}$/.test(body.code) ? body.code : undefined)
+  } catch (error) {
+    if (res.headersSent) return
+    console.error('Sign-up: ' + (error.code || error.message))
+    if (!res.destroyed) answer(502, 'down')
+  } finally {
+    clearTimeout(late)
+    waiting--
+  }
+}
+
 /** The English title, description and share texts for ?lang=en. Apps that show a shared link run no script. */
 function englishHead(html) {
   const end = html.indexOf('</head>')
@@ -212,6 +384,8 @@ function englishHead(html) {
 
 const server = createServer(async (req, res) => {
   try {
+    if (req.method === 'POST' && (req.url === '/api/register' || req.url === '/api/email-code'))
+      return await account(req, res, req.url === '/api/register')
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD', ...headers })
       return res.end()
@@ -233,7 +407,8 @@ const server = createServer(async (req, res) => {
       return res.end()
     }
     if (path.startsWith('/download/')) return await serveDownload(req, res, path.slice(10))
-    if (path.endsWith('/')) path += 'index.html'
+    if (accountPage.has(path)) path = '/signup.html'
+    else if (path.endsWith('/')) path += 'index.html'
     const file = normalize(join(root, path))
     const first = file.slice(root.length).split(sep).filter(Boolean)[0]
     if (!file.startsWith(root) || file.slice(root.length - 1).includes(sep + '.') || hidden.has(first))
@@ -241,7 +416,8 @@ const server = createServer(async (req, res) => {
     const info = await stat(file)
     if (!info.isFile()) throw Object.assign(new Error(), { code: 'ENOENT' })
     const ext = extname(file).toLowerCase()
-    const english = path === '/index.html' && address.searchParams.get('lang') === 'en'
+    const page = path === '/index.html' || path === '/signup.html'
+    const english = page && address.searchParams.get('lang') === 'en'
     const body = english ? Buffer.from(englishHead(await readFile(file, 'utf8'))) : null
     res.writeHead(200, {
       'Content-Type': types[ext] || 'application/octet-stream',

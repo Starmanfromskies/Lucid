@@ -122,7 +122,7 @@
                 "name": "پیام‌ها رمزنگاری سرتاسری دارند؟",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "بله. پیام‌ها، فایل‌ها، تماس‌ها و استریم‌ها از نسخه‌ی ۱.۰.۶۱ رمزنگاری سرتاسری دارند. سرور فقط اطلاعاتی مثل فرستنده، زمان، حجم، واکنش‌ها و پروفایل‌ها را می‌بیند. پیام‌های قدیمی‌تر و آهنگ‌های ربات موسیقی شامل این رمزنگاری نیستند. رمز عبور قوی انتخاب کنید، چون گفتگوهای شما را روی سیستم جدید باز می‌کند."
+                  "text": "بله. پیام‌ها، فایل‌ها، تماس‌ها و استریم‌ها از نسخه‌ی ۱.۰.۶۱ رمزنگاری سرتاسری دارند. سرور فقط اطلاعاتی مثل ایمیل حساب، فرستنده، زمان، حجم، واکنش‌ها و پروفایل‌ها را می‌بیند. پیام‌های قدیمی‌تر و آهنگ‌های ربات موسیقی شامل این رمزنگاری نیستند. رمز عبور قوی انتخاب کنید، چون گفتگوهای شما را روی سیستم جدید باز می‌کند."
                 }
               },
               {
@@ -2544,6 +2544,11 @@
         width: 14px;
         height: 14px;
       }
+      .steps a {
+        color: var(--green);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
       .foot-tools {
         display: flex;
         flex-direction: column;
@@ -3145,7 +3150,7 @@
         }
       })()
     </script>
-    <script src="assets/site.js?v=20270102k" defer></script>
+    <script src="assets/site.js?v=20270102l" defer></script>
   </head>
   <body>
     <div class="intro" id="intro" aria-hidden="true">
@@ -3284,6 +3289,7 @@
           <button class="lang" type="button" data-lang-toggle lang="en" aria-label="Switch to English">
             English
           </button>
+          <a class="btn btn-small btn-ghost account" href="/signup" data-i18n="nav.account">ورود | ثبت‌نام</a>
           <a class="btn btn-small btn-primary" href="#download" data-i18n="nav.cta">دانلود</a>
           <button
             class="menu-btn"
@@ -3342,6 +3348,7 @@
                 <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>
                 <span data-i18n="hero.cta">دانلود برای لینوکس و ویندوز</span>
               </a>
+              <a class="btn btn-ghost btn-large" href="/signup" data-i18n="hero.account">ساخت حساب</a>
             </div>
           </div>
 
@@ -3762,7 +3769,7 @@
                     </li>
                     <li>
                       <strong data-i18n="dl.win.s3">حساب خود را بسازید</strong>
-                      <p data-i18n="dl.win.s3b"><kbd>Create account</kbd> را بزنید و نام کاربری و رمز عبور بسازید.</p>
+                      <p data-i18n="dl.win.s3b">در <a href="/signup">صفحه‌ی ثبت‌نام</a> حساب بسازید و با همان وارد برنامه شوید.</p>
                     </li>
                   </ol>
                   <p class="guide-note" data-i18n="dl.win.note">
@@ -3918,7 +3925,7 @@
                     <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
                     <p data-i18n="a5">
                       بله. پیام‌ها، فایل‌ها، تماس‌ها و استریم‌ها از نسخه‌ی ۱.۰.۶۱ رمزنگاری سرتاسری دارند. سرور فقط
-                      اطلاعاتی مثل فرستنده، زمان، حجم، واکنش‌ها و پروفایل‌ها را می‌بیند. پیام‌های قدیمی‌تر و آهنگ‌های
+                      اطلاعاتی مثل ایمیل حساب، فرستنده، زمان، حجم، واکنش‌ها و پروفایل‌ها را می‌بیند. پیام‌های قدیمی‌تر و آهنگ‌های
                       ربات موسیقی شامل این رمزنگاری نیستند. رمز عبور قوی انتخاب کنید، چون گفتگوهای شما را روی سیستم
                       جدید باز می‌کند.
                     </p>
@@ -3976,6 +3983,7 @@
             <a href="#features" data-i18n="nav.features">امکانات</a>
             <a href="#download" data-i18n="nav.download">دانلود</a>
             <a href="#faq" data-i18n="nav.faq">سوال‌ها</a>
+            <a href="/signup" data-i18n="foot.account">ثبت‌نام و ورود</a>
           </nav>
           <nav class="foot-col" aria-label="پیوندها" data-i18n-attr="aria-label=foot.label">
             <strong data-i18n="foot.label2">پیوندها</strong>

@@ -58,6 +58,8 @@ function verifyPackaged(unpackedDir = path.resolve(__dirname, '../release/admin/
     'server/encryption.mts',
     'server/features.mjs',
     'server/entitlements.mts',
+    'server/mail.mts',
+    'server/mailPage.mts',
     'server/pictureLimits.mts',
     'server/pictures.mts',
     'server/portal.mjs',

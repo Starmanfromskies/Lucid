@@ -105,7 +105,7 @@
     'dl.win.s2b':
       'The installer has no publisher certificate yet. Choose <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.',
     'dl.win.s3': 'Create your account',
-    'dl.win.s3b': 'Choose <kbd>Create account</kbd> and pick a username and password.',
+    'dl.win.s3b': 'Create an account on the <a href="/signup">sign-up page</a>, then sign in to the app with it.',
     'dl.win.note':
       'Already have Driftcall or an older Lucid? Update it in place, and your account and settings are kept.',
     'dl.linux.guide': 'Install on Linux',
@@ -129,7 +129,7 @@
     q4: 'How do updates work?',
     a4: 'Lucid checks for a new version when it starts. To install, open <kbd>Settings → About</kbd> and choose <kbd>Install &amp; restart</kbd>.',
     q5: 'Are messages end-to-end encrypted?',
-    a5: 'Yes. Messages, files, calls and streams are end-to-end encrypted from version 1.0.61 on. The server sees only things like the sender, time, size, reactions and profiles. Older messages and songs of the music bot are not included. Choose a strong password, because it opens your chats on a new PC.',
+    a5: 'Yes. Messages, files, calls and streams are end-to-end encrypted from version 1.0.61 on. The server sees only things like your account email, the sender, time, size, reactions and profiles. Older messages and songs of the music bot are not included. Choose a strong password, because it opens your chats on a new PC.',
     q6: 'Is there a Mac or mobile version?',
     a6: 'Not at the moment. Lucid is available for Windows 10 and 11 and for Linux, both 64-bit.',
     'foot.title': 'Bring your team together in Lucid',
@@ -139,6 +139,9 @@
     'foot.sections': 'Sections',
     'foot.label': 'Links',
     'foot.label2': 'Links',
+    'foot.account': 'Sign up and sign in',
+    'nav.account': 'Sign in | Sign up',
+    'hero.account': 'Create account',
     'foot.up': 'Back to top',
     'foot.releases': 'All versions on GitHub',
     'foot.source': 'Source code',

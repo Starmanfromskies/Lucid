@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-en="Create an account | Lucid">ساخت حساب | لوسید</title>
+    <meta name="description" content="حساب لوسید را اینجا بسازید و با همان نام کاربری و رمز عبور وارد برنامه‌ی ویندوز یا لینوکس شوید." data-en="Create your Lucid account here, then sign in to the Windows or Linux app with the same username and password." />
+    <link rel="canonical" href="https://lucidapp.ir/signup" data-en="https://lucidapp.ir/signup?lang=en" />
+    <link rel="alternate" hreflang="fa" href="https://lucidapp.ir/signup" />
+    <link rel="alternate" hreflang="en" href="https://lucidapp.ir/signup?lang=en" />
+    <meta name="theme-color" content="#101114" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:title" content="ساخت حساب | لوسید" data-en="Create an account | Lucid" />
+    <meta property="og:image" content="https://lucidapp.ir/assets/og.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-180.png" />
+    <link rel="icon" href="/assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/site.css" />
+    <style>
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 72px;
+      }
+      .join {
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+        align-items: center;
+        gap: 80px;
+        padding-block: 32px 72px;
+      }
+      .tell h1 {
+        font-size: clamp(30px, 4vw, 46px);
+        line-height: 1.35;
+        letter-spacing: var(--track-tight);
+        font-weight: 700;
+      }
+      .tell > p {
+        max-width: 44ch;
+        margin-top: 12px;
+        color: var(--quiet);
+      }
+      .way {
+        display: grid;
+        margin-top: 36px;
+      }
+      .way li {
+        position: relative;
+        display: grid;
+        grid-template-columns: 32px 1fr;
+        gap: 16px;
+        padding-bottom: 24px;
+        color: var(--quiet);
+      }
+      .way li:not(:last-child)::before {
+        content: '';
+        position: absolute;
+        inset-block: 36px 4px;
+        inset-inline-start: 15px;
+        width: 2px;
+        background: var(--line);
+      }
+      .way i {
+        display: grid;
+        place-content: center;
+        width: 32px;
+        height: 32px;
+        border: 1px solid var(--line-hi);
+        border-radius: 50%;
+        font-style: normal;
+        font-size: 14px;
+        line-height: 1;
+      }
+      .way li.now {
+        color: var(--text);
+      }
+      .way li.now i {
+        border-color: var(--green);
+        background: var(--green);
+        color: var(--green-ink);
+      }
+      .way li.done i {
+        border-color: var(--green);
+        color: var(--green);
+      }
+      .way a,
+      .box a:not(.btn) {
+        color: var(--green);
+      }
+      .box {
+        padding: 28px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: var(--card);
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        margin-bottom: 24px;
+        padding: 4px;
+        border-radius: 14px;
+        background: var(--bg);
+      }
+      .tabs a {
+        padding: 7px;
+        border-radius: 10px;
+        text-align: center;
+        font-size: 15px;
+        color: var(--quiet) !important;
+      }
+      .tabs a[aria-current] {
+        background: var(--card-hi);
+        color: var(--text) !important;
+      }
+      .field {
+        display: block;
+        margin-bottom: 20px;
+      }
+      .field > span {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 15px;
+        font-weight: 550;
+      }
+      .field input {
+        width: 100%;
+        height: 50px;
+        padding: 0 16px;
+        border: 1px solid var(--line-hi);
+        border-radius: var(--r);
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        direction: ltr;
+      }
+      .field input:focus {
+        outline: 2px solid var(--green);
+        outline-offset: -1px;
+      }
+      .field input[aria-invalid='true'] {
+        border-color: var(--red);
+      }
+      .field small {
+        display: block;
+        margin-top: 6px;
+        color: var(--quiet);
+        font-size: 13.5px;
+        line-height: 1.7;
+      }
+      .field small.bad,
+      .error {
+        color: var(--red);
+      }
+      .pass {
+        position: relative;
+        display: block;
+      }
+      .pass input {
+        padding-right: 76px;
+      }
+      .pass button {
+        position: absolute;
+        inset-block: 5px;
+        right: 5px;
+        padding: 0 12px;
+        border-radius: 8px;
+        color: var(--quiet);
+        font-size: 13.5px;
+      }
+      .pass button:hover {
+        color: var(--text);
+      }
+      .error {
+        margin-bottom: 16px;
+        font-size: 14.5px;
+      }
+      .box .btn[disabled] {
+        opacity: 0.7;
+        cursor: progress;
+      }
+      .note {
+        margin-top: 16px;
+        color: var(--quiet);
+        font-size: 13.5px;
+        line-height: 1.8;
+      }
+      .code {
+        text-align: center;
+        font-size: 24px !important;
+        letter-spacing: 0.35em;
+      }
+      .again {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 16px;
+        color: var(--green);
+        font-size: 14.5px;
+      }
+      .again button[disabled] {
+        color: var(--quiet);
+        cursor: default;
+      }
+      .box h2 {
+        margin: 0 0 8px;
+        font-size: 24px;
+        line-height: 1.5;
+      }
+      .box h2:focus {
+        outline: none;
+      }
+      .box h2 + p {
+        margin-bottom: 24px;
+        color: var(--quiet);
+      }
+      .ready {
+        width: 56px;
+        height: 56px;
+        margin-bottom: 16px;
+        color: var(--green);
+        stroke-width: 1.5;
+      }
+      .ready path {
+        stroke-dasharray: 1;
+        animation: draw 600ms 120ms cubic-bezier(0.6, 0, 0.2, 1) backwards;
+      }
+      @keyframes draw {
+        from {
+          stroke-dashoffset: 1;
+        }
+      }
+      .who {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 20px;
+        padding: 12px 16px;
+        border-radius: var(--r);
+        background: var(--bg);
+      }
+      .who span {
+        color: var(--quiet);
+      }
+      .who b {
+        direction: ltr;
+        overflow-wrap: anywhere;
+      }
+      .btn + .btn {
+        margin-top: 10px;
+      }
+      @media (max-width: 860px) {
+        .join {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          justify-content: flex-start;
+          gap: 24px;
+          padding-block: 8px 48px;
+        }
+        .tell {
+          display: contents;
+        }
+        .tell > p {
+          margin-top: -16px;
+        }
+        .way {
+          order: 3;
+          margin-top: 16px;
+        }
+        .box {
+          padding: 20px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ready path {
+          animation: none;
+        }
+      }
+    </style>
+    <script src="/assets/signup.js?v=20270101e" defer></script>
+  </head>
+  <body>
+    <header class="wrap bar">
+      <a class="brand" href="/" aria-label="Lucid">
+        <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="23.4375" />
+          <g>
+            <rect x="22" y="21" width="10" height="58" rx="5" />
+            <rect x="37" y="33" width="10" height="34" rx="5" />
+            <rect x="52" y="26" width="10" height="48" rx="5" />
+            <rect x="67" y="38" width="10" height="24" rx="5" />
+          </g>
+        </svg>
+        <span>Lucid</span>
+      </a>
+      <button class="lang" type="button" id="lang" lang="en">English</button>
+    </header>
+
+    <main class="wrap join">
+      <div class="tell">
+        <h1 data-i18n="title">حساب لوسید خود را بسازید</h1>
+        <p data-i18n="lead">حساب را اینجا می‌سازید و با همان وارد برنامه می‌شوید.</p>
+        <ol class="way">
+          <li data-step="signup"><i>۱</i><span data-i18n="way1">نام کاربری، ایمیل و رمز عبور را وارد کنید</span></li>
+          <li data-step="download">
+            <i>۲</i><span data-i18n="way2"><a href="/#download">لوسید را دانلود و نصب کنید</a></span>
+          </li>
+          <li data-step="login"><i>۳</i><span data-i18n="way3">برنامه را باز کنید و با همین حساب وارد شوید</span></li>
+        </ol>
+      </div>
+
+      <div class="box">
+        <nav class="tabs" id="tabs" aria-label="حساب" data-i18n-attr="aria-label=tabs">
+          <a href="/signup" data-mode="signup" data-i18n="signup">ثبت‌نام</a>
+          <a href="/login" data-mode="login" data-i18n="login">ورود</a>
+        </nav>
+
+        <form id="form" method="post" novalidate>
+          <label class="field">
+            <span data-i18n="name">نام کاربری</span>
+            <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="username-note" required />
+            <small id="username-note" data-i18n="nameNote">۲ تا ۳۲ حرف انگلیسی، عدد، نقطه، خط تیره یا زیرخط</small>
+          </label>
+          <label class="field">
+            <span data-i18n="email">ایمیل</span>
+            <input id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" aria-describedby="email-note" required />
+            <small id="email-note" data-i18n="emailNote">همراه حساب شما ذخیره می‌شود و کاربران دیگر آن را نمی‌بینند</small>
+          </label>
+          <label class="field">
+            <span data-i18n="pass">رمز عبور</span>
+            <span class="pass">
+              <input id="password" type="password" autocomplete="new-password" maxlength="256" aria-describedby="password-note" required />
+              <button type="button" id="show" aria-pressed="false" data-i18n="show">نمایش</button>
+            </span>
+            <small id="password-note" data-i18n="passNote">دست‌کم ۱۰ نویسه؛ سه یا چهار کلمه‌ی بی‌ربط انتخاب خوبی است</small>
+          </label>
+          <p class="error" id="error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-large btn-block" id="submit">ادامه</button>
+          <p class="note" data-i18n="note">
+            رمز عبور از مرورگر شما خارج نمی‌شود و بعداً گفتگوهایتان را باز می‌کند. آن را جای امنی نگه دارید.
+          </p>
+        </form>
+
+        <form id="confirm" method="post" novalidate hidden>
+          <h2 tabindex="-1" data-i18n="codeTitle">کد ایمیل را وارد کنید</h2>
+          <p><span data-i18n="codeText">یک کد ۶ رقمی فرستادیم به</span> <bdi dir="ltr" id="sent-to"></bdi></p>
+          <label class="field">
+            <span data-i18n="code">کد تأیید</span>
+            <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" aria-describedby="code-note" required />
+            <small id="code-note" data-i18n="codeNote">تا ۱۰ دقیقه کار می‌کند؛ پوشه‌ی هرزنامه را هم ببینید</small>
+          </label>
+          <p class="error" id="confirm-error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-large btn-block" id="finish"></button>
+          <div class="again">
+            <button type="button" id="resend"></button>
+            <button type="button" id="back" data-i18n="back">تغییر ایمیل</button>
+          </div>
+        </form>
+
+        <section id="done" hidden>
+          <svg class="ic ready" viewBox="0 0 24 24" aria-hidden="true">
+            <path pathLength="1" d="M21 12a9 9 0 1 1-5-8M8 12l3 3L21 5" />
+          </svg>
+          <h2 tabindex="-1" data-i18n="doneTitle">حساب شما آماده است</h2>
+          <p id="done-text"></p>
+          <p class="who"><span data-i18n="name">نام کاربری</span><b id="made"></b></p>
+          <a class="btn btn-primary btn-large btn-block" id="open" data-i18n="open">باز کردن لوسید</a>
+          <a class="btn btn-ghost btn-large btn-block" href="/#download" data-i18n="get">دانلود لوسید</a>
+        </section>
+
+        <section id="signin" hidden>
+          <h2 data-i18n="inTitle">ورود در خود برنامه انجام می‌شود</h2>
+          <p data-i18n="inText">
+            لوسید را روی ویندوز یا لینوکس باز کنید و نام کاربری و رمز عبورتان را وارد کنید. با همین کار گفتگوهایتان هم روی آن سیستم باز می‌شود.
+          </p>
+          <a class="btn btn-primary btn-large btn-block" href="/#download" data-i18n="get">دانلود لوسید</a>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
