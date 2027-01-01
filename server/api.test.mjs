@@ -677,7 +677,7 @@ test('Driftcall HTTPS integration', { timeout: 60000 }, async (t) => {
     try {
       config.USER_QUOTA_BYTES = String(data.length * 2 - 1)
       const first = (await upload(data, kaiToken, 200, meta)).message
-      assert.match((await upload(data, kaiToken, 413, meta)).error, /Large files you share are limited/)
+      assert.match((await upload(data, kaiToken, 413, meta)).error, /Files you share are limited/)
       const other = (await upload(data, adaToken, 200, meta)).message
       await kai('delete', { messageId: first.id })
       const second = (await upload(data, kaiToken, 200, meta)).message

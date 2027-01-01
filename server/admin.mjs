@@ -23,7 +23,7 @@ export function administration({
   api,
   member,
   createServer,
-  failures,
+  unlock,
 }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS suspended(userId INTEGER PRIMARY KEY REFERENCES users);
@@ -423,7 +423,7 @@ export function administration({
       } else {
         check(user && uid !== owner(), 'Change your own password in Lucid.')
         run('UPDATE users SET salt=?,hash=? WHERE id=?', salt, hash, uid)
-        failures.delete(user.username.toLowerCase())
+        unlock(user.username)
         end(uid)
       }
     } else if (op === 'community') {
@@ -503,7 +503,7 @@ export function administration({
           run("INSERT INTO members VALUES(?,?,'member')", sid, uid)
           break
         case 'unlock':
-          failures.delete(user.username.toLowerCase())
+          unlock(user.username)
           break
         case 'disconnect': {
           const cid = events.presence(uid).voice?.voiceId

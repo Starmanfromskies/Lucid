@@ -1,15 +1,21 @@
 // Static server for lucidapp.ir, without dependencies. It runs as lucid-site.service on the website host.
 //
 // Production: PORT=8080 HOST=0.0.0.0 SITE_CACHE=1 node serve.mjs (behind ArvanCloud)
+import { createReadStream } from 'node:fs'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const port = Number(process.env.PORT) || 4321
 const host = process.env.HOST || '127.0.0.1'
 const cache = process.env.SITE_CACHE === '1'
+// The update folder of the core on the same host. Every release leaves its full installer here,
+// so people can download Lucid while GitHub is out of reach.
+const downloads = process.env.DOWNLOADS || '/opt/driftcall/updates'
+const github = 'https://github.com/Starmanfromskies/Lucid/releases/latest'
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -76,6 +82,78 @@ const retiredPage = `<!doctype html>
 </html>
 `
 
+const fullInstaller = (version) => join(downloads, `Driftcall-Full-${version}.exe`)
+
+/** The published Windows version, if its full installer is on this host. */
+async function latestDownload() {
+  try {
+    const { version } = JSON.parse(await readFile(join(downloads, 'latest.json'), 'utf8'))
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return null
+    const info = await stat(fullInstaller(version))
+    const name = `Lucid-Setup-${version}.exe`
+    return info.isFile() && info.size ? { version, name, size: info.size, url: '/download/' + name } : null
+  } catch {
+    return null
+  }
+}
+
+/** The first and last byte to send, null for the whole file, or false when nothing matches. */
+function rangeOf(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header || '')
+  if (!match || (!match[1] && !match[2])) return null
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]))
+  const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1
+  return start <= end && start < size ? { start, end } : false
+}
+
+async function serveDownload(req, res, name) {
+  const head = req.method === 'HEAD'
+  if (name === 'latest.json' || name === 'windows') {
+    const latest = await latestDownload()
+    if (name === 'windows') {
+      res.writeHead(302, { Location: latest?.url ?? github, 'Cache-Control': 'no-store', ...headers })
+      return res.end()
+    }
+    const body = JSON.stringify(latest ?? { error: 'Not available' })
+    res.writeHead(latest ? 200 : 404, {
+      'Content-Type': types['.json'],
+      'Cache-Control': 'no-cache',
+      ...headers,
+    })
+    return res.end(head ? undefined : body)
+  }
+  const version = /^Lucid-Setup-(\d+\.\d+\.\d+)\.exe$/.exec(name)?.[1]
+  if (!version) throw Object.assign(new Error(), { code: 'ENOENT' })
+  const file = fullInstaller(version)
+  const info = await stat(file)
+  const etag = `"${version}-${info.size}"`
+  // A resumed download continues only the same file.
+  const same = !req.headers['if-range'] || req.headers['if-range'] === etag
+  const range = head || !same ? null : rangeOf(req.headers.range, info.size)
+  const common = {
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="${name}"`,
+    'Accept-Ranges': 'bytes',
+    ETag: etag,
+    // A version never changes its bytes, so the CDN may keep it.
+    'Cache-Control': cache ? 'public, max-age=31536000, immutable' : 'no-store',
+    ...headers,
+  }
+  if (range === false) {
+    res.writeHead(416, { ...headers, 'Content-Range': `bytes */${info.size}` })
+    return res.end()
+  }
+  const { start, end } = range ?? { start: 0, end: info.size - 1 }
+  res.writeHead(range ? 206 : 200, {
+    ...common,
+    'Content-Length': end - start + 1,
+    ...(range ? { 'Content-Range': `bytes ${start}-${end}/${info.size}` } : {}),
+  })
+  if (head) return res.end()
+  // The visitor may stop at any time. Nothing else can be sent then.
+  await pipeline(createReadStream(file, { start, end }), res).catch(() => res.destroy())
+}
+
 function cacheFor(ext) {
   if (!cache) return 'no-store'
   return ext === '.html' || ext === '.json' ? 'no-cache' : 'public, max-age=3600'
@@ -97,6 +175,7 @@ const server = createServer(async (req, res) => {
       })
       return res.end(req.method === 'HEAD' ? undefined : worker ? retiredWorker : retiredPage)
     }
+    if (path.startsWith('/download/')) return await serveDownload(req, res, path.slice(10))
     if (path.endsWith('/')) path += 'index.html'
     const file = normalize(join(root, path))
     const first = path.split('/').filter(Boolean)[0]
@@ -114,6 +193,7 @@ const server = createServer(async (req, res) => {
     })
     res.end(req.method === 'HEAD' ? undefined : await readFile(file))
   } catch (error) {
+    if (res.headersSent) return res.destroy()
     const missing = error.code === 'ENOENT' || error instanceof URIError
     res.writeHead(missing ? 404 : 500, { 'Content-Type': 'text/plain; charset=utf-8', ...headers })
     res.end(missing ? 'Not found' : 'Server error')

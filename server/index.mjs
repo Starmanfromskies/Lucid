@@ -6,10 +6,13 @@ import { pipeline } from 'node:stream/promises'
 import { createServer } from 'node:https'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { WebSocketServer, WebSocket } from 'ws'
 import { createStore, RequestError } from './store.mjs'
 import { livekit } from './livekit.mjs'
 import { coreBundleHash, coreVersion } from './version.mjs'
+import { createLimits } from './limits.mts'
 import { createUpdateSync, resolveReleasePublicKey } from './updateSync.mjs'
 
 const MAX_BODY = 12 * 1024 * 1024
@@ -41,6 +44,22 @@ function json(res, value = {}, status = 200, onSent) {
   if (typeof onSent === 'function') onSent(Buffer.byteLength(payload))
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
   res.end(payload)
+}
+
+const zip = promisify(gzip)
+// The state is large and repetitive. Compressing it saves about nine tenths of the traffic.
+async function jsonZipped(req, res, value, onSent) {
+  const payload = JSON.stringify(value)
+  if (payload.length < 4096 || !/\bgzip\b/.test(req.headers['accept-encoding'] || ''))
+    return json(res, value, 200, onSent)
+  const packed = await zip(payload, { level: 1 })
+  if (typeof onSent === 'function') onSent(packed.length)
+  res.writeHead(200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Encoding': 'gzip',
+    'Content-Length': packed.length,
+  })
+  res.end(packed)
 }
 
 function etagMatches(ifNoneMatch, etag) {
@@ -92,6 +111,7 @@ export function start(config) {
   const version = coreVersion()
   const bundleHash = coreBundleHash()
   const releasePublicKey = resolveReleasePublicKey(config)
+  const limits = createLimits()
   let updateSync = null
   let server = null
   function sendWs(ws, data) {
@@ -99,35 +119,54 @@ export function start(config) {
     ws.send(payload)
     store.traffic.record('chat', 0, Buffer.byteLength(payload), ws.session?.userId ?? null)
   }
-  function broadcast(event, channelId) {
+  // Returns the number of sockets that got the event. `only` limits it to these members.
+  function broadcast(event, channelId, only) {
     const data = JSON.stringify(event)
     const len = Buffer.byteLength(data)
+    let sent = 0
     for (const ws of wss.clients) {
       if (!ws.session || ws.session.expires <= Date.now() || ws.readyState !== WebSocket.OPEN) continue
+      if (only && !only.has(ws.session.userId)) continue
       if (channelId && !store.access(ws.session.userId, channelId)) continue
       ws.send(data)
+      sent++
       store.traffic.record('chat', 0, len, ws.session.userId)
     }
+    return sent
   }
   // Every state event makes each client refetch its whole state. The first change
-  // after a quiet period goes out at once. Further changes within 50 ms share
-  // one follow-up event sent at the end of that interval.
+  // after a quiet period goes out at once. Further changes share one follow-up event
+  // sent at the end of an interval. It starts at 50 ms and grows with the number of
+  // clients that must reload, so a crowd cannot keep the core busy with reloads.
+  const everyone = Symbol('everyone')
   let stateTimer = null
-  let stateDirty = false
-  function sendState() {
-    broadcast({ type: 'state' })
-    stateTimer = setTimeout(flushState, 50).unref()
+  let stateFor = null
+  function sendState(audience) {
+    const sent = broadcast({ type: 'state' }, undefined, audience === everyone ? undefined : audience)
+    stateTimer = setTimeout(flushState, Math.min(3000, Math.max(50, sent * 5))).unref()
   }
   function flushState() {
     stateTimer = null
-    if (!stateDirty) return
-    stateDirty = false
-    sendState()
+    if (!stateFor) return
+    const audience = stateFor
+    stateFor = null
+    sendState(audience)
   }
-  function changed() {
-    if (stateTimer) stateDirty = true
-    else sendState()
+  // `audience` is a Set of the members who can see the change. Without it everyone reloads.
+  function changed(audience = everyone) {
+    store.forgetCards()
+    announce(audience)
   }
+  function announce(audience) {
+    if (!stateTimer) return sendState(audience)
+    if (audience === everyone || stateFor === everyone) stateFor = everyone
+    else stateFor = stateFor ? stateFor.union(audience) : audience
+  }
+  // Presence only: online, voice, game or music of one member.
+  const changedFor = (userId) => announce(store.audience(userId))
+  // Open chat sockets by member. Presence is read for every member in every state.
+  const sockets = new Map()
+  const none = new Set()
   // Entrance sounds belong to entering a voice room. Coming online or joining a server stays silent.
   // A dropped socket or a short media reconnect returns to the same room without a second entrance.
   const lastVoice = new Map()
@@ -164,6 +203,7 @@ export function start(config) {
   }
   const store = createStore(config, {
     changed,
+    limits,
     portalChanged(revision) {
       broadcast({ type: 'portal', revision })
     },
@@ -209,8 +249,8 @@ export function start(config) {
         voice,
         game,
         listening
-      for (const ws of wss.clients) {
-        if (ws.session?.userId !== uid || ws.readyState !== WebSocket.OPEN) continue
+      for (const ws of sockets.get(uid) ?? none) {
+        if (ws.readyState !== WebSocket.OPEN) continue
         online = true
         voice ??= ws.voice
         game ??= ws.game
@@ -276,7 +316,6 @@ export function start(config) {
     void rtc.refresh()
     store.fleet.refreshAccess()
   }
-  const attempts = new Map()
   const heartbeat = setInterval(() => {
     const now = Date.now()
     for (const ws of wss.clients) {
@@ -295,7 +334,7 @@ export function start(config) {
     const occupants = (cid) =>
       [...wss.clients].filter((ws) => ws.session && ws.voice?.voiceId === cid).map((ws) => ws.session.userId)
     if (store.addons.sweep(occupants, now)) changed()
-    for (const [ip, record] of attempts) if (record.until <= now) attempts.delete(ip)
+    limits.sweep(now)
     for (const [uid, last] of lastVoice) if (now - last.at >= voiceReturnMs) lastVoice.delete(uid)
   }, 20000)
   heartbeat.unref()
@@ -310,13 +349,20 @@ export function start(config) {
     ws.on('close', () => {
       clearTimeout(timeout)
       leftVoice(ws)
-      if (ws.session && server.listening) {
-        store.lastSeen(ws.session.userId)
-        changed()
+      if (!ws.session) return
+      const { userId } = ws.session
+      const open = sockets.get(userId)
+      open?.delete(ws)
+      if (!open?.size) sockets.delete(userId)
+      if (server.listening) {
+        store.lastSeen(userId)
+        changedFor(userId)
       }
     })
     ws.on('message', (raw) => {
       if (ws.readyState !== WebSocket.OPEN) return
+      ws.limitKey ??= randomUUID()
+      if (!limits.take('frame', ws.limitKey)) return ws.close(1008)
       const rxBytes = Buffer.isBuffer(raw) ? raw.length : Buffer.byteLength(String(raw))
       if (ws.session) store.traffic.record('chat', rxBytes, 0, ws.session.userId)
       if (ws.session?.expires <= Date.now()) return ws.close(4001)
@@ -335,11 +381,13 @@ export function start(config) {
         }
         store.traffic.record('chat', rxBytes, 0, candidate.userId)
         ws.session = candidate
+        if (!sockets.has(candidate.userId)) sockets.set(candidate.userId, new Set())
+        sockets.get(candidate.userId).add(ws)
         ws.voiceActions = event.voiceActions === true
         store.lastSeen(ws.session.userId)
         clearTimeout(timeout)
         sendWs(ws, { type: 'ready' })
-        changed()
+        changedFor(candidate.userId)
         return
       }
       const userId = ws.session.userId
@@ -361,7 +409,7 @@ export function start(config) {
               total: Number.isSafeInteger(event.total) ? Math.max(0, Math.min(event.total, 3153600000)) : 0,
             }
           : undefined
-        changed()
+        changedFor(userId)
         return
       }
       // Members of a room play the same song by the clock of this server.
@@ -379,7 +427,7 @@ export function start(config) {
           return
         ws.lastListening = now
         ws.listening = next
-        changed()
+        changedFor(userId)
         return
       }
       if (
@@ -397,7 +445,7 @@ export function start(config) {
       if (event?.type === 'voice' && channelId === null) {
         leftVoice(ws)
         ws.voice = null
-        changed()
+        changedFor(userId)
         return
       }
       if (!Number.isSafeInteger(channelId)) return
@@ -415,7 +463,7 @@ export function start(config) {
           muted: !!event.muted,
           deafened: !!event.deafened,
         }
-        changed()
+        changedFor(userId)
         if (entered && channel.serverId) announceEntrance(userId, channel.serverId, channelId)
       }
     })
@@ -535,12 +583,7 @@ export function start(config) {
         if (!action || req.method !== 'POST') throw new RequestError('Unknown route.', 404)
         if (action === 'register' || action === 'login' || action === 'adminLogin') {
           const ip = relay.address(req.socket)
-          let record = attempts.get(ip)
-          if (!record || record.until <= Date.now()) {
-            record = { count: 0, until: Date.now() + 60000 }
-            attempts.set(ip, record)
-          }
-          if (++record.count > 30)
+          if (!limits.take('signIn', ip))
             throw new RequestError('Too many login attempts. Try again in one minute.', 429)
           const loginBody = await readJson(req, 16384, (n) => {
             reqBytes = n
@@ -551,7 +594,7 @@ export function start(config) {
           }
           return json(
             res,
-            await store.login(loginBody, action === 'register', action === 'adminLogin'),
+            await store.login(loginBody, action === 'register', action === 'adminLogin', ip),
             200,
             onTx('chat', null),
           )
@@ -675,6 +718,13 @@ export function start(config) {
           }
           return
         }
+        if (action === 'state')
+          return await jsonZipped(
+            req,
+            res,
+            await store.api(session, action, body),
+            onTx(category, session.userId),
+          )
         return json(
           res,
           await store.api(session, action, body, relay.node(req.socket)),
@@ -703,7 +753,8 @@ export function start(config) {
     if (req.url === '/ingress') return relay.accept(req, socket, head)
     if (path === '/node') {
       const secret = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1]
-      if (!secret) return socket.destroy()
+      // An unknown gateway never gets a socket, so it cannot send us a single frame.
+      if (!secret || !store.fleet.knows(secret)) return socket.destroy()
       agents.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate())
         store.fleet.attach(ws, secret, access, streamStopped)
@@ -730,7 +781,7 @@ export function start(config) {
     rtc.stop()
     clearTimeout(stateTimer)
     stateTimer = null
-    stateDirty = false
+    stateFor = null
     store.close()
   })
   return server.listen(Number(config.PORT ?? 443), config.HOST || '0.0.0.0')

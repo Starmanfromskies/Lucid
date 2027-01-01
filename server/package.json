@@ -1,9 +1,9 @@
 {
   "private": true,
-  "version": "1.0.52",
+  "version": "1.0.53",
   "type": "module",
   "dependencies": {
-    "ws": "8.23.2",
-    "livekit-server-sdk": "2.20.2"
+    "livekit-server-sdk": "2.20.2",
+    "ws": "8.23.4"
   }
 }

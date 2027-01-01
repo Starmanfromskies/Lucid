@@ -137,6 +137,7 @@ function script(root, host, core, mode, sshPort = 22, extra = {}) {
     'server/relay.mjs',
     'server/addons.mts',
     'server/callGuard.mts',
+    'server/limits.mts',
     'server/customization.mjs',
     'server/diagnostics.mjs',
     'server/entitlements.mts',

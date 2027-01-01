@@ -12,6 +12,8 @@ import { createAddons } from './addons.mts'
 import { grantFor, tokenSources } from './callGuard.mts'
 import { createPortal } from './portal.mjs'
 import { createCoreTraffic } from './traffic.mjs'
+import { MAX_OWNED_SERVERS, MAX_SERVER_CHANNELS } from './limits.mts'
+import { statfsSync } from 'node:fs'
 import { mkdir, statfs, unlink } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 
@@ -104,6 +106,9 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS conversation ON messages(channelId,id);
 CREATE INDEX IF NOT EXISTS replies ON messages(replyTo);
+-- The storage quota adds up the attachments of one member on every upload.
+CREATE INDEX IF NOT EXISTS member_files ON messages(userId) WHERE attachment IS NOT NULL;
+CREATE INDEX IF NOT EXISTS member_servers ON members(userId);
 CREATE TABLE IF NOT EXISTS large_files (
   messageId INTEGER PRIMARY KEY REFERENCES messages ON DELETE CASCADE,
   storageKey TEXT UNIQUE NOT NULL, size INTEGER NOT NULL
@@ -204,11 +209,17 @@ export function createStore(config, events) {
     return serverId
   }
 
-  // Password checks per username, whether or not the account exists. An attempt
+  // Password checks per username and address, whether or not the account exists. Wrong
+  // guesses from one address never lock the member out everywhere else. An attempt
   // counts before hashing so parallel guesses cannot pass the limit together.
   const failures = new Map()
-  function attempt(username, problem = 'Too many failed sign-in attempts for this username.') {
-    const key = username.toLowerCase()
+  const failureKey = (username, from) => username.toLowerCase() + '\n' + from
+  function unlock(username) {
+    const start = failureKey(username, '')
+    for (const key of failures.keys()) if (key.startsWith(start)) failures.delete(key)
+  }
+  function attempt(username, from = '', problem = 'Too many failed sign-in attempts for this username.') {
+    const key = failureKey(username, from)
     const now = Date.now()
     let record = failures.get(key)
     if (!record || record.until <= now) {
@@ -248,7 +259,7 @@ export function createStore(config, events) {
     api,
     member,
     createServer,
-    failures,
+    unlock,
     config,
   }
   const traffic = createCoreTraffic({ db, run, get, all, transaction, config })
@@ -267,7 +278,7 @@ export function createStore(config, events) {
     changed: events.changed,
   })
   const suspended = (uid) => get('SELECT 1 FROM suspended WHERE userId=?', uid)
-  async function login(body, registration, panel = false) {
+  async function login(body, registration, panel = false, ip = '') {
     const username = text(body.username, 32, 2)
     requireValue(/^[a-zA-Z0-9._-]+$/.test(username), 'Use letters A–Z, numbers, a dot, dash or underscore.')
     const { password } = body
@@ -286,6 +297,7 @@ export function createStore(config, events) {
         )
       }
       requireValue(!get('SELECT id FROM users WHERE username=?', username), 'Username already in use.', 409)
+      allow('register', ip, 'Too many new accounts from this network. Try again later.')
       const salt = random(16)
       const hash = await hashPassword(password, salt, 64)
       userId = transaction(() => {
@@ -305,9 +317,9 @@ export function createStore(config, events) {
         else if (server) run("INSERT INTO members VALUES(?,?,'member')", server.id, uid)
         return uid
       })
-      events.changed()
+      events.changed(audience(userId))
     } else {
-      const succeeded = attempt(username)
+      const succeeded = attempt(username, ip)
       const user = get('SELECT id,salt,hash FROM users WHERE username=?', username)
       // A concurrent password change may have invalidated this hash during scrypt.
       requireValue(
@@ -331,6 +343,23 @@ export function createStore(config, events) {
     )
     if (panel) run('INSERT INTO admin_sessions VALUES(?)', digest(token))
     return { token }
+  }
+
+  function allow(rule, who, message = 'You are doing this too quickly. Wait a few seconds and try again.') {
+    requireValue(!events.limits || events.limits.take(rule, who), message, 429)
+  }
+  // The members whose state shows this member. A change of this member concerns only them.
+  function audience(uid) {
+    return new Set([
+      uid,
+      ...all(
+        `SELECT userId AS id FROM members WHERE serverId IN (SELECT serverId FROM members WHERE userId=?)
+         UNION SELECT b FROM friends WHERE a=? UNION SELECT a FROM friends WHERE b=?
+         UNION SELECT b FROM channels WHERE a=? UNION SELECT a FROM channels WHERE b=?
+         UNION SELECT blockedId FROM blocks WHERE userId=? UNION SELECT userId FROM blocks WHERE blockedId=?`,
+        ...Array(7).fill(uid),
+      ).map((row) => row.id),
+    ])
   }
 
   function member(uid, sid) {
@@ -386,6 +415,7 @@ export function createStore(config, events) {
   }
 
   function state(me) {
+    looks.refreshCards()
     const servers = all(
       `SELECT s.* FROM servers s JOIN members m ON m.serverId=s.id
       WHERE m.userId=? ORDER BY s.id`,
@@ -433,7 +463,7 @@ export function createStore(config, events) {
     )
     for (const uid of blocks) known.add(uid)
     const users = [...known].map((uid) => {
-      const user = get('SELECT id,username,displayName,status FROM users WHERE id=?', uid)
+      const { user } = looks.card(uid)
       const { online, voice, game, listening } = events.presence(uid)
       const showActivity = uid === me || !blocked(me, uid)
       const visible = voice && access(me, voice.voiceId) && access(uid, voice.voiceId)
@@ -535,6 +565,8 @@ export function createStore(config, events) {
           bytes.length <= 8 * 1024 * 1024 && bytes.toString('base64') === data,
           'Invalid attachment or size exceeds 8 MiB.',
         )
+        checkQuota(me, bytes.length)
+        checkSpace(statfsSync(dirname(config.DB)), bytes.length)
       }
     }
     const mid = transaction(() => {
@@ -563,29 +595,37 @@ export function createStore(config, events) {
   // releases the reservation once the upload has been stored or refused.
   const uploading = new Map()
   let uploadingTotal = 0
+  function checkQuota(uid, size) {
+    const quota = byteLimit(config.USER_QUOTA_BYTES, 10e9)
+    const used =
+      get(
+        `SELECT (SELECT coalesce(sum(f.size),0) FROM large_files f JOIN messages m ON m.id=f.messageId WHERE m.userId=?)
+         + (SELECT coalesce(sum(length(attachment)),0) FROM messages WHERE userId=? AND attachment IS NOT NULL) AS n`,
+        uid,
+        uid,
+      ).n + (uploading.get(uid) ?? 0)
+    requireValue(
+      used + size <= quota,
+      `Files you share are limited to ${gigabytes(quota)} in total. Delete some of your files and try again.`,
+      413,
+    )
+  }
+  function checkSpace({ bavail, bsize }, size) {
+    requireValue(
+      Number(bavail) * Number(bsize) - uploadingTotal - size >= byteLimit(config.MIN_FREE_BYTES, 2e9),
+      'The server is running low on storage space. Try a smaller file or try again later.',
+      507,
+    )
+  }
   async function reserveUpload(uid, cid, size) {
     entitlements.enforce(uid, 'chat.largeFiles')
     const c = access(uid, cid)
     requireValue(c, 'Conversation unavailable.', 403)
     requireValue(!blockedChannel(c), 'You cannot message this user.', 403)
     await mkdir(storage, { recursive: true })
-    const { bavail, bsize } = await statfs(storage)
-    const quota = byteLimit(config.USER_QUOTA_BYTES, 10e9)
-    const used =
-      get(
-        'SELECT coalesce(sum(f.size),0) AS n FROM large_files f JOIN messages m ON m.id=f.messageId WHERE m.userId=?',
-        uid,
-      ).n + (uploading.get(uid) ?? 0)
-    requireValue(
-      used + size <= quota,
-      `Large files you share are limited to ${gigabytes(quota)} in total. Delete some of your large files and try again.`,
-      413,
-    )
-    requireValue(
-      Number(bavail) * Number(bsize) - uploadingTotal - size >= byteLimit(config.MIN_FREE_BYTES, 2e9),
-      'The server is running low on storage space. Try a smaller file or try again later.',
-      507,
-    )
+    const disk = await statfs(storage)
+    checkQuota(uid, size)
+    checkSpace(disk, size)
     uploading.set(uid, (uploading.get(uid) ?? 0) + size)
     uploadingTotal += size
     let released = false
@@ -655,9 +695,37 @@ export function createStore(config, events) {
   }
 
   const lastVoiceAction = new Map()
+  const ruleFor = {
+    send: 'send',
+    edit: 'message',
+    delete: 'message',
+    pin: 'message',
+    react: 'message',
+    state: 'state',
+  }
+  // Reads and actions with their own limit. None of them makes others reload.
+  const quiet = new Set([
+    'admin',
+    'logout',
+    'logoutAll',
+    'password',
+    'picture',
+    'file',
+    'messages',
+    'musicLibrary',
+    'inviteVoice',
+    'moveVoice',
+    'voice',
+    'diagReport',
+    'uploadPicture',
+  ])
   async function api(session, action, body, via) {
     const { userId: me } = session
     let result = {}
+    if (action in ruleFor) allow(ruleFor[action], me)
+    else if (!quiet.has(action)) allow('change', me)
+    if (action === 'messages' && body.search) allow('search', me)
+    const before = quiet.has(action) || action in ruleFor ? null : audience(me)
     switch (action) {
       case 'admin':
         return control.admin(session, body)
@@ -688,7 +756,8 @@ export function createStore(config, events) {
         requireValue(typeof current === 'string' && current.length <= 256 && typeof next === 'string')
         requireValue(next.length >= 8 && next.length <= 256, 'Use 8–256 password characters.')
         const user = get('SELECT username,salt,hash FROM users WHERE id=?', me)
-        const succeeded = attempt(user.username)
+        // Signed in already, so guesses from outside do not count here.
+        const succeeded = attempt(user.username, 'password')
         requireValue(await checkPassword(user, current), 'Incorrect current password.', 403)
         succeeded()
         const salt = random(16)
@@ -716,6 +785,8 @@ export function createStore(config, events) {
       case 'state':
         return state(me)
       case 'uploadPicture':
+        allow('message', me)
+        checkSpace(statfsSync(dirname(config.DB)), typeof body.data === 'string' ? body.data.length : 0)
         return looks.upload(me, body)
       case 'picture':
         return looks.picture(me, body)
@@ -727,7 +798,7 @@ export function createStore(config, events) {
         events.accessChanged?.()
         break
       case 'redeem': {
-        const accepted = attempt('redeem:' + me, 'Too many wrong codes.')
+        const accepted = attempt('redeem:' + me, '', 'Too many wrong codes.')
         result = subscriptions.redeem(me, body.code)
         accepted()
         events.accessChanged?.()
@@ -741,6 +812,12 @@ export function createStore(config, events) {
         looks.boost(me, body)
         break
       case 'createServer':
+        text(body.name)
+        requireValue(
+          get("SELECT count(*) AS n FROM members WHERE userId=? AND role='owner'", me).n < MAX_OWNED_SERVERS,
+          `You can own up to ${MAX_OWNED_SERVERS} servers.`,
+        )
+        allow('createServer', me, 'You created many servers. Try again later.')
         result.serverId = transaction(() => createServer(me, text(body.name)))
         break
       case 'editServer': {
@@ -787,6 +864,10 @@ export function createStore(config, events) {
         const sid = id(body.serverId)
         admin(me, sid)
         requireValue(body.type === 'text' || body.type === 'voice')
+        requireValue(
+          get('SELECT count(*) AS n FROM channels WHERE serverId=?', sid).n < MAX_SERVER_CHANNELS,
+          `A server can have up to ${MAX_SERVER_CHANNELS} channels.`,
+        )
         result.channelId = createChannel(sid, text(body.name), body.type)
         break
       }
@@ -1064,7 +1145,9 @@ export function createStore(config, events) {
       default:
         throw new RequestError('Unknown action.', 404)
     }
-    events.changed()
+    // These can change members or an owner that this member shares no server with.
+    const wide = action === 'vip' || action === 'pass' || action === 'transfer'
+    events.changed(wide || !before ? undefined : before.union(audience(me)))
     return result
   }
   function download(me, mid) {
@@ -1089,6 +1172,8 @@ export function createStore(config, events) {
     api,
     access,
     member,
+    audience,
+    forgetCards: looks.forgetCards,
     blocked,
     entranceSound: looks.entranceSound,
     voiceAccess,

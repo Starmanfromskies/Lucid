@@ -193,10 +193,7 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
     const kind = getSetting('update_origin_kind', 'core')
     const oid = Number(getSetting('update_origin_id', '0')) || 0
     if (kind === 'node' && oid > 0) {
-      const row = get(
-        'SELECT id,name,host,cert,region,syncHost,syncPort,enabled FROM nodes WHERE id=?',
-        oid,
-      )
+      const row = get('SELECT id,name,host,cert,region,syncHost,syncPort,enabled FROM nodes WHERE id=?', oid)
       if (row && row.enabled) {
         let certObj = null
         try {
@@ -462,9 +459,10 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
   }, 20000)
   probeTimer.unref()
 
+  const knows = (secret) => !!get('SELECT 1 FROM nodes WHERE secret=? AND enabled=1', secret)
   function attach(socket, secret, access, streamStopped) {
     const row = get('SELECT id FROM nodes WHERE secret=? AND enabled=1', secret)
-    if (!row) return socket.close(4003)
+    if (!row) return socket.terminate()
     const nid = row.id
     peers.get(nid)?.socket.terminate()
     const peer = { socket, seen: Date.now(), ready: false, links: new Set(), sync: null }
@@ -1022,6 +1020,7 @@ export function fleet({ db, get, run, all, events, requireValue: check, config, 
     command,
     refreshAccess,
     moderate,
+    knows,
     attach,
     acceptRelay,
     manage,

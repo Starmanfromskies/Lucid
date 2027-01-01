@@ -12,6 +12,7 @@ export const CORE_FILES = [
   'features.mjs',
   'fleet.mjs',
   'index.mjs',
+  'limits.mts',
   'livekit.mjs',
   'node.mjs',
   'pictures.mts',

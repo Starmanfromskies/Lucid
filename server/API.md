@@ -23,10 +23,10 @@ type State = {me:number,ownerId:number,canShare:boolean,features?:Record<string,
 | Action | Body | Result |
 |---|---|---|
 | register | {username,password,invite?} | {token:string} |
-| login | {username,password} | {token:string} After ten failed attempts for one username within 15 minutes, further attempts return 429 until the window ends. A successful sign-in clears the count. Unknown usernames are counted the same way. |
+| login | {username,password} | {token:string} After ten failed attempts for one username from one address within 15 minutes, further attempts from that address return 429 until the window ends. Other addresses can still sign in (1.0.53). A successful sign-in clears the count. Unknown usernames are counted the same way. |
 | logout | {} | |
 | logoutAll | {} | 1.0.7. Ends every session of this account, including the current one, and closes their sockets. |
-| password | {current,next} | 1.0.7. A wrong current password returns 403 `Incorrect current password.` and counts toward the sign-in limit. next 8–256 characters. Ends every other session of this account and closes their sockets. The current session stays signed in. |
+| password | {current,next} | 1.0.7. A wrong current password returns 403 `Incorrect current password.` and counts toward its own limit of ten in 15 minutes. next 8–256 characters. Ends every other session of this account and closes their sockets. The current session stays signed in. |
 | state | {} | State |
 | profile | Look plus optional scope, serverId, reset | Global by default. Set scope to server with a serverId for a member-specific override. reset true removes that override. scene names a built-in animated banner, 0–24 characters, global or per server like effect. |
 | uploadPicture | {data} | {id} for an image data URL up to 8 MiB decoded. Use the ID in avatar, banner or background. Images not used by any of your profiles are unsaved. Unsaved images older than 10 minutes are deleted on your next upload. 12 unsaved images return 429. 413 if your stored images would exceed 64 MiB decoded in total. |
@@ -118,10 +118,16 @@ The quota and free-space checks cover large uploads only. Large attachments are 
 
 | Setting | Default | Effect |
 |---|---|---|
-| USER_QUOTA_BYTES | 10000000000 (10 GB) | Total size of one member's large attachments, including uploads in progress. Deleting a message frees its share. |
-| MIN_FREE_BYTES | 2000000000 (2 GB) | Free space that must remain on the attachments volume after the upload, after subtracting uploads in progress. |
+| USER_QUOTA_BYTES | 10000000000 (10 GB) | Total size of one member's attachments of any size, including uploads in progress. Deleting a message frees its share. |
+| MIN_FREE_BYTES | 2000000000 (2 GB) | Free space that must remain after an upload of any size, also for profile images, after subtracting uploads in progress. |
 
-Set either value in service.env as a whole number of bytes. A missing, empty or invalid value uses the default. Restart driftcall.service after a change. The server discards the body of a refused upload without writing it to disk. Profile images and attachments of 8 MiB or less stay in SQLite and do not count toward USER_QUOTA_BYTES.
+Set either value in service.env as a whole number of bytes. A missing, empty or invalid value uses the default. Restart driftcall.service after a change. The server discards the body of a refused upload without writing it to disk. Attachments of 8 MiB or less stay in SQLite and count toward USER_QUOTA_BYTES from 1.0.53. Profile images have their own limit of 64 MiB.
+
+### Limits against flooding (1.0.53)
+
+[limits.mts](limits.mts) holds every number. A refused request returns 429 and changes nothing. One member can send 30 messages in 10 seconds, own 20 servers and create 10 servers per hour. A server can have 200 channels. One address can try 120 sign-ins per minute and create 60 accounts per hour. Mobile carriers put many members behind one address, so keep those two high. A chat socket that sends more than 200 frames in 10 seconds is closed with 1008.
+
+The `state` event goes only to members who can see the change. The pause between two events grows with the number of clients that must reload, up to 3 seconds. `state` answers are compressed when the client accepts gzip.
 
 ## Update downloads
 

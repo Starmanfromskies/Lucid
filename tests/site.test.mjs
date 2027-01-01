@@ -34,13 +34,15 @@ test('the website server serves the page and retires the web version', { timeout
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   cpSync(site(''), dir, { recursive: true })
   writeFileSync(join(dir, '.hidden'), 'x')
+  const updates = mkdtempSync(join(tmpdir(), '.lucid-updates-'))
+  t.after(() => rmSync(updates, { recursive: true, force: true }))
   const probe = createServer().listen(0, '127.0.0.1')
   await once(probe, 'listening')
   const { port } = probe.address()
   probe.close()
   await once(probe, 'close')
   const child = spawn(process.execPath, [join(dir, 'serve.mjs')], {
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', SITE_CACHE: '1' },
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', SITE_CACHE: '1', DOWNLOADS: updates },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   t.after(async () => {
@@ -64,6 +66,45 @@ test('the website server serves the page and retires the web version', { timeout
     assert.equal(gone.headers.get('cache-control'), 'no-store')
     assert.match(await gone.text(), /lucid\.web\.session/)
   }
+  // Without an installer on this host the button leads to GitHub.
+  const manual = { redirect: 'manual' }
+  assert.match((await get('/download/windows', manual)).headers.get('location'), /^https:\/\/github\.com\//)
+  assert.equal((await get('/download/latest.json')).status, 404)
+  writeFileSync(join(updates, 'Driftcall-Full-1.2.3.exe'), '0123456789')
+  writeFileSync(join(updates, 'secret.exe'), 'x')
+  writeFileSync(join(updates, 'latest.json'), '{"version":"1.2.3"}')
+  const url = '/download/Lucid-Setup-1.2.3.exe'
+  assert.deepEqual(await (await get('/download/latest.json')).json(), {
+    version: '1.2.3',
+    name: 'Lucid-Setup-1.2.3.exe',
+    size: 10,
+    url,
+  })
+  assert.equal((await get('/download/windows', manual)).headers.get('location'), url)
+  const whole = await get(url)
+  assert.equal(whole.status, 200)
+  assert.equal(whole.headers.get('content-length'), '10')
+  assert.match(whole.headers.get('content-disposition'), /Lucid-Setup-1\.2\.3\.exe/)
+  assert.equal(await whole.text(), '0123456789')
+  const part = (range, extra) => get(url, { headers: { range, ...extra } })
+  const middle = await part('bytes=2-4')
+  assert.equal(middle.status, 206)
+  assert.equal(middle.headers.get('content-range'), 'bytes 2-4/10')
+  assert.equal(await middle.text(), '234')
+  assert.equal(await (await part('bytes=7-')).text(), '789')
+  assert.equal(await (await part('bytes=-2')).text(), '89')
+  assert.equal((await part('bytes=10-')).status, 416)
+  assert.equal((await part('bytes=5-', { 'if-range': '"other"' })).status, 200)
+  assert.equal((await get(url, { method: 'HEAD' })).headers.get('accept-ranges'), 'bytes')
+  for (const path of [
+    'secret.exe',
+    'latest',
+    'Lucid-Setup-9.9.9.exe',
+    '..%2Flatest.json',
+    'Driftcall-Full-1.2.3.exe',
+  ])
+    assert.equal((await get('/download/' + path)).status, 404, path)
+
   // An installed copy updates its worker from here. It must be valid script that removes itself.
   const worker = await get('/app/sw.js')
   assert.equal(worker.status, 200)

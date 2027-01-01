@@ -138,6 +138,7 @@
       version: 'نسخه',
       linuxLag: (v) => `نسخه ${v} هنوز بسته لینوکس نداره.`,
       winButton: 'دانلود نصب‌کننده کامل',
+      winGithubButton: 'دانلود از GitHub',
       winUpdateButton: 'آپدیتر کم‌حجم (کاربران فعلی)',
       debSub: 'Debian و Ubuntu',
       cmdDeb: 'نصب در Debian و Ubuntu (از پوشه دانلودها):',
@@ -180,6 +181,7 @@
       version: 'Version',
       linuxLag: (v) => `Version ${v} does not have a Linux package yet.`,
       winButton: 'Download full installer',
+      winGithubButton: 'Download from GitHub',
       winUpdateButton: 'Compact updater (existing users)',
       debSub: 'Debian & Ubuntu',
       cmdDeb: 'Install on Debian or Ubuntu from your Downloads folder:',
@@ -313,6 +315,8 @@
   /* ---------- releases ---------- */
 
   let releases = null
+  // The Windows installer on this website. It works while GitHub is out of reach.
+  let direct = null
   let source = null
   let fetchedAt = null
   let failed = false
@@ -380,6 +384,16 @@
   }
 
   const newest = (kind) => releases?.find((r) => !r.pre && r.files[kind])
+  function windowsRelease() {
+    const listed = newest('setup')
+    if (!direct) return listed
+    const known = releases?.find((r) => r.version === direct.version)
+    return {
+      ...known,
+      version: direct.version,
+      files: { ...known?.files, setup: direct, github: known?.files.setup },
+    }
+  }
 
   async function getJSON(url, ms) {
     const ctl = new AbortController()
@@ -406,7 +420,17 @@
     render()
   }
 
+  async function loadDirect() {
+    try {
+      const file = await getJSON('download/latest.json', 5000)
+      if (!/^\d+(\.\d+)+$/.test(file?.version) || !/^\/download\/[\w.-]+\.exe$/.test(file.url)) return
+      direct = { name: file.name, size: file.size, url: file.url, version: file.version }
+      render()
+    } catch {}
+  }
+
   async function load() {
+    void loadDirect()
     let cached = null
     try {
       cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')
@@ -462,7 +486,7 @@
   }
 
   function renderHero() {
-    const win = newest('setup')
+    const win = windowsRelease()
     const lin = newest('deb') || newest('appimage')
     const cta = $('#hero-cta')
     const label = $('#hero-cta-label')
@@ -543,7 +567,7 @@
       note.textContent = os === 'mac' ? t('noteMac') : os === 'mobile' ? t('noteMobile') : ''
     }
 
-    if (!releases) {
+    if (!releases && !direct) {
       const winStaticBtn = $('#dl-windows [data-slot="buttons"] a')
       if (winStaticBtn) {
         const winPrimary = os === 'windows' || os === 'other'
@@ -553,7 +577,7 @@
       return
     }
 
-    const win = newest('setup')
+    const win = windowsRelease()
     const winCard = $('#dl-windows')
     if (win && winCard) {
       const verSlot = $('[data-slot="version"]', winCard)
@@ -578,6 +602,19 @@
             h('span', { class: 'file-name', text: win.files.setup.name }),
           ),
         ]
+        if (win.files.github)
+          nodes.push(
+            h(
+              'a',
+              {
+                class: 'btn btn-ghost btn-block',
+                href: win.files.github.url,
+                title: win.files.github.name,
+              },
+              icon('download'),
+              h('span', { text: t('winGithubButton') }),
+            ),
+          )
         if (win.files.update) {
           nodes.push(
             h(
@@ -597,7 +634,7 @@
       }
     }
 
-    const lin = releases.find((r) => !r.pre && (r.files.deb || r.files.appimage))
+    const lin = releases?.find((r) => !r.pre && (r.files.deb || r.files.appimage))
     const linCard = $('#dl-linux')
     if (lin && linCard) {
       const verSlot = $('[data-slot="version"]', linCard)

@@ -97,6 +97,53 @@ export function customization({
     entitlements
       ? entitlements.allowed(uid, 'profile.vipCosmetics')
       : permanent(uid) || !!get('SELECT 1 FROM passes WHERE userId=? AND expires>?', uid, Date.now())
+  // What everyone sees of one member, apart from presence. A state reads this for every
+  // member it shows, so it is kept until something other than presence changes.
+  // A subscription or a pass that starts or ends by itself ends the card at that moment.
+  const CARD_MS = 5000
+  const cards = new Map()
+  let outside
+  // Keeps its value until another program writes to the database file.
+  const outsideWrites = () => get('PRAGMA data_version').data_version
+  function card(uid) {
+    const now = Date.now()
+    const known = cards.get(uid)
+    if (known && known.until > now) return known
+    const features = entitlements?.featuresFor(uid)
+    const isVip = features ? features['profile.vipCosmetics'] === 'enabled' : vip(uid)
+    const turn = get(
+      `SELECT min(at) AS at FROM (SELECT starts AS at FROM subscriptions WHERE userId=?
+       UNION ALL SELECT expires FROM subscriptions WHERE userId=?
+       UNION ALL SELECT expires FROM passes WHERE userId=?) WHERE at>?`,
+      uid,
+      uid,
+      uid,
+      now,
+    ).at
+    const made = {
+      until: Math.min(now + CARD_MS, turn ?? Infinity),
+      user: get('SELECT id,username,displayName,status FROM users WHERE id=?', uid),
+      extra: { vip: isVip },
+      looks: [],
+    }
+    const joined = get('SELECT joined FROM people WHERE userId=?', uid)?.joined
+    if (joined) made.extra.joined = joined
+    if (entitlements) made.extra.role = entitlements.roleBadge(entitlements.userRole(uid))
+    for (const p of all('SELECT serverId,data FROM profiles WHERE userId=?', uid)) {
+      const look = features ? shownLook(JSON.parse(p.data || '{}'), features) : publicLook(p.data, isVip)
+      if (!p.serverId) Object.assign(made.extra, look)
+      else if (!features || features['profile.serverProfiles'] === 'enabled')
+        made.looks.push([p.serverId, look])
+    }
+    if (cards.size >= 20000) cards.clear()
+    cards.set(uid, made)
+    return made
+  }
+  function refreshCards() {
+    const writes = outsideWrites()
+    if (writes !== outside) cards.clear()
+    outside = writes
+  }
   function decorate(me, state) {
     state.ownerId = ownerId()
     state.passes = all('SELECT userId,expires FROM passes WHERE sender=? AND expires>?', me, Date.now())
@@ -117,11 +164,8 @@ export function customization({
       for (const m of server.members) scopes.set(server.id + '/' + m.userId, m)
     }
     for (const u of state.users) {
-      const meta = get('SELECT joined FROM people WHERE userId=?', u.id)
-      if (meta?.joined) u.joined = meta.joined
-      const features = entitlements?.featuresFor(u.id)
-      u.vip = features ? features['profile.vipCosmetics'] === 'enabled' : vip(u.id)
-      if (entitlements) u.role = entitlements.roleBadge(entitlements.userRole(u.id))
+      const { extra, looks } = card(u.id)
+      Object.assign(u, extra)
       if (u.id === me) {
         state.canShare = permanent(me) && (!entitlements || entitlements.allowed(me, 'app.friendPasses'))
         state.passUntil = get(
@@ -130,13 +174,9 @@ export function customization({
           Date.now(),
         )?.expires
       }
-      for (const p of all('SELECT serverId,data FROM profiles WHERE userId=?', u.id)) {
-        const look = features ? shownLook(JSON.parse(p.data || '{}'), features) : publicLook(p.data, u.vip)
-        if (!p.serverId) Object.assign(u, look)
-        else if (!features || features['profile.serverProfiles'] === 'enabled') {
-          const m = scopes.get(p.serverId + '/' + u.id)
-          if (m) m.look = look
-        }
+      for (const [serverId, look] of looks) {
+        const m = scopes.get(serverId + '/' + u.id)
+        if (m) m.look = look
       }
     }
     return state
@@ -411,5 +451,18 @@ export function customization({
     )
     return typeof globalLook.entranceSound === 'string' ? globalLook.entranceSound : ''
   }
-  return { decorate, upload, picture, update, grant, pass, boost, revokeStyle, entranceSound }
+  return {
+    decorate,
+    card,
+    forgetCards: () => cards.clear(),
+    refreshCards,
+    upload,
+    picture,
+    update,
+    grant,
+    pass,
+    boost,
+    revokeStyle,
+    entranceSound,
+  }
 }
