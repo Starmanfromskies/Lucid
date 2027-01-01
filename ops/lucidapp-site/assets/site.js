@@ -30,119 +30,136 @@
       'Lucid is a featherweight app for Windows and Linux: crystal voice with neural keyboard filtering, joinable pop-out game streams with separate audio, smart low-ping relay, and snappy chat.',
     skip: 'Skip to content',
     'nav.label': 'Sections',
+    'nav.menu': 'Menu',
+    'nav.privacy': 'Privacy',
+    'hero.p4': 'Encrypted connection',
+    'sec.title': 'Your privacy matters',
+    'sec.lead': 'Your messages, voice and streams travel encrypted.',
+    'sec.you': 'You',
+    'sec.server': 'Your team’s private server',
+    'sec.message': 'Be ready at 9',
+    'sec.p1': 'Encrypted in transit',
+    'sec.p1b':
+      'Server connections are encrypted with pinned <bdi>TLS</bdi>, and voice and streams with <bdi>WebRTC</bdi>.',
+    'sec.p2': 'No email or phone number',
+    'sec.p2b': 'You are not asked for contact details to create an account.',
+    'sec.p3': 'Processed on your own PC',
+    'sec.p3b': 'Noise cancellation and game detection run on your own computer.',
     'nav.features': 'Features',
     'nav.download': 'Download',
     'nav.versions': 'Versions',
     'nav.faq': 'FAQ',
     'nav.cta': 'Download',
-    'hero.title': 'Your squad’s home for',
+    'hero.title': '<b class="hero-name">Lucid</b> means',
     'hero.lead':
-      'Mechanical keyboards, PC fans, and background noise stay out of clutch callouts. Lucid brings crystal voice, joinable pop-out gameplay streams with independent audio, smart low-ping relay, and snappy chat into one featherweight app that never touches your FPS.',
-    'demo.p1': 'SniperWolf',
-    'demo.p2': 'AceHunter',
-    'demo.p3': 'NovaBlade',
-    'demo.p4': 'MidnightX',
-    'features.title': 'Why gamers fall in love with Lucid',
-    'features.lead':
-      'Every standard User account comes ready for clear squad comms, smooth streams, and cozy hangouts from minute one — zero ads, zero FPS tax, plus optional roles for extra perks.',
-    'f.voice.title': 'Clutch-clear voice & full sound mixer',
+      'Hear your teammates clearly, watch their game live, and stay in sync.',
+    'hero.p1': 'Smart noise cancellation',
+    'hero.p2': 'Pop-out streams',
+    'hero.p3': 'Low-ping connection',
+    'hero.cta': 'Download for Linux & Windows',
+    'features.title': 'Why Lucid?',
+    'features.lead': 'The essential tools for team communication, with a standard account and no ads.',
+    'f.voice.title': 'Your voice, without the noise around it',
     'f.voice.body':
-      'Local neural noise cancellation and a visual Mic Threshold Equalizer silence keyboards and fans before audio ever leaves your PC. Boost any friend up to 200% and mix entrance sounds, soundboard, call cues, and notifications independently.',
-    'spec.bitrate': 'Mic control',
-    'spec.bitrateVal': 'Mic Threshold + AEC',
-    'spec.volume': 'Each teammate',
-    'spec.mixer': 'Sound mixer',
-    'spec.ptt': 'Entrance, soundboard & cues',
-    'f.share.title': 'Joinable streams, pop-out window & separate audio',
+      'Smart noise cancellation runs on your own PC and removes keyboard and fan noise before your voice is sent.',
+    'f.mixer.title': 'Volume for each person',
+    'f.mixer.body':
+      'Adjust every teammate up to 200%. The soundboard and notifications have their own volume too.',
+    'f.share.title': 'Streams in their own window',
     'f.share.body':
-      'Hop into or leave a friend’s stream whenever you want so your bandwidth stays free. Mute or adjust stream audio separately from their voice, and pop the stream out into its own resizable window on your second monitor.',
-    'st.join': 'Opt-in Watch / Leave',
-    'st.audio': 'Independent stream audio',
-    'st.pop': 'Separate window',
-    'st.resize': 'Any size',
-    'st.mon': 'Made for 2nd monitors',
-    'st.hud': 'Live FPS & bitrate HUD',
-    'f.chat.title': 'Snappy chat with right-click menus & clips',
+      'Join a stream whenever you like, move it to your second monitor, and set its audio separately from the microphone.',
+    'f.chat.title': 'Fast, tidy chat',
     'f.chat.body':
-      'Fast servers and DMs with native right-click menus on every message and chat — quick reactions, replies, copy, pins, edits, channel mute, and drag-and-drop screenshots and clips with live previews.',
-    'f.route.title': 'Low-ping smart relay, with or without a VPN',
+      'Reply, react, pin and edit with a right-click, and share files, screenshots and clips.',
+    'f.route.title': 'The most stable route',
     'f.route.body':
-      'Before sign-in, Lucid probes direct paths and verified gateways to lock onto the fastest stable route — keeping voice alive behind fullscreen games and rerouting seamlessly without dropping your call.',
-    'f.profile.title': 'Gamer presence, profiles & Lucid Dock',
-    'f.profile.body':
-      'Strictly local game detection (Steam, Epic, GOG, and native Linux titles) shows what you’re playing without uploading file paths. Customize your profile, text/UI scale, Lucid Dock Status Line, and built-in Soundboard.',
-    'f.servers.title': 'Private squad servers & animated roles',
+      'Routes are checked before you sign in, and the stable one with the lowest ping is chosen, with or without a VPN.',
+    'f.servers.title': 'A private server for your team',
     'f.servers.body':
-      'Spin up private servers with text and voice rooms and bring friends in with an invite code. Standard User accounts cover all core features, while optional roles like Plus, Pro, and VIP unlock animated badges and extra tiers.',
-    'f.updates.title': 'Signed auto-updates on Windows & Linux',
+      'Create text and voice channels and add teammates with an invite code. Special roles are optional.',
+    'f.profile.title': 'Show what you are playing',
+    'f.profile.body':
+      'Steam, Epic, GOG and Linux games are detected on your own PC and shown on your profile.',
+    'f.updates.title': 'Automatic, signed updates',
     'f.updates.body':
-      'Pinned TLS straight to the core plus Ed25519-signed, SHA-256-verified in-app updates for both Windows and Linux — compact delta downloads on Windows and direct signed updates from Lucid’s servers and GitHub on Linux.',
-    'dl.title': 'Grab Lucid & drop into voice',
-    'dl.lead':
-      'Windows and Linux builds stay synced with every official release — create your account in seconds with no email or phone required.',
+      'Every version is verified with <bdi>Ed25519</bdi> and <bdi>SHA-256</bdi> before it is installed, on Windows and Linux.',
+    'viz.chat1': 'One more round?',
+    'viz.chat2': 'I’m ready',
+    'viz.chat3': 'Let’s start, then',
+    'viz.playing': 'Playing now',
+    'dl.title': 'Get Lucid',
+    'dl.lead': 'Choose the version for your system. No email or phone number is needed to sign up.',
     'dl.recommended': 'Recommended for your PC',
     'dl.win.title': 'Windows',
     'dl.win.req': 'Windows 10 & 11 · 64-bit',
-    'dl.win.n1': 'One-click per-user installer — no admin prompt needed.',
-    'dl.win.n2':
-      'The installer has no commercial Authenticode certificate yet. If SmartScreen warns you, choose <b>More info</b>, then <b>Run anyway</b>.',
-    'dl.win.n3':
-      'Already using Driftcall or an older Lucid? Update in place — your account and settings stay intact.',
+    'dl.win.button': 'Download for Windows',
+    'dl.win.more': 'Install guide and SmartScreen warning',
+    'dl.close': 'Close guide',
+    'dl.win.guide': 'Install on Windows',
+    'dl.win.s1': 'Run the installer',
+    'dl.win.s1b': 'It installs for the current user only, with no admin access needed.',
+    'dl.win.s2': 'If SmartScreen shows a warning',
+    'dl.win.s2b':
+      'The installer has no publisher certificate yet. Choose <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.',
+    'dl.win.s3': 'Create your account',
+    'dl.win.s3b': 'Choose <kbd>Create account</kbd>. No email or phone number is needed.',
+    'dl.win.note':
+      'Already have Driftcall or an older Lucid? Update it in place, and your account and settings are kept.',
+    'dl.linux.guide': 'Install on Linux',
     'dl.linux.title': 'Linux',
     'dl.linux.req': 'x64 · Debian / Ubuntu or AppImage',
-    'dl.linux.n1': 'Ed25519-signed in-app updates work straight from Lucid’s update servers and GitHub.',
-    'dl.linux.n2': 'Native PipeWire/Wayland screen sharing, XDG autostart, and system keyring support.',
-    'dl.source': 'Official packages always stay up to date directly from Lucid’s GitHub Releases.',
+    'dl.linux.more': 'Install guide and terminal commands',
+    'dl.linux.n1': 'Updates are signed with Ed25519 and installed from inside the app.',
+    'dl.linux.n2': 'Supports PipeWire and Wayland, XDG autostart, and the desktop keyring.',
+    'dl.source': 'All official versions are also available on Lucid’s GitHub Releases page.',
     'v.title': 'All versions',
     'v.lead':
       'Every release with its files. Versions 1.0.0 to 1.0.7 were published under the earlier name, Driftcall.',
     'faq.title': 'Common questions',
-    'faq.lead': 'Didn’t find your answer? Ask the friend who invited you to the squad!',
-    q1: 'What’s included in a standard User account vs. special roles?',
-    a1: 'Every standard <b>User</b> account includes crystal voice, noise cancellation, the full sound mixer, joinable pop-out streams with separate audio, right-click chat menus, local game presence, and private servers. Optional roles like <b>Plus</b>, <b>Pro</b>, and <b>VIP</b> unlock animated badges and extra perks.',
-    q2: 'How do I join a squad server?',
-    a2: 'Install Lucid and click <b>Create account</b> — no email or phone number needed. Spin up your own server or hit <b>+</b> → <b>Join with an invite code</b> to hop straight into your friends’ lobby.',
-    q3: 'Does Lucid support Persian?',
-    a3: 'The app interface is currently in English, while Persian typing, RTL messages, names, and statuses render crisply throughout chat and profiles.',
-    q4: 'How do updates work on Windows and Linux?',
-    a4: 'Lucid checks for new releases automatically on launch and verifies the <b>Ed25519</b> publisher signature and <b>SHA-256</b> checksum before installing. Click the version badge in the title bar or open <b><bdi dir="ltr">Settings → About</bdi></b> and choose <b>Install &amp; restart</b>.',
+    'faq.lead': 'Choose a question to see its answer.',
+    q1: 'What does a standard account include?',
+    a1: 'Voice with noise cancellation, the sound mixer, pop-out streams, chat, game detection and private servers. Special roles such as <b>Plus</b>, <b>Pro</b> and <b>VIP</b> have animated badges and extra features.',
+    q2: 'How do I join a server?',
+    a2: 'After creating your account, choose <kbd>+</kbd>, then <kbd>Join with an invite code</kbd>, and enter the code. You can also create a server of your own.',
+    q3: 'Is the app available in Persian?',
+    a3: 'The app interface is currently in English, but Persian text, names and statuses are shown right-to-left and clearly in chat and profiles.',
+    q4: 'How do updates work?',
+    a4: 'Lucid checks for a new version when it starts and verifies its <bdi>Ed25519</bdi> signature and <bdi>SHA-256</bdi> checksum before installing. To install, open <kbd>Settings → About</kbd> and choose <kbd>Install &amp; restart</kbd>.',
     q5: 'Are messages end-to-end encrypted?',
-    a5: 'Connections use pinned TLS and voice/streams use WebRTC encryption in transit, while message history and profiles are stored on the private server and accessible to its administrator.',
+    a5: 'No. Server connections are protected in transit with pinned TLS, and voice and streams with WebRTC encryption, but messages and profiles are stored on the private server and its administrator can access them.',
     q6: 'Is there a Mac or mobile version?',
-    a6: 'Not yet — 64-bit desktop builds are published for Windows 10/11 and Linux.',
-    'foot.tag': 'Your squad’s hub for voice, streams & chat',
+    a6: 'Not at the moment. Lucid is available for Windows 10 and 11 and for Linux, both 64-bit.',
+    'foot.title': 'Bring your team together in Lucid',
+    'foot.lead': 'Download it, create an account, and add your teammates with an invite code.',
+    'foot.cta': 'Download Lucid',
+    'foot.tag': 'Your team’s voice, streams and chat in one app.',
+    'foot.sections': 'Sections',
     'foot.label': 'Links',
-    'foot.releases': 'Releases on GitHub',
+    'foot.label2': 'Links',
+    'foot.up': 'Back to top',
+    'foot.releases': 'All versions on GitHub',
     'foot.source': 'Source code',
   }
 
   const ROTATOR = {
-    fa: ['شب‌های رنکد', 'دورهمی‌های گیمری', 'استریم‌های روان', 'کال‌های بی‌لگ'],
-    en: ['ranked nights', 'late-night lobbies', 'smooth streams', 'lag-free comms'],
+    fa: ['صدای شفاف', 'استریم روان', 'اتصال پایدار', 'چت سریع', 'ارتباط امن'],
+    en: ['clear voice', 'smooth streams', 'stable connections', 'fast chat', 'secure calls'],
   }
 
   // Strings built at runtime, in both languages.
   const T = {
     fa: {
-      ctaWindows: 'دانلود برای ویندوز',
-      ctaLinux: 'دانلود برای لینوکس',
-      ctaAny: 'لوسید رو بگیر',
-      altWindows: 'لینوکس و نسخه‌های دیگر',
-      altLinux: 'ویندوز و نسخه‌های دیگر',
-      altAny: 'همه گزینه‌های دانلود',
-      metaWindows: (v, sz) => `نسخه ${v} · ${sz} · ویندوز ۱۰ و ۱۱ (خودکار به‌روز)`,
-      metaLinux: (v) => `نسخه ${v} · Debian و Ubuntu یا AppImage (امضاشده)`,
-      metaOther: 'لوسید برای ویندوز ۱۰/۱۱ و لینوکس ۶۴ بیتی منتشر می‌شه.',
-      noteMac: 'لوسید فعلاً نسخه مک نداره. فایل‌های زیر برای ویندوز و لینوکس ۶۴ بیتی هستن.',
-      noteMobile: 'لوسید برنامه دسکتاپه. این صفحه رو روی سیستم ویندوز یا لینوکس باز کن.',
+      noteMac: 'لوسید در حال حاضر نسخه‌ی مک ندارد. فایل‌های زیر برای ویندوز و لینوکس ۶۴ بیتی هستند.',
+      noteMobile: 'لوسید برنامه‌ی دسکتاپ است. این صفحه را در ویندوز یا لینوکس باز کنید.',
       version: 'نسخه',
-      linuxLag: (v) => `نسخه ${v} هنوز بسته لینوکس نداره.`,
-      winButton: 'دانلود نصب‌کننده کامل',
+      newest: (v) => `تازه‌ترین نسخه: ${v}`,
+      linuxLag: (v) => `نسخه ${v} هنوز بسته‌ی لینوکس ندارد.`,
+      winButton: 'دانلود برای ویندوز',
       winGithubButton: 'دانلود از GitHub',
-      winUpdateButton: 'آپدیتر کم‌حجم (کاربران فعلی)',
+      winUpdateButton: 'به‌روزرسان کم‌حجم برای کاربران فعلی',
       debSub: 'Debian و Ubuntu',
-      cmdDeb: 'نصب در Debian و Ubuntu (از پوشه دانلودها):',
-      cmdApp: 'یا اجرای AppImage:',
+      cmdDeb: 'Debian و Ubuntu، از پوشه‌ی دانلودها',
+      cmdApp: 'اجرای AppImage',
       copy: 'کپی',
       copied: 'کپی شد',
       sums: (v) => `چک‌سام‌های لینوکس ${v}`,
@@ -167,25 +184,17 @@
       mb: 'مگابایت',
     },
     en: {
-      ctaWindows: 'Download for Windows',
-      ctaLinux: 'Download for Linux',
-      ctaAny: 'Download Lucid',
-      altWindows: 'Linux & other downloads',
-      altLinux: 'Windows & other downloads',
-      altAny: 'All downloads',
-      metaWindows: (v, sz) => `Version ${v} · ${sz} · Windows 10 & 11 (auto-synced)`,
-      metaLinux: (v) => `Version ${v} · Debian / Ubuntu or AppImage (signed)`,
-      metaOther: 'Lucid is published for Windows 10/11 and Linux 64-bit.',
       noteMac: 'There is no Mac build yet. The packages below are for Windows and Linux 64-bit.',
       noteMobile: 'Lucid is a desktop app. Open this page on your Windows or Linux PC.',
       version: 'Version',
+      newest: (v) => `Latest version: ${v}`,
       linuxLag: (v) => `Version ${v} does not have a Linux package yet.`,
-      winButton: 'Download full installer',
+      winButton: 'Download for Windows',
       winGithubButton: 'Download from GitHub',
       winUpdateButton: 'Compact updater (existing users)',
       debSub: 'Debian & Ubuntu',
-      cmdDeb: 'Install on Debian or Ubuntu from your Downloads folder:',
-      cmdApp: 'Or run the AppImage:',
+      cmdDeb: 'Debian & Ubuntu, from your Downloads folder',
+      cmdApp: 'Run the AppImage',
       copy: 'Copy',
       copied: 'Copied',
       sums: (v) => `Linux ${v} checksums`,
@@ -242,23 +251,74 @@
   function updateRotator() {
     const el = $('#hero-rotator')
     if (!el) return
-    const words = ROTATOR[lang]
-    el.textContent = words[rotatorIdx % words.length]
-  }
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    setInterval(() => {
-      rotatorIdx = (rotatorIdx + 1) % ROTATOR[lang].length
-      updateRotator()
-    }, 3200)
+    // Split by word only: splitting letters would break the joined Persian script.
+    const words = ROTATOR[lang][rotatorIdx].split(' ').map((word) => {
+      const span = document.createElement('span')
+      span.className = 'word'
+      span.textContent = word
+      return span
+    })
+    el.replaceChildren(...words.flatMap((word, i) => (i ? [' ', word] : [word])))
+    $$('.hero-sign g').forEach((sign, i) => sign.classList.toggle('on', i === rotatorIdx))
   }
 
-  function applyDigits() {
-    for (const el of $$('[data-digits] th, [data-digits] td')) {
-      if (el.hasAttribute('data-i18n')) continue
-      el.dataset.latin ??= el.textContent
-      el.textContent = lang === 'fa' ? faDigits(el.dataset.latin).replace(/%/g, '٪') : el.dataset.latin
-    }
+  // One entrance per phrase, in ROTATOR order; each acts out what the phrase says.
+  // `side` is 1 when the word sits on the right of the line, -1 on the left.
+  const ENTRANCES = [
+    // Clear voice: comes into focus.
+    () => ({ duration: 700, stagger: 0, from: { filter: 'blur(10px)' }, to: { filter: 'blur(0px)' } }),
+    // Smooth streams: glides in along the reading direction.
+    (side, flow) => ({ duration: 750, stagger: 80, from: { transform: `translateX(${-26 * flow}px)` } }),
+    // Stable connection: the two words close the gap between them.
+    (side) => ({ duration: 700, stagger: 0, from: { transform: `translateX(${side * 26}px)` } }),
+    // Fast chat: rises quickly, one word after the other.
+    () => ({ duration: 380, stagger: 90, from: { transform: 'translateY(12px)' } }),
+    // Secure: settles into place.
+    () => ({ duration: 700, stagger: 0, from: { transform: 'scale(1.06)' } }),
+  ]
+
+  function enterPhrase(delay = 0) {
+    const rtl = lang === 'fa'
+    $$('#hero-rotator .word').forEach((word, i) => {
+      const side = (i === 0) === rtl ? 1 : -1
+      const { from, to, duration, stagger } = ENTRANCES[rotatorIdx](side, rtl ? -1 : 1)
+      word.animate(
+        [
+          { opacity: 0, ...from },
+          { opacity: 1, ...(to ?? { transform: 'none' }) },
+        ],
+        {
+          duration,
+          delay: delay + i * stagger,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        },
+      )
+    })
+    for (const line of $$('.hero-sign .on path'))
+      line.animate(
+        { strokeDashoffset: [100, 0], opacity: [0, 1, 1] },
+        { duration: 900, delay: delay + 200, easing: 'cubic-bezier(0.6, 0, 0.2, 1)', fill: 'backwards' },
+      )
+    $$('.hero-sign .on circle').forEach((dot, i) =>
+      dot.animate(
+        { transform: ['scale(0)', 'scale(1)'] },
+        { duration: 350, delay: delay + 200 + i * 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+      ),
+    )
   }
+  async function rotate() {
+    if (document.hidden || $('#intro')) return
+    const fade = { duration: 260, easing: 'ease-in', fill: 'both' }
+    const leaving = $$('#hero-rotator .word').map((word) => word.animate({ opacity: [1, 0] }, fade))
+    const sign = $('.hero-sign .on')?.animate({ opacity: [1, 0] }, fade)
+    await Promise.all(leaving.map((a) => a.finished))
+    sign?.cancel()
+    rotatorIdx = (rotatorIdx + 1) % ROTATOR[lang].length
+    updateRotator()
+    enterPhrase()
+  }
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(rotate, 3800)
 
   function applyLang() {
     root.lang = lang
@@ -282,7 +342,6 @@
       b.setAttribute('aria-label', t('langAria'))
     }
     updateRotator()
-    applyDigits()
     render()
     root.removeAttribute('data-pending')
   }
@@ -504,38 +563,6 @@
     return svg
   }
 
-  function renderHero() {
-    const win = windowsRelease()
-    const lin = linuxRelease()
-    const cta = $('#hero-cta')
-    const label = $('#hero-cta-label')
-    const meta = $('#hero-meta')
-    const alt = $('#hero-alt')
-    if (!cta || !label || !meta || !alt) return
-    meta.textContent = ''
-    if (os === 'windows') {
-      label.textContent = t('ctaWindows')
-      alt.textContent = t('altWindows')
-      alt.href = '#download'
-      if (win) {
-        cta.href = win.files.setup.url
-        meta.textContent = t('metaWindows', num(win.version), size(win.files.setup.size))
-      }
-    } else if (os === 'linux') {
-      label.textContent = t('ctaLinux')
-      cta.href = lin?.files.deb?.url || lin?.files.appimage?.url || '#download'
-      alt.textContent = t('altLinux')
-      alt.href = '#download'
-      if (lin) meta.textContent = t('metaLinux', num(lin.version))
-    } else {
-      label.textContent = t('ctaAny')
-      cta.href = '#download'
-      alt.textContent = t('altAny')
-      alt.href = '#download'
-      meta.textContent = t('metaOther')
-    }
-  }
-
   function bars() {
     const ns = 'http://www.w3.org/2000/svg'
     const svg = document.createElementNS(ns, 'svg')
@@ -604,52 +631,32 @@
       const btnSlot = $('[data-slot="buttons"]', winCard)
       if (btnSlot) {
         const winPrimary = os === 'windows' || os === 'other'
-        const nodes = [
+        const { setup, github, update } = win.files
+        const alts = []
+        if (github)
+          alts.push(h('a', { href: github.url, title: github.name, text: t('winGithubButton') }))
+        if (update)
+          alts.push(
+            h('a', {
+              href: update.url,
+              title: update.name,
+              text: `${t('winUpdateButton')} · ${size(update.size)}`,
+            }),
+          )
+        btnSlot.replaceChildren(
           h(
-            'div',
-            {},
-            h(
-              'a',
-              {
-                class: `btn ${winPrimary ? 'btn-primary' : 'btn-ghost'} btn-block btn-large`,
-                href: win.files.setup.url,
-              },
-              icon('download'),
-              h('span', { text: t('winButton') }),
-              h('span', { class: 'sub', text: size(win.files.setup.size) }),
-            ),
-            h('span', { class: 'file-name', text: win.files.setup.name }),
+            'a',
+            {
+              class: `btn ${winPrimary ? 'btn-primary' : 'btn-ghost'} btn-block btn-large`,
+              href: setup.url,
+              title: setup.name,
+            },
+            icon('download'),
+            h('span', { text: t('winButton') }),
+            h('span', { class: 'sub', text: size(setup.size) }),
           ),
-        ]
-        if (win.files.github)
-          nodes.push(
-            h(
-              'a',
-              {
-                class: 'btn btn-ghost btn-block',
-                href: win.files.github.url,
-                title: win.files.github.name,
-              },
-              icon('download'),
-              h('span', { text: t('winGithubButton') }),
-            ),
-          )
-        if (win.files.update) {
-          nodes.push(
-            h(
-              'a',
-              {
-                class: 'btn btn-ghost btn-block',
-                href: win.files.update.url,
-                title: win.files.update.name,
-              },
-              icon('download'),
-              h('span', { text: t('winUpdateButton') }),
-              h('span', { class: 'sub', text: size(win.files.update.size) }),
-            ),
-          )
-        }
-        btnSlot.replaceChildren(...nodes)
+          ...(alts.length ? [h('div', { class: 'dl-alts' }, alts)] : []),
+        )
       }
     }
 
@@ -670,7 +677,7 @@
         buttons.push(
           h(
             'a',
-            { class: `btn ${primary} btn-block`, href: lin.files.deb.url, title: lin.files.deb.name },
+            { class: `btn ${primary} btn-block btn-large`, href: lin.files.deb.url, title: lin.files.deb.name },
             icon('download'),
             h('span', { text: '.deb', dir: 'ltr' }),
             h('span', { class: 'sub', text: size(lin.files.deb.size) }),
@@ -681,7 +688,7 @@
           h(
             'a',
             {
-              class: 'btn btn-ghost btn-block',
+              class: 'btn btn-ghost btn-block btn-large',
               href: lin.files.appimage.url,
               title: lin.files.appimage.name,
             },
@@ -692,12 +699,7 @@
         )
       if (lin.github)
         buttons.push(
-          h(
-            'a',
-            { class: 'btn btn-ghost btn-block', href: lin.github, style: 'grid-column: 1 / -1' },
-            icon('download'),
-            h('span', { text: t('winGithubButton') }),
-          ),
+          h('div', { class: 'dl-alts' }, h('a', { href: lin.github, text: t('winGithubButton') })),
         )
       const btnSlot = $('[data-slot="buttons"]', linCard)
       if (btnSlot) btnSlot.replaceChildren(...buttons)
@@ -804,8 +806,16 @@
     }
   }
 
+  function renderFooter() {
+    const slot = $('[data-slot="foot-version"]')
+    const latest = windowsRelease() || linuxRelease()
+    if (!slot || !latest) return
+    slot.hidden = false
+    slot.textContent = t('newest', num(latest.version))
+  }
+
   function render() {
-    renderHero()
+    renderFooter()
     renderDownloads()
     renderVersions()
   }
@@ -844,11 +854,472 @@
 
   const header = $('#top')
   if (header) {
-    const onScroll = () => header.classList.toggle('scrolled', scrollY > 8)
+    const nav = $('.nav', header)
+    const line = $('.nav-line', nav)
+    const links = $$('a', nav)
+    const sections = links.map((a) => $(a.getAttribute('href')))
+    let active = -1
+    let lineLeft = 0
+
+    const placeLine = () => {
+      const link = links[active]
+      line.style.opacity = link ? 1 : 0
+      if (!link) return
+      const left = link.offsetLeft + 12
+      // The leading edge moves faster, so the line stretches towards the next link.
+      line.style.transitionDuration = left > lineLeft ? '520ms, 260ms, 200ms' : '260ms, 520ms, 200ms'
+      line.style.left = `${left}px`
+      line.style.right = `${nav.clientWidth - link.offsetLeft - link.offsetWidth + 12}px`
+      lineLeft = left
+    }
+    const onScroll = () => {
+      header.classList.toggle('scrolled', scrollY > 8)
+      const atEnd = scrollY > 8 && scrollY + innerHeight >= root.scrollHeight - 4
+      const next = atEnd
+        ? sections.length - 1
+        : sections.filter((s) => s.getBoundingClientRect().top <= innerHeight * 0.4).length - 1
+      if (next === active) return
+      links[active]?.removeAttribute('aria-current')
+      links[next]?.setAttribute('aria-current', 'true')
+      active = next
+      placeLine()
+    }
     addEventListener('scroll', onScroll, { passive: true })
     onScroll()
+
+    const menu = $('.menu-btn', header)
+    const setMenu = (open) => {
+      header.classList.toggle('menu-open', open)
+      menu.setAttribute('aria-expanded', String(open))
+    }
+    menu.addEventListener('click', () => setMenu(!header.classList.contains('menu-open')))
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('.nav a') || !e.target.closest('#top')) setMenu(false)
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !header.classList.contains('menu-open')) return
+      setMenu(false)
+      menu.focus()
+    })
+    matchMedia('(min-width: 761px)').addEventListener('change', () => setMenu(false))
+
+    const resized = new ResizeObserver(placeLine)
+    for (const link of links) resized.observe(link)
+
+    new IntersectionObserver(
+      (entries) => header.classList.toggle('cta-quiet', entries[entries.length - 1].isIntersecting),
+      { rootMargin: '-72px 0px 0px' },
+    ).observe($('#hero-cta'))
+  }
+
+  /* ---------- intro ---------- */
+
+  const WINDUP = 280
+  const TRAVEL = 500
+  const SETTLE = 900
+
+  // Wind-up, launch and spring landing, squashed and stretched along the line of travel.
+  function flightFrames(dx, dy, endScale) {
+    const dist = Math.hypot(dx, dy) || 1
+    const ux = dx / dist
+    const uy = dy / dist
+    const angle = Math.atan2(dy, dx)
+    const pull = Math.min(48, dist * 0.08)
+    const overshoot = Math.min(26, dist * 0.045)
+    const omega = (2 * Math.PI) / 300
+    const bow = dist * 0.13 * (ux < 0 ? -1 : 1)
+    // Arrival speed equals the spring's starting speed, so the landing has no visible seam.
+    const slope = (overshoot * omega * TRAVEL) / (dist + pull)
+    const total = WINDUP + TRAVEL + SETTLE
+    const steps = 110
+    const frames = []
+    for (let n = 0; n <= steps; n++) {
+      const ms = (n / steps) * total
+      let along
+      let side = 0
+      let stretch
+      let scale
+      let tilt = 0
+      if (ms < WINDUP) {
+        const u = ms / WINDUP
+        const e = u * u * (3 - 2 * u)
+        along = -pull * e
+        stretch = -0.2 * e
+        scale = 1 + 0.1 * e
+        tilt = -10 * e
+      } else if (ms < WINDUP + TRAVEL) {
+        const u = (ms - WINDUP) / TRAVEL
+        const e = (3 - slope) * u * u + (slope - 2) * u * u * u
+        along = -pull + (dist + pull) * e
+        side = bow * Math.sin(Math.PI * e)
+        stretch = -0.2 * (1 - u) ** 3 + 0.55 * Math.sin(Math.PI * u) ** 2
+        scale = 1.1 + (endScale - 1.1) * e
+        tilt = -10 * (1 - u) ** 2
+      } else {
+        const s = ms - WINDUP - TRAVEL
+        const wave = Math.sin(omega * s)
+        along = dist + overshoot * Math.exp(-s / 190) * wave
+        stretch = -0.36 * Math.exp(-s / 220) * wave
+        scale = endScale
+        tilt = 9 * Math.exp(-s / 200) * wave
+      }
+      if (n === steps) {
+        along = dist
+        stretch = 0
+        tilt = 0
+      }
+      const x = ux * along - uy * side
+      const y = uy * along + ux * side
+      const long = 1 + stretch
+      frames.push({
+        transform:
+          `translate(${x}px, ${y}px) rotate(${angle}rad) scale(${long}, ${1 / long}) ` +
+          `rotate(${-angle}rad) rotate(${tilt}deg) scale(${scale})`,
+      })
+    }
+    return { frames, total }
+  }
+
+  async function playIntro() {
+    const intro = $('#intro')
+    if (!intro) return
+    try {
+      const style = getComputedStyle(intro)
+      const target = $('.top .brand-mark')
+      if (style.display === 'none' || style.visibility === 'hidden' || !target) return
+
+      const loading = intro
+        .getAnimations({ subtree: true })
+        .filter((a) => a.animationName !== 'intro-failsafe')
+      await Promise.all(loading.map((a) => a.finished))
+
+      intro.style.animation = 'none'
+      intro.style.pointerEvents = 'none'
+      root.classList.add('intro-flying')
+
+      const mark = $('.intro-mark', intro)
+      const from = mark.getBoundingClientRect()
+      const to = target.getBoundingClientRect()
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2)
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2)
+      const endScale = to.width / from.width
+      const impact = WINDUP + TRAVEL
+      const { frames, total } = flightFrames(dx, dy, endScale)
+
+      $('.intro-line', intro).animate({ opacity: [1, 0] }, { duration: 200, fill: 'forwards' })
+      $('.intro-bg', intro).animate(
+        { opacity: [1, 0] },
+        { duration: 500, delay: WINDUP, easing: 'ease-out', fill: 'forwards' },
+      )
+      $('#main').animate(
+        { opacity: [0, 1], transform: ['translateY(28px)', 'none'] },
+        { duration: 800, delay: WINDUP + 100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+      )
+      $('.top .brand span').animate(
+        { opacity: [0, 1], transform: [`translateX(${root.dir === 'rtl' ? 16 : -16}px)`, 'none'] },
+        { duration: 520, delay: impact + 40, easing: 'cubic-bezier(0.34, 1.8, 0.64, 1)', fill: 'backwards' },
+      )
+      $('.top-row').animate(
+        { transform: ['none', 'translateY(-4px)', 'translateY(2px)', 'none'] },
+        { duration: 420, delay: impact, easing: 'ease-out' },
+      )
+      $('.intro-ring', intro).animate(
+        {
+          opacity: [0.7, 0],
+          transform: [endScale, endScale * 2.6].map((s) => `translate(${dx}px, ${dy}px) scale(${s})`),
+        },
+        { duration: 520, delay: impact, easing: 'ease-out' },
+      )
+      $$('g rect', mark).forEach((bar, i) =>
+        bar.animate(
+          { transform: [1, 0.45, 1.2, 0.9, 1].map((s) => `scaleY(${s})`) },
+          { duration: 560, delay: impact + i * 45, easing: 'ease-in-out' },
+        ),
+      )
+      enterPhrase(impact - 150)
+      const spring = 'cubic-bezier(0.34, 1.5, 0.64, 1)'
+      $('.orbit-enter').animate(
+        { transform: ['scale(0) rotate(-40deg)', 'none'] },
+        { duration: 800, delay: impact - 250, easing: spring, fill: 'backwards' },
+      )
+      $$('.orbit-lane').forEach((lane, i) =>
+        lane.animate(
+          { opacity: [0, 1], transform: ['scale(0.4)', 'none'] },
+          { duration: 900, delay: impact - 100 + i * 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+        ),
+      )
+      // Each group's origin is the centre of the orbit, so scaling throws the avatar out of the logo.
+      $$('.mate').forEach((mate, i) =>
+        mate.animate(
+          { transform: ['rotate(-70deg) scale(0)', 'none'] },
+          { duration: 950, delay: impact + i * 85, easing: spring, fill: 'backwards' },
+        ),
+      )
+      await mark.animate(frames, { duration: total, fill: 'forwards' }).finished
+    } finally {
+      root.classList.remove('intro-flying')
+      intro.remove()
+    }
+  }
+
+  /* ---------- orbit tilt ---------- */
+
+  function followPointer() {
+    const orbit = $('.orbit')
+    const core = $('.orbit-enter')
+    const allowed = matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches
+    if (!orbit || !core || !allowed) return
+    const aim = { x: 0, y: 0 }
+    const pos = { x: 0, y: 0 }
+    const speed = { x: 0, y: 0 }
+    let running = false
+    const step = () => {
+      let moving = false
+      for (const axis of ['x', 'y']) {
+        speed[axis] = (speed[axis] + (aim[axis] - pos[axis]) * 0.045) * 0.86
+        pos[axis] += speed[axis]
+        if (Math.abs(speed[axis]) > 0.0004 || Math.abs(aim[axis] - pos[axis]) > 0.001) moving = true
+      }
+      orbit.style.transform = `perspective(900px) rotateX(${-pos.y * 13}deg) rotateY(${pos.x * 13}deg)`
+      core.style.transform = `translate(${pos.x * 12}px, ${pos.y * 12}px)`
+      running = moving
+      if (moving) requestAnimationFrame(step)
+    }
+    const aimAt = (x, y) => {
+      aim.x = x
+      aim.y = y
+      if (!running) {
+        running = true
+        requestAnimationFrame(step)
+      }
+    }
+    addEventListener(
+      'pointermove',
+      (e) => aimAt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1),
+      { passive: true },
+    )
+    root.addEventListener('pointerleave', () => aimAt(0, 0))
+  }
+
+  /* ---------- voice strings ---------- */
+
+  // Inner avatars push the outer avatars' voice lines aside, slip through, and leave them ringing.
+  function pluckStrings() {
+    const orbit = $('.orbit')
+    if (!orbit || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const RADIUS = 132
+    const REACH = 22
+    const OMEGA = 2 * Math.PI * 3.2
+    const DAMPING = 0.11
+    const [outerSpin, innerSpin] = $$('.orbit-spin', orbit)
+    const baseAngle = (mate) => mate.parentNode.transform.baseVal.getItem(0).angle
+    const strings = $$('.mate', outerSpin).map((mate) => ({
+      base: baseAngle(mate),
+      line: $('.mate-string', mate),
+      beam: $('.mate-beam', mate),
+      bend: 0,
+      speed: 0,
+    }))
+    const ghosts = $$('.mate', innerSpin).map((mate) => ({
+      base: baseAngle(mate),
+      body: $('.orbit-upright', mate),
+      echoes: $$('.mate-ghost', mate),
+    }))
+    const spun = (el) => (el.getAnimations()[0]?.effect.getComputedTiming().progress ?? 0) * 360
+
+    let frame = 0
+    let last = 0
+    const step = (now) => {
+      const dt = Math.min(0.032, (now - last) / 1000)
+      last = now
+      const outer = spun(outerSpin)
+      const inner = spun(innerSpin)
+      for (const ghost of ghosts) ghost.fade = 0
+
+      for (const string of strings) {
+        let pushed = false
+        for (const ghost of ghosts) {
+          const turn = ghost.base + inner - string.base - outer
+          const gap = ((((turn + 180) % 360) + 360) % 360) - 180
+          if (Math.abs(gap) > 40) continue
+          const side = RADIUS * Math.sin((gap * Math.PI) / 180)
+          ghost.fade = Math.max(ghost.fade, Math.exp(-((side / 24) ** 2)))
+          if (side > 0 && side < REACH) {
+            string.bend = side - REACH
+            string.speed = 0
+            pushed = true
+          }
+        }
+        if (!pushed) {
+          string.speed -= (OMEGA * OMEGA * string.bend + 2 * DAMPING * OMEGA * string.speed) * dt
+          string.bend += string.speed * dt
+        }
+        const b = string.bend.toFixed(2)
+        const d = `M0 -168C0 -148 ${b} -150 ${b} -132S0 -112 0 -88`
+        string.line.setAttribute('d', d)
+        string.beam.setAttribute('d', d)
+        string.line.style.opacity = 0.14 + Math.min(1, Math.abs(string.bend) / REACH) * 0.66
+      }
+
+      for (const { body, echoes, fade } of ghosts) {
+        body.style.opacity = 1 - fade * 0.55
+        echoes[0].style.opacity = fade * 0.2
+        echoes[1].style.opacity = fade * 0.36
+      }
+      frame = requestAnimationFrame(step)
+    }
+    new IntersectionObserver((entries) => {
+      cancelAnimationFrame(frame)
+      if (!entries[entries.length - 1].isIntersecting) return
+      last = performance.now()
+      frame = requestAnimationFrame(step)
+    }).observe(orbit)
+  }
+
+  /* ---------- feature cards ---------- */
+
+  function animateCards() {
+    const cards = $$('.vault, .why .card, .dl-card')
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const cipher = $('.cipher bdi')
+    if (cipher && !still)
+      setInterval(() => {
+        if (document.hidden || !cipher.closest('.in')) return
+        cipher.textContent = cipher.textContent.replace(/[0-9a-f]/g, (c) =>
+          Math.random() < 0.35 ? Math.floor(Math.random() * 16).toString(16) : c,
+        )
+      }, 90)
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          target.classList.toggle('in', isIntersecting)
+          if (isIntersecting) target.classList.remove('waiting')
+        }
+      },
+      { threshold: 0.15 },
+    )
+    for (const card of cards) {
+      if (!still) card.classList.add('waiting')
+      seen.observe(card)
+      card.addEventListener('pointermove', (e) => {
+        const box = card.getBoundingClientRect()
+        card.style.setProperty('--mx', `${e.clientX - box.left}px`)
+        card.style.setProperty('--my', `${e.clientY - box.top}px`)
+      })
+    }
+  }
+
+  /* ---------- questions ---------- */
+
+  function setupQuestions() {
+    const ask = $('.ask')
+    if (!ask) return
+    const tabs = $$('[role="tab"]', ask)
+    const select = (chosen) => {
+      for (const tab of tabs) {
+        const on = tab === chosen
+        tab.setAttribute('aria-selected', String(on))
+        tab.tabIndex = on ? 0 : -1
+        document.getElementById(tab.getAttribute('aria-controls')).classList.toggle('on', on)
+      }
+      // On phones the questions are a sideways strip; keep the chosen one in the middle.
+      const list = $('.ask-list', ask)
+      const box = list.getBoundingClientRect()
+      const own = chosen.getBoundingClientRect()
+      list.scrollBy({ left: own.left + own.width / 2 - (box.left + box.width / 2), behavior: 'smooth' })
+    }
+    for (const [i, tab] of tabs.entries()) {
+      tab.addEventListener('click', () => select(tab))
+      tab.addEventListener('keydown', (e) => {
+        const forward = e.key === 'ArrowDown' || e.key === (root.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight')
+        const back = e.key === 'ArrowUp' || e.key === (root.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft')
+        if (!forward && !back) return
+        e.preventDefault()
+        const next = tabs[(i + (forward ? 1 : -1) + tabs.length) % tabs.length]
+        select(next)
+        next.focus()
+      })
+    }
+    ask.classList.add('ready')
+    new IntersectionObserver(
+      (entries, seen) => {
+        if (!entries.some((e) => e.isIntersecting)) return
+        seen.disconnect()
+        if (!$('[aria-selected="true"]', ask)) select(tabs[0])
+      },
+      { threshold: 0.25 },
+    ).observe(ask)
+  }
+
+  /* ---------- footer ---------- */
+
+  // The header is sticky, so a plain #top link finds it already in view and does not scroll.
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('a[href="#top"]')) return
+    e.preventDefault()
+    scrollTo({ top: 0 })
+  })
+
+  function setupFooter() {
+    const end = $('.foot-end')
+    const wave = $('.foot-wave')
+    if (!end || !wave) return
+    const count = innerWidth < 700 ? 26 : 56
+    const bars = Array.from({ length: count }, () => ({ el: h('i'), level: 0, speed: 0 }))
+    wave.append(...bars.map((bar) => bar.el))
+    const idle = (i, time) =>
+      0.24 + 0.1 * Math.sin(time * 1.5 + i * 0.34) + 0.07 * Math.sin(time * 2.6 - i * 0.71)
+
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const [i, bar] of bars.entries()) bar.el.style.transform = `scaleY(${idle(i, 0)})`
+      return
+    }
+
+    // Without a mouse the crest wanders on its own.
+    const touch = matchMedia('(hover: none)').matches
+    let pointer = null
+    end.addEventListener('pointermove', (e) => {
+      pointer = (e.clientX / innerWidth) * count
+    })
+    end.addEventListener('pointerleave', () => {
+      pointer = null
+    })
+
+    let frame = 0
+    let last = 0
+    const step = (now) => {
+      const dt = Math.min(0.032, (now - last) / 1000)
+      last = now
+      const crest = pointer ?? (touch ? count * (0.5 + 0.42 * Math.sin(now / 1600)) : null)
+      for (const [i, bar] of bars.entries()) {
+        const lift = crest === null ? 0 : 0.6 * Math.exp(-(((i + 0.5 - crest) / (count * 0.07)) ** 2))
+        const aim = idle(i, now / 1000) + lift
+        bar.speed += ((aim - bar.level) * 130 - bar.speed * 9) * dt
+        bar.level += bar.speed * dt
+        bar.el.style.transform = `scaleY(${Math.max(0.03, bar.level).toFixed(3)})`
+      }
+      frame = requestAnimationFrame(step)
+    }
+    end.classList.add('waiting')
+    new IntersectionObserver(
+      (entries) => {
+        cancelAnimationFrame(frame)
+        if (!entries[entries.length - 1].isIntersecting) return
+        end.classList.remove('waiting')
+        end.classList.add('in')
+        last = performance.now()
+        frame = requestAnimationFrame(step)
+      },
+      { threshold: 0.2 },
+    ).observe(end)
   }
 
   applyLang()
   load()
+  setupFooter()
+  setupQuestions()
+  animateCards()
+  playIntro()
+  followPointer()
+  pluckStrings()
 })()

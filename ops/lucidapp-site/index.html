@@ -19,6 +19,2363 @@
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/site.css?v=20261215c" />
+    <style>
+      .intro {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        /* Uncovers the page even if the script never runs. */
+        animation: intro-failsafe 1ms linear 5s forwards;
+      }
+      .intro > * {
+        grid-area: 1 / 1;
+      }
+      .intro-bg {
+        place-self: stretch;
+        background: radial-gradient(circle 380px at 50% 50%, #b5f36914, transparent 75%), #0b0c0f;
+      }
+      .intro-mark {
+        display: block;
+        width: 120px;
+        height: 120px;
+        animation: intro-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      }
+      .intro-mark > rect {
+        fill: var(--green);
+      }
+      .intro-mark g {
+        fill: var(--green-ink);
+      }
+      .intro-mark g rect {
+        y: var(--y);
+        height: var(--h);
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: intro-bar 1300ms ease-in-out calc(250ms + var(--i) * 90ms) both;
+      }
+      .intro-ring {
+        width: 120px;
+        height: 120px;
+        border: 2px solid var(--green);
+        border-radius: 28px;
+        animation: intro-ring 800ms ease-out 350ms 2 both;
+      }
+      .intro-line {
+        width: 120px;
+        height: 3px;
+        margin-top: 210px;
+        border-radius: 3px;
+        background: linear-gradient(var(--green), var(--green)) left / 100% 100% no-repeat #ffffff14;
+        animation: intro-line 1500ms cubic-bezier(0.6, 0, 0.3, 1) 300ms both;
+      }
+      html[dir='rtl'] .intro-line {
+        background-position: right;
+      }
+      html.intro-flying .top .brand-mark {
+        opacity: 0;
+      }
+      .top {
+        pointer-events: none;
+      }
+      .top-row {
+        position: relative;
+        isolation: isolate;
+        max-width: var(--max);
+        padding-inline: 24px;
+        background: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        border-color: transparent;
+        box-shadow: none;
+        pointer-events: auto;
+        transition:
+          max-width 650ms cubic-bezier(0.34, 1.25, 0.64, 1),
+          height 450ms var(--ease),
+          padding 450ms var(--ease),
+          gap 450ms var(--ease);
+      }
+      .top-row::before {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        z-index: -1;
+        border: 1px solid var(--g-line-hi);
+        border-radius: inherit;
+        background: var(--g-fill);
+        -webkit-backdrop-filter: var(--g-blur);
+        backdrop-filter: var(--g-blur);
+        box-shadow: var(--g-shadow);
+        opacity: 0;
+        transition: opacity 350ms var(--ease);
+      }
+      .top.scrolled .top-row {
+        gap: 20px;
+        height: 54px;
+        max-width: min(730px, calc(100% - 24px));
+        padding-inline: 16px 8px;
+      }
+      .top.scrolled .top-row::before {
+        opacity: 1;
+      }
+      .nav {
+        position: relative;
+      }
+      .nav a {
+        white-space: nowrap;
+      }
+      .nav a[aria-current] {
+        color: var(--text);
+      }
+      .nav-line {
+        position: absolute;
+        bottom: -3px;
+        height: 3px;
+        border-radius: 3px;
+        background: var(--green);
+        opacity: 0;
+        transition-property: left, right, opacity;
+        transition-timing-function: var(--ease);
+        pointer-events: none;
+      }
+      .top.cta-quiet .btn-primary {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+        box-shadow: none;
+      }
+      .top.cta-quiet .btn-primary:hover {
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .top .btn-primary {
+        transition-duration: 350ms;
+      }
+      @media (max-width: 480px) {
+        .top-row {
+          padding-inline: 18px;
+        }
+      }
+      @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+        .brand:hover .brand-mark g rect {
+          animation: intro-bar 1000ms ease-in-out both;
+        }
+        .brand:hover .brand-mark g rect:nth-child(2) {
+          animation-delay: 70ms;
+        }
+        .brand:hover .brand-mark g rect:nth-child(3) {
+          animation-delay: 140ms;
+        }
+        .brand:hover .brand-mark g rect:nth-child(4) {
+          animation-delay: 210ms;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .top-row,
+        .top-row::before,
+        .nav-line {
+          transition: none;
+        }
+      }
+      .hero h1 > [data-i18n='hero.title'] {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--quiet);
+        font-size: clamp(28px, 3.2vw, 40px);
+        font-weight: 500;
+        line-height: 1.6;
+        letter-spacing: 0;
+      }
+      .hero-name {
+        color: var(--text);
+        font-weight: 750;
+      }
+      html[lang='fa'] .hero h1 .rotator {
+        font-size: clamp(44px, 5.9vw, 70px);
+      }
+      .hero-points {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        margin-top: 20px;
+        font-size: 15px;
+      }
+      .hero-points li {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .hero-points .ic {
+        color: var(--green);
+      }
+      .hero-name,
+      .rotator .word {
+        display: inline-block;
+        transform-origin: 50% 100%;
+      }
+      .hero-sign {
+        display: block;
+        width: 220px;
+        height: 22px;
+        margin-top: 10px;
+        overflow: visible;
+      }
+      html[dir='rtl'] .hero-sign {
+        transform: scaleX(-1);
+      }
+      .hero-sign g {
+        opacity: 0;
+      }
+      .hero-sign g.on {
+        opacity: 1;
+      }
+      .hero-sign path {
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 100;
+      }
+      .hero-sign circle {
+        fill: var(--green);
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .sign-dots.on circle {
+          animation: ask-dot 420ms ease-in-out infinite alternate;
+        }
+        .sign-dots.on circle:nth-child(2) {
+          animation-delay: 130ms;
+        }
+        .sign-dots.on circle:nth-child(3) {
+          animation-delay: 260ms;
+        }
+      }
+      .vault {
+        padding: 48px 40px 32px;
+        border: 1px solid #b5f36952;
+        border-radius: 28px;
+        background: radial-gradient(ellipse 60% 320px at 50% 0, #b5f36926, transparent), var(--g-fill);
+        box-shadow:
+          var(--g-shadow),
+          0 0 90px -30px #b5f36940;
+        transition:
+          opacity 600ms var(--ease),
+          transform 800ms var(--ease);
+      }
+      .vault.waiting {
+        opacity: 0;
+        transform: translateY(48px);
+      }
+      .vault-flow {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        max-width: 860px;
+        margin-inline: auto;
+      }
+      .vault-end {
+        display: grid;
+        flex: none;
+        justify-items: center;
+        gap: 10px;
+        width: 190px;
+        text-align: center;
+      }
+      .vault-end .ic {
+        width: 64px;
+        height: 64px;
+        padding: 18px;
+        border: 1px solid var(--g-line-hi);
+        border-radius: 20px;
+        background: #ffffff0f;
+      }
+      .vault-end span {
+        padding: 7px 14px;
+        border-radius: 16px;
+        background: #ffffff14;
+        font-size: 14px;
+      }
+      .vault-to span {
+        background: var(--green);
+        color: var(--green-ink);
+      }
+      .vault-line {
+        position: relative;
+        flex: 1;
+        height: 96px;
+        background: linear-gradient(#b5f36959, #b5f36959) center / 100% 2px no-repeat;
+      }
+      .vault-shield {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        width: 92px;
+        height: 92px;
+        margin: auto;
+        border: 2px solid var(--green);
+        border-radius: 50%;
+        background: #14180f;
+        box-shadow: 0 0 50px -6px #b5f36973;
+        color: var(--green);
+      }
+      .vault-shield .ic {
+        width: 38px;
+        height: 38px;
+      }
+      .lock-body {
+        fill: #14180f;
+      }
+      .vault-burst {
+        position: absolute;
+        inset: 0;
+        width: 92px;
+        height: 92px;
+        margin: auto;
+        border: 2px solid var(--green);
+        border-radius: 50%;
+        opacity: 0;
+      }
+      .plain,
+      .cipher {
+        position: absolute;
+        inset-inline-start: calc(100% - 136px);
+        top: calc(50% - 15px);
+        width: 136px;
+        height: 30px;
+        border: 1px solid #b5f36973;
+        border-radius: 10px;
+        background: #101216;
+        color: var(--green);
+        font: 12px/28px var(--mono);
+        letter-spacing: 0;
+        text-align: center;
+        white-space: nowrap;
+      }
+      .plain {
+        border-color: var(--g-line-hi);
+        background: #24262c;
+        color: var(--text);
+        font-family: var(--font);
+        opacity: 0;
+      }
+      .vault-points {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 32px;
+        margin-top: 44px;
+        padding-top: 32px;
+        border-top: 1px solid var(--g-line);
+      }
+      .vault-points .ic {
+        width: 26px;
+        height: 26px;
+        color: var(--green);
+      }
+      .vault-points h3 {
+        margin-top: 10px;
+        font-size: 19px;
+        font-weight: 600;
+      }
+      .vault-points p {
+        margin-top: 6px;
+        color: var(--quiet);
+        font-size: 15px;
+      }
+      @media (max-width: 760px) {
+        .vault {
+          padding: 32px 22px 24px;
+        }
+        .vault-flow {
+          flex-direction: column;
+          gap: 12px;
+        }
+        .vault-line {
+          flex: none;
+          width: 100%;
+          height: 200px;
+          background: linear-gradient(#b5f36959, #b5f36959) center / 2px 100% no-repeat;
+        }
+        .plain,
+        .cipher {
+          inset-inline: 0;
+          top: calc(100% - 30px);
+          margin-inline: auto;
+        }
+        .vault-points {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 24px;
+          margin-top: 32px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .plain {
+          animation: vault-enter 5s infinite both;
+        }
+        .cipher {
+          animation: vault-leave 5s infinite both;
+        }
+        .vault-shield {
+          animation: vault-gulp 5s ease-in-out infinite both;
+        }
+        .shackle {
+          animation: vault-latch 5s infinite both;
+        }
+        .vault-burst {
+          animation: vault-burst 5s ease-out infinite both;
+        }
+        .vault-to span {
+          animation: vault-arrive 5s var(--ease) infinite both;
+        }
+        .vault:not(.in) .vault-flow * {
+          animation-play-state: paused;
+        }
+      }
+      @media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+        .plain {
+          animation-name: vault-enter-down;
+        }
+        .cipher {
+          animation-name: vault-leave-down;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .vault {
+          transition: none;
+        }
+      }
+      /* One 5s story: the message goes in (to 26%), the lock shuts (30%), the cipher comes out (34-60%). */
+      @keyframes vault-enter {
+        0%,
+        3% {
+          inset-inline-start: 0;
+          opacity: 0;
+          transform: none;
+        }
+        8% {
+          inset-inline-start: 0;
+          opacity: 1;
+          transform: none;
+          animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.6);
+        }
+        26% {
+          inset-inline-start: calc(50% - 68px);
+          opacity: 1;
+          transform: scale(0.35);
+        }
+        27%,
+        100% {
+          inset-inline-start: calc(50% - 68px);
+          opacity: 0;
+          transform: scale(0.35);
+        }
+      }
+      @keyframes vault-leave {
+        0%,
+        33% {
+          inset-inline-start: calc(50% - 68px);
+          opacity: 0;
+          transform: scale(0.35);
+        }
+        34% {
+          inset-inline-start: calc(50% - 68px);
+          opacity: 1;
+          transform: scale(0.35);
+          animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+        }
+        55% {
+          inset-inline-start: calc(100% - 136px);
+          opacity: 1;
+          transform: none;
+        }
+        61%,
+        100% {
+          inset-inline-start: calc(100% - 136px);
+          opacity: 0;
+          transform: none;
+        }
+      }
+      @keyframes vault-enter-down {
+        0%,
+        3% {
+          top: 0;
+          opacity: 0;
+          transform: none;
+        }
+        8% {
+          top: 0;
+          opacity: 1;
+          transform: none;
+          animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.6);
+        }
+        26% {
+          top: calc(50% - 15px);
+          opacity: 1;
+          transform: scale(0.35);
+        }
+        27%,
+        100% {
+          top: calc(50% - 15px);
+          opacity: 0;
+          transform: scale(0.35);
+        }
+      }
+      @keyframes vault-leave-down {
+        0%,
+        33% {
+          top: calc(50% - 15px);
+          opacity: 0;
+          transform: scale(0.35);
+        }
+        34% {
+          top: calc(50% - 15px);
+          opacity: 1;
+          transform: scale(0.35);
+          animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+        }
+        55% {
+          top: calc(100% - 30px);
+          opacity: 1;
+          transform: none;
+        }
+        61%,
+        100% {
+          top: calc(100% - 30px);
+          opacity: 0;
+          transform: none;
+        }
+      }
+      @keyframes vault-gulp {
+        0%,
+        22%,
+        46%,
+        100% {
+          transform: none;
+          box-shadow: 0 0 50px -6px #b5f36973;
+        }
+        27% {
+          transform: scale(1.1);
+        }
+        31% {
+          transform: scale(0.93);
+          box-shadow: 0 0 80px 4px #b5f369b0;
+        }
+        36% {
+          transform: scale(1.04);
+        }
+        41% {
+          transform: scale(0.99);
+        }
+      }
+      @keyframes vault-latch {
+        0%,
+        12% {
+          transform: none;
+          animation-timing-function: cubic-bezier(0.34, 1.6, 0.64, 1);
+        }
+        18%,
+        28% {
+          transform: translateY(-3.5px);
+          animation-timing-function: cubic-bezier(0.7, 0, 1, 0.6);
+        }
+        31%,
+        100% {
+          transform: none;
+        }
+      }
+      @keyframes vault-burst {
+        0%,
+        30% {
+          opacity: 0;
+          transform: none;
+        }
+        31% {
+          opacity: 0.8;
+          transform: none;
+        }
+        50%,
+        100% {
+          opacity: 0;
+          transform: scale(1.9);
+        }
+      }
+      @keyframes vault-arrive {
+        0%,
+        56% {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        64%,
+        94% {
+          opacity: 1;
+          transform: none;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+      .why {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .why .card {
+        --mx: 50%;
+        --my: -40%;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        padding: 24px;
+        overflow: hidden;
+        transition:
+          opacity 500ms var(--ease),
+          transform 800ms cubic-bezier(0.34, 1.4, 0.64, 1),
+          border-color 200ms;
+      }
+      .why .card.waiting {
+        opacity: 0;
+        transform: translateY(48px) scale(0.95);
+      }
+      .why .card::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle 260px at var(--mx) var(--my), #b5f36917, transparent);
+        opacity: 0;
+        transition: opacity 300ms;
+        pointer-events: none;
+      }
+      .why .card:hover::after {
+        opacity: 1;
+      }
+      .why .why-2 {
+        grid-column: span 2;
+      }
+      .why .why-3 {
+        grid-column: span 3;
+      }
+      .why .why-4 {
+        grid-column: span 4;
+      }
+      .why .why-6 {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+      }
+      .why h3 {
+        margin: 0;
+        font-size: 20px;
+      }
+      .why p {
+        margin-top: 8px;
+        color: var(--quiet);
+        font-size: 15px;
+      }
+      .viz {
+        display: grid;
+        align-items: center;
+        height: 180px;
+        margin-bottom: 20px;
+      }
+      .viz > svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+      }
+      .viz b {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--c);
+        color: var(--green-ink);
+        font: 700 14px 'Inter', system-ui, sans-serif;
+      }
+      .noise,
+      .clean {
+        fill: none;
+        stroke: #6f727c;
+        stroke-width: 5;
+        stroke-linecap: round;
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .clean {
+        stroke: var(--green);
+      }
+      .gate {
+        fill: #15171c;
+        stroke: var(--green);
+        stroke-width: 2;
+      }
+      .gate-pulse {
+        fill: none;
+        stroke: var(--green);
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .gate-ic {
+        color: var(--green);
+      }
+      .viz-mixer {
+        align-content: center;
+        gap: 18px;
+      }
+      .viz-mixer div {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .viz-mixer i,
+      .viz-update i {
+        flex: 1;
+        height: 6px;
+        border-radius: 6px;
+        background: #ffffff14;
+      }
+      .viz-mixer u {
+        position: relative;
+        display: block;
+        width: var(--a);
+        height: 100%;
+        border-radius: inherit;
+        background: var(--green);
+      }
+      .viz-mixer u::after {
+        content: '';
+        position: absolute;
+        top: -5px;
+        right: -8px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--text);
+      }
+      .pane,
+      .pop-pane {
+        fill: #ffffff0a;
+        stroke: #ffffff26;
+      }
+      .pane-line,
+      .rows {
+        fill: none;
+        stroke: #ffffff1f;
+      }
+      .rows {
+        stroke-width: 5;
+        stroke-linecap: round;
+      }
+      .slot {
+        fill: none;
+        stroke: #ffffff2e;
+        stroke-dasharray: 4 5;
+      }
+      .pop-pane {
+        fill: #15181a;
+        stroke: var(--green);
+        stroke-width: 1.5;
+      }
+      .popout {
+        transform: translate(112px, -14px);
+      }
+      .hill {
+        fill: #b5f36940;
+      }
+      .sun {
+        fill: var(--green);
+      }
+      .viz-chat {
+        align-content: center;
+        gap: 10px;
+      }
+      .viz-chat span {
+        justify-self: start;
+        padding: 8px 16px;
+        border-radius: 18px;
+        border-end-start-radius: 5px;
+        background: #ffffff12;
+        font-size: 15px;
+      }
+      .viz-chat .mine {
+        justify-self: end;
+        border-end-start-radius: 18px;
+        border-end-end-radius: 5px;
+        background: var(--green);
+        color: var(--green-ink);
+      }
+      .lane,
+      .packet {
+        fill: none;
+        stroke: #ffffff26;
+        stroke-width: 2;
+        stroke-dasharray: 3 7;
+        stroke-linecap: round;
+      }
+      .lane.best {
+        stroke: #b5f36966;
+        stroke-dasharray: none;
+      }
+      .packet {
+        stroke: var(--green);
+        stroke-width: 4;
+        stroke-dasharray: 12 88;
+        stroke-dashoffset: -40;
+      }
+      .node {
+        fill: #15171c;
+        stroke: var(--green);
+        stroke-width: 2;
+      }
+      .node-dot {
+        fill: var(--green);
+      }
+      .viz-server {
+        align-content: center;
+        justify-items: center;
+        gap: 20px;
+      }
+      .crew {
+        display: flex;
+      }
+      .crew b {
+        width: 42px;
+        height: 42px;
+        margin-left: -8px;
+        border: 3px solid #121318;
+      }
+      .crew .add {
+        background: #2a2c33;
+        color: var(--green);
+        font-size: 18px;
+      }
+      .roles {
+        display: flex;
+        gap: 8px;
+      }
+      .roles span {
+        padding: 3px 13px;
+        border: 1px solid #b5f36940;
+        border-radius: 99px;
+        background: linear-gradient(110deg, #b5f36912 40%, #b5f36966 50%, #b5f36912 60%) 100% 0 / 300% 100%;
+        color: var(--green);
+        font: 600 13px/1.6 'Inter', system-ui, sans-serif;
+      }
+      .play-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px;
+        border: 1px solid var(--g-line-hi);
+        border-radius: 16px;
+        background: #ffffff0a;
+      }
+      .play-card div {
+        flex: 1;
+        font-size: 14px;
+      }
+      .play-card i {
+        display: block;
+        width: 70%;
+        height: 6px;
+        margin-top: 6px;
+        border-radius: 6px;
+        background: #ffffff1f;
+      }
+      .play-bars {
+        width: 26px;
+        height: 26px;
+        fill: var(--green);
+      }
+      .viz-update {
+        display: flex;
+        flex: 0 1 380px;
+        gap: 16px;
+        height: auto;
+        margin: 0;
+      }
+      .viz-update u {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--green);
+      }
+      .viz-update > svg {
+        flex: none;
+        width: 48px;
+        height: 48px;
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .viz-update circle {
+        stroke-opacity: 0.3;
+      }
+      .viz-update path {
+        stroke-dasharray: 100;
+      }
+      @media (max-width: 1020px) {
+        .why .why-2,
+        .why .why-3,
+        .why .why-4 {
+          grid-column: span 3;
+        }
+        .why .why-4,
+        .why .why-2:nth-child(2) {
+          grid-column: 1 / -1;
+        }
+        .why .why-2:nth-child(7) {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (max-width: 760px) {
+        .why .card {
+          grid-column: 1 / -1;
+        }
+        .why .why-6 {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .viz-update {
+          flex: none;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .noise {
+          animation: viz-noise 340ms ease-in-out infinite alternate;
+        }
+        .noise.alt {
+          animation-duration: 270ms;
+          animation-direction: alternate-reverse;
+        }
+        .clean {
+          animation: viz-clean 1100ms ease-in-out infinite alternate;
+        }
+        .clean.alt {
+          animation-delay: -400ms;
+        }
+        .gate-pulse {
+          animation: viz-pulse 2.2s ease-out infinite;
+        }
+        .viz-mixer u {
+          animation: viz-slide 4.2s cubic-bezier(0.5, 0, 0.2, 1) var(--d) infinite alternate;
+        }
+        .popout {
+          animation: viz-popout 5s infinite;
+        }
+        .viz-chat span {
+          animation: viz-bubble 6s var(--d) infinite both;
+        }
+        .packet {
+          animation: viz-packet 1.8s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+        }
+        .crew b {
+          animation: viz-hop 3.6s ease-in-out var(--d) infinite;
+        }
+        .roles span {
+          animation: viz-shine 3.6s linear infinite;
+        }
+        .play-bars rect {
+          animation: intro-bar 1600ms ease-in-out calc(var(--i) * -380ms) infinite alternate;
+        }
+        .viz-update u {
+          animation: viz-load 5s infinite;
+        }
+        .viz-update path {
+          animation: viz-check 5s infinite;
+        }
+        .why .card:not(.in) .viz * {
+          animation-play-state: paused;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .why .card {
+          transition: none;
+        }
+      }
+      @keyframes viz-noise {
+        from {
+          transform: scaleY(0.55);
+        }
+        to {
+          transform: scaleY(1.08);
+        }
+      }
+      @keyframes viz-clean {
+        from {
+          transform: scaleY(0.6);
+        }
+      }
+      @keyframes viz-pulse {
+        from {
+          opacity: 0.7;
+        }
+        to {
+          opacity: 0;
+          transform: scale(2);
+        }
+      }
+      @keyframes viz-slide {
+        from {
+          width: var(--a);
+        }
+        to {
+          width: var(--b);
+        }
+      }
+      @keyframes viz-popout {
+        0%,
+        12% {
+          transform: none;
+          animation-timing-function: cubic-bezier(0.34, 1.5, 0.64, 1);
+        }
+        32%,
+        78% {
+          transform: translate(112px, -14px);
+          animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1);
+        }
+        92%,
+        100% {
+          transform: none;
+        }
+      }
+      @keyframes viz-bubble {
+        0% {
+          opacity: 0;
+          transform: translateY(18px) scale(0.7);
+          animation-timing-function: cubic-bezier(0.34, 1.6, 0.64, 1);
+        }
+        9%,
+        70% {
+          opacity: 1;
+          transform: none;
+        }
+        76%,
+        100% {
+          opacity: 0;
+          transform: translateY(-8px);
+        }
+      }
+      @keyframes viz-packet {
+        from {
+          stroke-dashoffset: 12;
+        }
+        to {
+          stroke-dashoffset: -100;
+        }
+      }
+      @keyframes viz-hop {
+        0%,
+        24%,
+        100% {
+          transform: none;
+        }
+        8% {
+          transform: translateY(-9px) scale(0.95, 1.07);
+        }
+        16% {
+          transform: translateY(1px) scale(1.07, 0.93);
+        }
+      }
+      @keyframes viz-shine {
+        to {
+          background-position: 0 0;
+        }
+      }
+      @keyframes viz-load {
+        0% {
+          width: 0;
+          animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+        }
+        45%,
+        100% {
+          width: 100%;
+        }
+      }
+      @keyframes viz-check {
+        0%,
+        45% {
+          stroke-dashoffset: 100;
+          opacity: 0;
+        }
+        46% {
+          stroke-dashoffset: 100;
+          opacity: 1;
+        }
+        58%,
+        100% {
+          stroke-dashoffset: 0;
+          opacity: 1;
+        }
+      }
+      .dl-intro {
+        margin-inline: auto;
+        text-align: center;
+      }
+      .downloads {
+        align-items: stretch;
+      }
+      .downloads .dl-card {
+        --mx: 50%;
+        --my: -40%;
+        overflow: hidden;
+        transition:
+          opacity 500ms var(--ease),
+          transform 800ms cubic-bezier(0.34, 1.4, 0.64, 1),
+          border-color 200ms;
+      }
+      .downloads .dl-card.waiting {
+        opacity: 0;
+        transform: translateY(48px) scale(0.95);
+      }
+      .downloads .dl-card::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle 320px at var(--mx) var(--my), #b5f36917, transparent);
+        opacity: 0;
+        transition: opacity 300ms;
+        pointer-events: none;
+      }
+      .downloads .dl-card:hover::after {
+        opacity: 1;
+      }
+      .downloads .dl-card.is-pick {
+        border-color: #b5f36980;
+        background:
+          radial-gradient(ellipse 80% 260px at 50% 0, #b5f3691f, transparent),
+          var(--g-fill);
+      }
+      .downloads .viz {
+        height: 200px;
+        margin: 0;
+      }
+      .downloads .dl-head h3 {
+        font-size: 28px;
+      }
+      .dl-ver {
+        margin-top: 6px;
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .dl-ver strong {
+        color: var(--green);
+      }
+      .dl-alts {
+        display: flex;
+        flex-wrap: wrap;
+        grid-column: 1 / -1;
+        gap: 6px 20px;
+        font-size: 14px;
+      }
+      .dl-alts a {
+        color: var(--quiet);
+        text-decoration: underline;
+        text-decoration-color: #ffffff30;
+        text-underline-offset: 4px;
+      }
+      .dl-alts a:hover {
+        color: var(--text);
+      }
+      .dl-more {
+        margin-top: auto;
+        padding-top: 16px;
+        border-top: 1px solid var(--g-line);
+      }
+      .dl-more summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--quiet);
+        font-size: 15px;
+        list-style: none;
+        cursor: pointer;
+      }
+      .dl-more summary::-webkit-details-marker {
+        display: none;
+      }
+      .dl-more summary:hover {
+        color: var(--text);
+      }
+      .dl-more summary .ic {
+        transition: transform 300ms var(--ease);
+      }
+      .dl-more[open] summary .ic {
+        transform: rotate(180deg);
+      }
+      .dl-more summary {
+        min-height: 28px;
+      }
+      /* Lies over the card, so opening it never changes the card's height. */
+      .dl-guide {
+        position: absolute;
+        inset: 0 0 73px;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 28px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #ffffff26 transparent;
+        background: radial-gradient(ellipse 90% 220px at 50% 0, #b5f36914, transparent), #101216;
+      }
+      .dl-guide > * {
+        flex: none;
+      }
+      .dl-guide h4 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .dl-more:not([open]) .when-open,
+      .dl-more[open] .when-closed {
+        display: none;
+      }
+      .steps {
+        counter-reset: step;
+      }
+      .steps li {
+        position: relative;
+        padding-block-end: 20px;
+        padding-inline-start: 46px;
+        counter-increment: step;
+      }
+      .steps li::before {
+        content: counter(step);
+        position: absolute;
+        top: 0;
+        inset-inline-start: 0;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border: 1px solid #b5f36966;
+        border-radius: 50%;
+        background: #b5f36914;
+        color: var(--green);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      html[lang='fa'] .steps li::before {
+        content: counter(step, persian);
+      }
+      .steps li:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        top: 36px;
+        bottom: 6px;
+        inset-inline-start: 15px;
+        width: 1px;
+        background: #b5f36933;
+      }
+      .steps strong {
+        display: block;
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 30px;
+      }
+      .steps p {
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .ask {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        gap: 20px;
+      }
+      .ask-list {
+        display: grid;
+        gap: 10px;
+      }
+      .ask-list button {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 62px;
+        padding: 10px 16px;
+        border: 1px solid var(--g-line);
+        border-radius: 18px;
+        background: #ffffff08;
+        color: var(--quiet);
+        font: inherit;
+        font-size: 16px;
+        text-align: start;
+        cursor: pointer;
+        transition:
+          background-color 200ms,
+          border-color 200ms,
+          color 200ms,
+          transform 500ms cubic-bezier(0.34, 1.7, 0.64, 1);
+      }
+      .ask-list button:hover {
+        color: var(--text);
+        border-color: var(--g-line-hi);
+      }
+      .ask-list b {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--c);
+        color: var(--green-ink);
+        font: 700 14px 'Inter', system-ui, sans-serif;
+        transition: box-shadow 250ms;
+      }
+      .ask-list [aria-selected='true'] {
+        border-color: #b5f36973;
+        background: #b5f36914;
+        color: var(--text);
+        transform: translateX(10px);
+      }
+      html[dir='rtl'] .ask-list [aria-selected='true'] {
+        transform: translateX(-10px);
+      }
+      .ask-list [aria-selected='true'] b {
+        box-shadow:
+          0 0 0 3px #101216,
+          0 0 0 5px var(--green);
+      }
+      .ask-chat {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--g-line);
+        border-radius: 24px;
+        background: radial-gradient(ellipse 80% 200px at 50% 0, #b5f36912, transparent), var(--g-fill);
+        box-shadow: var(--g-shadow);
+        overflow: hidden;
+      }
+      .ask-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--g-line);
+        font-family: 'Inter', var(--font);
+      }
+      .ask-body {
+        display: grid;
+        flex: 1;
+        padding: 28px 24px;
+      }
+      .ask-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      /* Stacked panels keep the box as tall as its longest answer, so it never jumps. */
+      .ask.ready .ask-panel {
+        grid-area: 1 / 1;
+        visibility: hidden;
+      }
+      .ask.ready .ask-panel.on {
+        visibility: visible;
+      }
+      .ask-q,
+      .ask-a p,
+      .typing {
+        padding: 12px 18px;
+        border-radius: 20px;
+      }
+      .ask-q {
+        align-self: flex-start;
+        max-width: 85%;
+        border-end-start-radius: 6px;
+        background: #ffffff14;
+      }
+      .ask-a {
+        position: relative;
+        align-self: flex-end;
+        max-width: 88%;
+      }
+      .ask-a p {
+        border: 1px solid #b5f36940;
+        border-end-end-radius: 6px;
+        background: #b5f36914;
+        color: var(--text);
+        line-height: 2;
+      }
+      .typing {
+        position: absolute;
+        top: 0;
+        inset-inline-end: 0;
+        display: flex;
+        gap: 6px;
+        padding-block: 18px;
+        background: #b5f36914;
+        opacity: 0;
+      }
+      .typing i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--green);
+      }
+      @media (max-width: 860px) {
+        .ask {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .ask-list {
+          display: flex;
+          margin-inline: -18px;
+          padding: 6px 18px;
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+        .ask-list button {
+          flex: none;
+          min-height: 52px;
+          font-size: 15px;
+        }
+        .ask-list [aria-selected='true'],
+        html[dir='rtl'] .ask-list [aria-selected='true'] {
+          transform: none;
+        }
+        .ask-body {
+          padding: 22px 16px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .ask-panel.on .ask-q {
+          transform-origin: 100% 100%;
+          animation: ask-pop 480ms cubic-bezier(0.34, 1.6, 0.64, 1) both;
+        }
+        .ask-panel.on .typing {
+          animation: ask-typing 750ms 300ms both;
+        }
+        .ask-panel.on .typing i {
+          animation: ask-dot 480ms ease-in-out infinite alternate;
+        }
+        .ask-panel.on .typing i:nth-child(2) {
+          animation-delay: 140ms;
+        }
+        .ask-panel.on .typing i:nth-child(3) {
+          animation-delay: 280ms;
+        }
+        .ask-panel.on .ask-a p {
+          transform-origin: 0 0;
+          animation: ask-pop 560ms 1000ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+        }
+        html[dir='ltr'] .ask-panel.on .ask-q {
+          transform-origin: 0 100%;
+        }
+        html[dir='ltr'] .ask-panel.on .ask-a p {
+          transform-origin: 100% 0;
+        }
+      }
+      @keyframes ask-pop {
+        from {
+          opacity: 0;
+          transform: translateY(14px) scale(0.8);
+        }
+      }
+      @keyframes ask-typing {
+        0%,
+        100% {
+          opacity: 0;
+          transform: scale(0.7);
+        }
+        20%,
+        88% {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes ask-dot {
+        to {
+          opacity: 0.35;
+          transform: translateY(-5px);
+        }
+      }
+      .ask kbd,
+      .dl-guide kbd {
+        display: inline-block;
+        padding: 0 8px;
+        border: 1px solid var(--g-line-hi);
+        border-radius: 6px;
+        background: #ffffff12;
+        color: var(--text);
+        font: 500 12px/1.8 'Inter', system-ui, sans-serif;
+        direction: ltr;
+      }
+      .guide-note {
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: #ffffff0a;
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .dl-guide .cmds {
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .dl-guide .cmd-label {
+        color: var(--text);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .dl-guide .cmd + .cmd-label {
+        margin-top: 12px;
+      }
+      .dl-guide .cmd {
+        padding: 8px 8px 8px 16px;
+        border-radius: 12px;
+        background: #08090b;
+        box-shadow: none;
+      }
+      .dl-guide .cmd code::before {
+        content: '$ ';
+        color: var(--green);
+      }
+      @media (max-width: 480px) {
+        .dl-guide {
+          bottom: 67px;
+          padding: 22px;
+        }
+      }
+      .source-note {
+        justify-content: center;
+      }
+      .tile,
+      .dl-mark {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      .tile {
+        fill: #b5f36924;
+        stroke: #b5f36966;
+      }
+      .dl-mark-bg {
+        fill: var(--green);
+      }
+      .dl-mark path,
+      .term-mark path {
+        fill: none;
+        stroke: var(--green-ink);
+        stroke-width: 6.8;
+        stroke-linecap: round;
+      }
+      .term-mark path {
+        stroke-width: 10;
+      }
+      .term {
+        position: relative;
+        width: min(100%, 400px);
+        height: 156px;
+        margin-inline: auto;
+        padding: 14px 16px;
+        border: 1px solid var(--g-line-hi);
+        border-radius: 14px;
+        background: #08090bcc;
+      }
+      .term-bar {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 16px;
+      }
+      .term-bar i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #ffffff24;
+      }
+      .term p {
+        display: flex;
+        gap: 8px;
+        margin: 0;
+        font: 13px/1.6 var(--mono);
+        letter-spacing: 0;
+      }
+      .term em {
+        color: var(--green);
+        font-style: normal;
+      }
+      .term-type {
+        width: 28ch;
+        overflow: hidden;
+        border-right: 2px solid var(--green);
+        white-space: nowrap;
+      }
+      .term-load {
+        width: calc(100% - 72px);
+        height: 6px;
+        margin-top: 30px;
+        border-radius: 6px;
+        background: #ffffff14;
+      }
+      .term-load u {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--green);
+      }
+      .term-mark {
+        position: absolute;
+        right: 16px;
+        bottom: 20px;
+        width: 48px;
+        height: 48px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .tile {
+          animation: dl-tile 6s calc(var(--i) * 110ms) infinite both;
+        }
+        .dl-mark {
+          animation: dl-mark 6s infinite both;
+        }
+        .term-type {
+          animation: dl-type 6s infinite;
+        }
+        .term-load u {
+          animation: dl-load 6s infinite;
+        }
+        .term-mark {
+          animation: dl-mark 6s 900ms infinite both;
+        }
+        .downloads .dl-card:not(.in) .viz * {
+          animation-play-state: paused;
+        }
+        .dl-more[open] > :not(summary) {
+          animation: dl-open 350ms var(--ease);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .downloads .dl-card {
+          transition: none;
+        }
+      }
+      @keyframes dl-tile {
+        0% {
+          opacity: 0;
+          transform: translateY(26px) scale(0.4) rotate(-20deg);
+          animation-timing-function: cubic-bezier(0.34, 1.6, 0.64, 1);
+        }
+        12%,
+        88% {
+          opacity: 1;
+          transform: none;
+          animation-timing-function: ease-in;
+        }
+        94%,
+        100% {
+          opacity: 0;
+          transform: scale(0.7);
+        }
+      }
+      @keyframes dl-mark {
+        0%,
+        24% {
+          opacity: 0;
+          transform: scale(0.2);
+          animation-timing-function: cubic-bezier(0.34, 1.8, 0.64, 1);
+        }
+        34%,
+        80% {
+          opacity: 1;
+          transform: none;
+          animation-timing-function: ease-in;
+        }
+        85%,
+        100% {
+          opacity: 0;
+          transform: scale(0.7);
+        }
+      }
+      @keyframes dl-type {
+        0% {
+          width: 0;
+          animation-timing-function: steps(28);
+        }
+        24%,
+        100% {
+          width: 28ch;
+        }
+      }
+      @keyframes dl-load {
+        0%,
+        26% {
+          width: 0;
+          animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+        }
+        40%,
+        100% {
+          width: 100%;
+        }
+      }
+      @keyframes dl-open {
+        from {
+          opacity: 0;
+          transform: translateY(24px);
+        }
+      }
+      .foot {
+        padding: 40px 0 0;
+        overflow: hidden;
+      }
+      .foot-cta {
+        padding: 56px 0 88px;
+        text-align: center;
+      }
+      .foot-cta h2 {
+        font-size: clamp(32px, 4.6vw, 56px);
+        font-weight: 600;
+        line-height: 1.4;
+        text-wrap: balance;
+      }
+      .foot-cta p {
+        margin: 12px 0 32px;
+        color: var(--quiet);
+        font-size: 17px;
+      }
+      .foot-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+        gap: 32px;
+        padding: 40px 0;
+        border-top: 1px solid var(--g-line);
+      }
+      .foot-about p {
+        max-width: 26em;
+        margin-top: 14px;
+        color: var(--quiet);
+        font-size: 15px;
+      }
+      .foot-about .foot-version {
+        color: var(--green);
+        font-size: 14px;
+      }
+      .foot-col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 15px;
+      }
+      .foot-col strong {
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+      .foot-col a,
+      .foot-up {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--quiet);
+        transition: color 160ms;
+      }
+      .foot-col a:hover,
+      .foot-up:hover {
+        color: var(--green);
+      }
+      .foot-col .ic {
+        width: 14px;
+        height: 14px;
+      }
+      .foot-tools {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 16px;
+        font-size: 15px;
+      }
+      .foot-up .ic {
+        transform: rotate(180deg);
+        transition: transform 400ms cubic-bezier(0.34, 1.8, 0.64, 1);
+      }
+      .foot-up:hover .ic {
+        transform: translateY(-4px) rotate(180deg);
+      }
+      .foot-end {
+        position: relative;
+        padding-top: 7vw;
+        overflow: hidden;
+      }
+      .foot-wave {
+        position: absolute;
+        inset: 0 0 -6px;
+        display: flex;
+        align-items: flex-end;
+        gap: clamp(4px, 0.7vw, 10px);
+        padding-inline: 12px;
+        -webkit-mask-image: linear-gradient(transparent, #000 85%);
+        mask-image: linear-gradient(transparent, #000 85%);
+      }
+      .foot-wave i {
+        flex: 1;
+        height: 100%;
+        border-radius: 99px 99px 0 0;
+        background: var(--green);
+        opacity: 0.5;
+        transform: scaleY(0.2);
+        transform-origin: 50% 100%;
+      }
+      .foot-word {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        font: 700 clamp(104px, 29vw, 460px) / 0.86 'Inter', system-ui, sans-serif;
+        letter-spacing: -0.05em;
+        user-select: none;
+      }
+      .foot-word span {
+        padding-inline: 0.03em;
+        background: linear-gradient(var(--text) 20%, #f1f2f52e 92%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        transform-origin: 50% 100%;
+        transition: transform 600ms cubic-bezier(0.34, 2, 0.64, 1);
+      }
+      .foot-word span:hover {
+        transform: translateY(-4%) scale(0.97, 1.06);
+      }
+      .foot-end.waiting .foot-word span {
+        opacity: 0;
+      }
+      @media (max-width: 860px) {
+        .foot-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .foot-about,
+        .foot-tools {
+          grid-column: 1 / -1;
+        }
+        .foot-tools {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .foot-end.in .foot-word span {
+          animation: foot-rise 950ms calc(var(--i) * 80ms) cubic-bezier(0.34, 1.45, 0.64, 1) backwards;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .foot-word span,
+        .foot-up .ic {
+          transition: none;
+        }
+      }
+      @keyframes foot-rise {
+        from {
+          opacity: 0;
+          transform: translateY(80%) scale(0.9, 1.3);
+        }
+      }
+      .orbit {
+        display: block;
+        width: min(100%, 520px);
+        margin-inline: auto;
+        overflow: visible;
+      }
+      .orbit-path {
+        fill: none;
+        stroke: #ffffff1a;
+        stroke-dasharray: 2 7;
+        stroke-linecap: round;
+      }
+      .orbit-hub {
+        fill: #101216cc;
+        stroke: #ffffff1f;
+      }
+      .orbit-mark > rect {
+        fill: var(--green);
+      }
+      .orbit-mark g {
+        fill: var(--green-ink);
+      }
+      .mate-dot {
+        fill: var(--c);
+      }
+      .mate-ring {
+        fill: #0b0c0f;
+        stroke: var(--green);
+        stroke-width: 2.5;
+        stroke-opacity: 0;
+      }
+      .mate-pulse,
+      .mate-beam {
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 2;
+        opacity: 0;
+      }
+      .mate-beam {
+        stroke-width: 3.5;
+        stroke-linecap: round;
+        stroke-dasharray: 3 7 12 7 5 9;
+      }
+      .mate-string {
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        opacity: 0.14;
+      }
+      .mate-ghost {
+        fill: var(--c);
+        opacity: 0;
+      }
+      .orbit-comet,
+      .orbit-ripple {
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 1.5;
+        opacity: 0;
+      }
+      .orbit-comet {
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-dasharray: 9 91;
+      }
+      .mate text {
+        fill: var(--green-ink);
+        font: 700 17px 'Inter', system-ui, sans-serif;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .orbit-spin {
+          animation: orbit-spin var(--t) linear infinite;
+        }
+        .orbit-upright {
+          animation: orbit-spin var(--t) linear infinite reverse;
+        }
+        .orbit-back {
+          animation-direction: reverse;
+        }
+        .orbit-back .orbit-upright {
+          animation-direction: normal;
+        }
+        .orbit-mark g rect {
+          animation: intro-bar 1900ms ease-in-out calc(var(--i) * -420ms) infinite alternate;
+        }
+        .mate-face {
+          animation: mate-pop 12s ease-in-out var(--d) infinite;
+        }
+        .mate-ring {
+          animation: mate-ring 12s linear var(--d) infinite;
+        }
+        .mate-beam {
+          animation:
+            mate-talk 12s linear var(--d) infinite,
+            mate-flow 560ms linear infinite;
+        }
+        .mate-dot {
+          animation: mate-lit 12s linear var(--d) infinite;
+        }
+        .orbit-comet {
+          opacity: 0.55;
+          animation: orbit-comet var(--t) linear infinite;
+        }
+        .orbit-comet.orbit-back {
+          animation-direction: reverse;
+        }
+        .orbit-core {
+          animation: core-beat 2s ease-in-out infinite;
+        }
+        .orbit-ripple {
+          animation: core-ripple 2s ease-out infinite;
+        }
+        .mate-pulse {
+          animation: mate-pulse 12s ease-out var(--d) infinite;
+        }
+      }
+      @keyframes orbit-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes mate-pop {
+        0%,
+        24%,
+        100% {
+          transform: scale(1);
+        }
+        2% {
+          transform: scale(1.26);
+        }
+        4% {
+          transform: scale(1.06);
+        }
+        6% {
+          transform: scale(1.17);
+        }
+        8% {
+          transform: scale(1.1);
+        }
+        10.5% {
+          transform: scale(1.2);
+        }
+        12% {
+          transform: scale(1.12);
+        }
+        14.5% {
+          transform: scale(1.18);
+        }
+        17% {
+          transform: scale(1.12);
+        }
+        19.5% {
+          transform: scale(0.94);
+        }
+        22% {
+          transform: scale(1.03);
+        }
+      }
+      @keyframes mate-lit {
+        0%,
+        21%,
+        100% {
+          fill-opacity: 0.68;
+        }
+        2%,
+        17% {
+          fill-opacity: 1;
+        }
+      }
+      @keyframes orbit-comet {
+        to {
+          stroke-dashoffset: -100;
+        }
+      }
+      @keyframes core-beat {
+        0%,
+        16%,
+        68%,
+        100% {
+          transform: scale(1);
+        }
+        26% {
+          transform: scale(1.1, 1.06);
+        }
+        37% {
+          transform: scale(0.96, 0.98);
+        }
+        50% {
+          transform: scale(1.02);
+        }
+      }
+      @keyframes core-ripple {
+        0%,
+        18% {
+          opacity: 0;
+          transform: scale(0.95);
+        }
+        24% {
+          opacity: 0.55;
+        }
+        85%,
+        100% {
+          opacity: 0;
+          transform: scale(1.6);
+        }
+      }
+      @keyframes mate-ring {
+        0%,
+        21%,
+        100% {
+          stroke-opacity: 0;
+        }
+        2%,
+        17% {
+          stroke-opacity: 1;
+        }
+      }
+      @keyframes mate-talk {
+        0%,
+        21%,
+        100% {
+          opacity: 0;
+        }
+        3%,
+        17% {
+          opacity: 0.9;
+        }
+      }
+      @keyframes mate-flow {
+        to {
+          stroke-dashoffset: -43;
+        }
+      }
+      @keyframes mate-pulse {
+        0%,
+        9% {
+          opacity: 0.6;
+          transform: scale(1.1);
+        }
+        8.9%,
+        18%,
+        100% {
+          opacity: 0;
+          transform: scale(1.9);
+        }
+      }
+      @keyframes intro-failsafe {
+        to {
+          visibility: hidden;
+        }
+      }
+      @keyframes intro-pop {
+        from {
+          opacity: 0;
+          transform: scale(0.4) rotate(-12deg);
+        }
+      }
+      @keyframes intro-bar {
+        0% {
+          y: 45px;
+          height: 10px;
+        }
+        22% {
+          y: 22px;
+          height: 56px;
+        }
+        42% {
+          y: 41px;
+          height: 18px;
+        }
+        62% {
+          y: 27px;
+          height: 46px;
+        }
+        80% {
+          y: 39px;
+          height: 22px;
+        }
+      }
+      @keyframes intro-ring {
+        from {
+          opacity: 0.5;
+          transform: scale(1);
+        }
+        to {
+          opacity: 0;
+          transform: scale(1.8);
+        }
+      }
+      @keyframes intro-line {
+        from {
+          background-size: 0 100%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .intro {
+          display: none;
+        }
+      }
+
+      /* Tablets and phones */
+      .menu-btn {
+        display: none;
+      }
+      @media (max-width: 1020px) {
+        .hero-grid {
+          gap: 36px;
+        }
+        .hero-copy {
+          margin-inline: auto;
+          text-align: center;
+        }
+        .hero-lead,
+        .hero-sign {
+          margin-inline: auto;
+        }
+        .hero-points,
+        .hero-actions {
+          justify-content: center;
+        }
+        .orbit {
+          width: min(100%, 460px);
+        }
+        .dl-buttons-2 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .downloads .dl-tag {
+          position: static;
+          order: -1;
+          align-self: flex-start;
+        }
+        .platform-note {
+          text-align: center;
+        }
+      }
+      @media (min-width: 561px) and (max-width: 860px) {
+        .ask-list {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          margin-inline: 0;
+          padding: 0;
+          overflow: visible;
+        }
+      }
+      @media (max-width: 760px) {
+        .menu-btn {
+          display: grid;
+          place-content: center;
+          gap: 6px;
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: #ffffff14;
+        }
+        .menu-btn i {
+          width: 16px;
+          height: 2px;
+          border-radius: 2px;
+          background: var(--text);
+          transition: transform 350ms cubic-bezier(0.34, 1.6, 0.64, 1);
+        }
+        .top.menu-open .menu-btn i:first-child {
+          transform: translateY(4px) rotate(45deg);
+        }
+        .top.menu-open .menu-btn i:last-child {
+          transform: translateY(-4px) rotate(-45deg);
+        }
+        .top.menu-open .nav {
+          position: absolute;
+          top: calc(100% + 10px);
+          inset-inline: 12px;
+          display: grid;
+          margin: 0;
+          padding: 10px;
+          border: 1px solid var(--g-line-hi);
+          border-radius: 22px;
+          background: #121418;
+          box-shadow: 0 24px 48px -12px #000000d0;
+        }
+        .top.menu-open.scrolled .nav {
+          inset-inline: 0;
+        }
+        .nav a {
+          padding: 12px 16px;
+          border-radius: 14px;
+          font-size: 16px;
+        }
+        .nav a[aria-current] {
+          background: #b5f36914;
+          color: var(--green);
+        }
+        .nav-line {
+          display: none;
+        }
+        .why .why-6 {
+          gap: 22px;
+        }
+        .viz {
+          height: 160px;
+        }
+        .viz:has(.viz-voice) {
+          height: 120px;
+        }
+        .viz-update {
+          height: auto;
+        }
+        .foot-cta {
+          padding: 24px 0 64px;
+        }
+        .foot-word {
+          font-size: 32vw;
+        }
+      }
+      @media (max-width: 560px) {
+        .ask-list {
+          -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent);
+        }
+        .ask-q,
+        .ask-a {
+          max-width: 94%;
+        }
+      }
+      @media (max-width: 480px) {
+        html[lang='en'] .hero h1 {
+          font-size: 9.4vw;
+        }
+        .downloads .viz {
+          height: 220px;
+        }
+        .dl-guide {
+          gap: 12px;
+        }
+        .dl-guide h4 {
+          margin-bottom: 4px;
+          font-size: 20px;
+        }
+        .steps li {
+          padding-block-end: 12px;
+          padding-inline-start: 42px;
+        }
+      }
+      @media (max-width: 400px) {
+        .top .btn-primary {
+          display: none;
+        }
+      }
+      @media (hover: none) {
+        .why .card::after,
+        .downloads .dl-card::after {
+          display: none;
+        }
+      }
+      @media (pointer: coarse) {
+        .top .lang,
+        .top .btn-small,
+        .foot .lang {
+          min-height: 40px;
+        }
+        .foot-col {
+          gap: 0;
+        }
+        .foot-col a,
+        .foot-up,
+        .dl-alts a {
+          min-height: 40px;
+          padding-block: 6px;
+        }
+        .dl-alts {
+          gap: 0 20px;
+        }
+        .dl-more summary {
+          position: relative;
+        }
+        .dl-more summary::after {
+          content: '';
+          position: absolute;
+          inset: -14px 0;
+        }
+        .copy {
+          width: 40px;
+          height: 40px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .top.menu-open .nav {
+          transform-origin: 50% 0;
+          animation: menu-in 380ms cubic-bezier(0.34, 1.4, 0.64, 1);
+        }
+      }
+      @keyframes menu-in {
+        from {
+          opacity: 0;
+          transform: translateY(-12px) scale(0.95);
+        }
+      }
+    </style>
     <script>
       // Pick the language before first paint so an English visitor never sees the Persian layout flash.
       ;(function () {
@@ -35,9 +2392,24 @@
         }
       })()
     </script>
-    <script src="assets/site.js?v=20270101b" defer></script>
+    <script src="assets/site.js?v=20270102a" defer></script>
   </head>
   <body>
+    <div class="intro" id="intro" aria-hidden="true">
+      <div class="intro-bg"></div>
+      <i class="intro-ring"></i>
+      <i class="intro-line"></i>
+      <svg class="intro-mark" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="23.4375" />
+        <g>
+          <rect x="22" y="21" width="10" height="58" rx="5" style="--i: 0; --y: 21px; --h: 58px" />
+          <rect x="37" y="33" width="10" height="34" rx="5" style="--i: 1; --y: 33px; --h: 34px" />
+          <rect x="52" y="26" width="10" height="48" rx="5" style="--i: 2; --y: 26px; --h: 48px" />
+          <rect x="67" y="38" width="10" height="24" rx="5" style="--i: 3; --y: 38px; --h: 24px" />
+        </g>
+      </svg>
+    </div>
+
     <svg class="sprite" aria-hidden="true">
       <symbol id="i-download" viewBox="0 0 24 24">
         <path d="M12 15V3" />
@@ -84,6 +2456,10 @@
           d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
         />
         <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect width="18" height="11" x="3" y="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
       </symbol>
       <symbol id="i-monitor" viewBox="0 0 24 24">
         <rect width="20" height="14" x="2" y="3" rx="2" />
@@ -150,16 +2526,28 @@
           </svg>
           <span>Lucid</span>
         </a>
-        <nav class="nav" aria-label="بخش‌ها" data-i18n-attr="aria-label=nav.label">
+        <nav class="nav" id="nav" aria-label="بخش‌ها" data-i18n-attr="aria-label=nav.label">
+          <a href="#privacy" data-i18n="nav.privacy">حریم خصوصی</a>
           <a href="#features" data-i18n="nav.features">امکانات</a>
           <a href="#download" data-i18n="nav.download">دانلود</a>
           <a href="#faq" data-i18n="nav.faq">سوال‌ها</a>
+          <i class="nav-line" aria-hidden="true"></i>
         </nav>
         <div class="top-actions">
           <button class="lang" type="button" data-lang-toggle lang="en" aria-label="Switch to English">
             English
           </button>
           <a class="btn btn-small btn-primary" href="#download" data-i18n="nav.cta">دانلود</a>
+          <button
+            class="menu-btn"
+            type="button"
+            aria-controls="nav"
+            aria-expanded="false"
+            aria-label="منو"
+            data-i18n-attr="aria-label=nav.menu"
+          >
+            <i></i><i></i>
+          </button>
         </div>
       </div>
     </header>
@@ -169,260 +2557,373 @@
         <div class="wrap hero-grid">
           <div class="hero-copy">
             <h1>
-              <span data-i18n="hero.title">خونه‌ی جدید اسکواد برای</span>
-              <span class="rotator" id="hero-rotator">شب‌های رنکد</span>
+              <span data-i18n="hero.title"><b class="hero-name">لوسید</b> یعنی</span>
+              <span class="rotator" id="hero-rotator">صدای شفاف</span>
+              <svg class="hero-sign" viewBox="0 0 240 24" aria-hidden="true">
+                <g class="on">
+                  <path pathLength="100" d="M4 12L12 4L20 20L28 3L36 21L44 6L52 18L60 12C75 0 85 0 100 12S125 24 140 12S165 0 180 12S210 18 236 12" />
+                </g>
+                <g><path pathLength="100" d="M4 12C24 -2 44 -2 64 12S104 26 124 12S164 -2 184 12S220 22 236 12" /></g>
+                <g>
+                  <path pathLength="100" d="M12 12H228" />
+                  <circle cx="10" cy="12" r="6" />
+                  <circle cx="230" cy="12" r="6" />
+                </g>
+                <g class="sign-dots">
+                  <circle cx="10" cy="14" r="5" />
+                  <circle cx="30" cy="14" r="5" />
+                  <circle cx="50" cy="14" r="5" />
+                </g>
+                <g>
+                  <path pathLength="100" d="M4 12H94M146 12H236" />
+                  <path pathLength="100" d="M120 1C125 4 130 5 134 5V13C134 19 127 22 120 24C113 22 106 19 106 13V5C110 5 115 4 120 1Z" />
+                </g>
+              </svg>
             </h1>
             <p class="hero-lead" data-i18n="hero.lead">
-              صدای کیبورد مکانیکی، فن کیس و شلوغی اتاق دیگه وسط کلاچ به تیمت نمی‌رسه! لوسید ویس کریستالی،
-              استریم جوین‌شدنی با پنجره جداگانه و صدای مستقل، پینگ پایدار و چت سریع رو توی یه برنامه فوق‌سبک
-              جمع کرده که حتی یه فریم از بازیت کم نمی‌کنه.
+              هم‌تیمی‌هایتان را واضح بشنوید، بازی‌شان را زنده ببینید و هماهنگ بمانید.
             </p>
+            <ul class="hero-points">
+              <li>
+                <svg class="ic" aria-hidden="true"><use href="#i-mic" /></svg>
+                <span data-i18n="hero.p1">حذف نویز هوشمند</span>
+              </li>
+              <li>
+                <svg class="ic" aria-hidden="true"><use href="#i-share" /></svg>
+                <span data-i18n="hero.p2">استریم در پنجره‌ی جدا</span>
+              </li>
+              <li>
+                <svg class="ic" aria-hidden="true"><use href="#i-route" /></svg>
+                <span data-i18n="hero.p3">اتصال کم‌پینگ</span>
+              </li>
+              <li>
+                <svg class="ic" aria-hidden="true"><use href="#i-lock" /></svg>
+                <span data-i18n="hero.p4">ارتباط رمزنگاری‌شده</span>
+              </li>
+            </ul>
             <div class="hero-actions">
               <a
                 class="btn btn-primary btn-large"
                 id="hero-cta"
-                href="/download/windows"
+                href="#download"
               >
                 <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>
-                <span id="hero-cta-label">لوسید رو بگیر</span>
+                <span data-i18n="hero.cta">دانلود برای لینوکس و ویندوز</span>
               </a>
-              <a class="btn btn-ghost btn-large" href="#download" id="hero-alt">لینوکس و نسخه‌های دیگر</a>
             </div>
-            <p class="hero-meta" id="hero-meta" aria-live="polite"></p>
           </div>
 
           <div class="stage" aria-hidden="true">
-            <div class="win" dir="ltr">
-              <div class="win-bar">
-                <span class="win-dots"><i></i><i></i><i></i></span>
-                <span class="win-title">Lucid</span>
-                <span class="win-ping"><b></b>28 ms</span>
+            <svg class="orbit" viewBox="0 0 500 500">
+              <defs>
+                <radialGradient id="orbit-glow">
+                  <stop offset="0" stop-color="#b5f369" stop-opacity="0.26" />
+                  <stop offset="1" stop-color="#b5f369" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="mate-gloss" cx="0.35" cy="0.22" r="0.85">
+                  <stop offset="0" stop-color="#fff" stop-opacity="0.5" />
+                  <stop offset="0.45" stop-color="#fff" stop-opacity="0" />
+                  <stop offset="1" stop-color="#000" stop-opacity="0.28" />
+                </radialGradient>
+              </defs>
+              <g transform="translate(250 250)">
+                <circle class="orbit-glow" r="190" fill="url(#orbit-glow)" />
+                <g class="orbit-lane">
+                  <circle class="orbit-path" r="205" />
+                  <circle class="orbit-comet" r="205" pathLength="100" style="--t: 11s" />
+                </g>
+                <g class="orbit-lane">
+                  <circle class="orbit-path" r="132" />
+                  <circle class="orbit-comet orbit-back" r="132" pathLength="100" style="--t: 8s" />
+                </g>
+                <circle class="orbit-ripple" r="82" />
+                <circle class="orbit-hub" r="82" />
+
+                <g class="orbit-spin" style="--t: 80s">
+                  <g transform="rotate(20)">
+                    <g class="mate" style="--c: #e58c5a; --d: -12s">
+                      <path class="mate-string" d="M0 -168V-88" /><path class="mate-beam" d="M0 -168V-88" />
+                      <g transform="translate(0 -205) rotate(-20)">
+                        <g class="orbit-upright">
+                          <circle class="mate-pulse" r="25" />
+                          <g class="mate-face"><circle class="mate-ring" r="30" /><circle class="mate-dot" r="25" /><circle r="25" fill="url(#mate-gloss)" /><text>S</text></g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <g transform="rotate(110)">
+                    <g class="mate" style="--c: #6aa8e8; --d: -4s">
+                      <path class="mate-string" d="M0 -168V-88" /><path class="mate-beam" d="M0 -168V-88" />
+                      <g transform="translate(0 -205) rotate(-110)">
+                        <g class="orbit-upright">
+                          <circle class="mate-pulse" r="25" />
+                          <g class="mate-face"><circle class="mate-ring" r="30" /><circle class="mate-dot" r="25" /><circle r="25" fill="url(#mate-gloss)" /><text>A</text></g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <g transform="rotate(200)">
+                    <g class="mate" style="--c: #5cc8a8; --d: -8s">
+                      <path class="mate-string" d="M0 -168V-88" /><path class="mate-beam" d="M0 -168V-88" />
+                      <g transform="translate(0 -205) rotate(-200)">
+                        <g class="orbit-upright">
+                          <circle class="mate-pulse" r="25" />
+                          <g class="mate-face"><circle class="mate-ring" r="30" /><circle class="mate-dot" r="25" /><circle r="25" fill="url(#mate-gloss)" /><text>N</text></g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <g transform="rotate(290)">
+                    <g class="mate" style="--c: #c48de0; --d: -2s">
+                      <path class="mate-string" d="M0 -168V-88" /><path class="mate-beam" d="M0 -168V-88" />
+                      <g transform="translate(0 -205) rotate(-290)">
+                        <g class="orbit-upright">
+                          <circle class="mate-pulse" r="25" />
+                          <g class="mate-face"><circle class="mate-ring" r="30" /><circle class="mate-dot" r="25" /><circle r="25" fill="url(#mate-gloss)" /><text>M</text></g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+
+                <g class="orbit-spin orbit-back" style="--t: 40s">
+                  <g transform="rotate(65)">
+                    <g class="mate" style="--c: #e6c07b; --d: -10s">
+                      <path class="mate-beam" d="M0 -102V-88" /><circle class="mate-ghost" cx="26" cy="-129" r="14" /><circle class="mate-ghost" cx="14" cy="-131" r="18" />
+                      <g transform="translate(0 -132) rotate(-65)">
+                        <g class="orbit-upright">
+                          <circle class="mate-pulse" r="20" />
+                          <g class="mate-face"><circle class="mate-ring" r="25" /><circle class="mate-dot" r="20" /><circle r="20" fill="url(#mate-gloss)" /><text>K</text></g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <g transform="rotate(245)">
+                    <g class="mate" style="--c: #f08fa6; --d: -6s">
+                      <path class="mate-beam" d="M0 -102V-88" /><circle class="mate-ghost" cx="26" cy="-129" r="14" /><circle class="mate-ghost" cx="14" cy="-131" r="18" />
+                      <g transform="translate(0 -132) rotate(-245)">
+                        <g class="orbit-upright">
+                          <circle class="mate-pulse" r="20" />
+                          <g class="mate-face"><circle class="mate-ring" r="25" /><circle class="mate-dot" r="20" /><circle r="20" fill="url(#mate-gloss)" /><text>R</text></g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+
+                <g class="orbit-enter">
+                  <g class="orbit-core">
+                    <svg class="orbit-mark" x="-50" y="-50" width="100" height="100" viewBox="0 0 100 100">
+                      <rect width="100" height="100" rx="23.4375" />
+                      <g>
+                        <rect x="22" y="21" width="10" height="58" rx="5" style="--i: 0" />
+                        <rect x="37" y="33" width="10" height="34" rx="5" style="--i: 1" />
+                        <rect x="52" y="26" width="10" height="48" rx="5" style="--i: 2" />
+                        <rect x="67" y="38" width="10" height="24" rx="5" style="--i: 3" />
+                      </g>
+                    </svg>
+                  </g>
+                </g>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="privacy" aria-labelledby="privacy-title">
+        <div class="wrap">
+          <div class="section-head dl-intro">
+            <h2 id="privacy-title" data-i18n="sec.title">حریم خصوصی شما مهم است</h2>
+            <p data-i18n="sec.lead">پیام، صدا و استریم شما رمزنگاری‌شده جابه‌جا می‌شود.</p>
+          </div>
+
+          <div class="vault">
+            <div class="vault-flow" aria-hidden="true">
+              <div class="vault-end">
+                <svg class="ic"><use href="#i-monitor" /></svg>
+                <strong data-i18n="sec.you">شما</strong>
+                <span data-i18n="sec.message">ساعت ۹ آماده باشید</span>
               </div>
-              <div class="win-body">
-                <div class="rail">
-                  <div class="rail-server">Clutch Club</div>
-                  <div class="rail-item">
-                    <svg class="ic"><use href="#i-hash" /></svg>lobby
-                  </div>
-                  <div class="rail-item">
-                    <svg class="ic"><use href="#i-hash" /></svg>highlights
-                  </div>
-                  <div class="rail-item rail-active">
-                    <svg class="ic"><use href="#i-volume" /></svg>Ranked
-                  </div>
-                  <ul class="rail-people">
-                    <li class="talking">
-                      <span class="av" style="--c: #e58c5a">S</span
-                      ><span data-i18n="demo.p1">SniperWolf</span>
-                      <svg class="wave live" viewBox="12 12 76 76">
-                        <rect x="22" y="33" width="10" height="34" rx="5" />
-                        <rect x="37" y="33" width="10" height="34" rx="5" />
-                        <rect x="52" y="33" width="10" height="34" rx="5" />
-                        <rect x="67" y="33" width="10" height="34" rx="5" />
-                      </svg>
-                    </li>
-                    <li>
-                      <span class="av" style="--c: #6aa8e8">A</span><span data-i18n="demo.p2">AceHunter</span>
-                      <svg class="wave" viewBox="12 12 76 76">
-                        <rect x="22" y="21" width="10" height="58" rx="5" />
-                        <rect x="37" y="33" width="10" height="34" rx="5" />
-                        <rect x="52" y="26" width="10" height="48" rx="5" />
-                        <rect x="67" y="38" width="10" height="24" rx="5" />
-                      </svg>
-                    </li>
-                    <li class="talking">
-                      <span class="av" style="--c: #5cc8a8">N</span><span data-i18n="demo.p3">NovaBlade</span>
-                      <svg class="wave live" viewBox="12 12 76 76">
-                        <rect x="22" y="33" width="10" height="34" rx="5" />
-                        <rect x="37" y="33" width="10" height="34" rx="5" />
-                        <rect x="52" y="33" width="10" height="34" rx="5" />
-                        <rect x="67" y="33" width="10" height="34" rx="5" />
-                      </svg>
-                    </li>
-                    <li class="muted">
-                      <span class="av" style="--c: #c48de0">M</span><span data-i18n="demo.p4">MidnightX</span>
-                      <svg class="wave" viewBox="12 12 76 76">
-                        <rect x="22" y="45" width="10" height="10" rx="5" />
-                        <rect x="37" y="45" width="10" height="10" rx="5" />
-                        <rect x="52" y="45" width="10" height="10" rx="5" />
-                        <rect x="67" y="45" width="10" height="10" rx="5" />
-                      </svg>
-                    </li>
-                  </ul>
+              <div class="vault-line">
+                <span class="plain" data-i18n="sec.message">ساعت ۹ آماده باشید</span>
+                <code class="cipher"><bdi dir="ltr">7f3a 9c1e b2d8</bdi></code>
+                <i class="vault-burst"></i>
+                <div class="vault-shield">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <path class="shackle" d="M7 14V7a5 5 0 0 1 10 0v7" />
+                    <rect class="lock-body" width="18" height="11" x="3" y="11" rx="2" />
+                  </svg>
                 </div>
-                <div class="screen">
-                  <div class="shared">
-                    <div class="shared-head"><span></span><span></span><span></span></div>
-                    <div class="code">
-                      <i style="--w: 38%; --k: var(--syn-a)"></i>
-                      <i style="--w: 62%; --k: var(--syn-b); --x: 1"></i>
-                      <i style="--w: 48%; --k: var(--syn-c); --x: 1"></i>
-                      <i style="--w: 30%; --k: var(--syn-d); --x: 2"></i>
-                      <i style="--w: 55%; --k: var(--syn-b); --x: 2"></i>
-                      <i style="--w: 22%; --k: var(--syn-a); --x: 1"></i>
-                      <i style="--w: 44%; --k: var(--syn-c)"></i>
-                      <i style="--w: 66%; --k: var(--syn-b); --x: 1"></i>
-                      <i style="--w: 36%; --k: var(--syn-d); --x: 1"></i>
-                    </div>
-                    <span class="overlay">LIVE · Pop-out · 60 FPS</span>
-                    <span class="sharer"><span class="av" style="--c: #5cc8a8">N</span>Sharp HD</span>
-                  </div>
-                  <div class="dock">
-                    <span
-                      ><svg class="ic"><use href="#i-mic" /></svg
-                    ></span>
-                    <span
-                      ><svg class="ic"><use href="#i-camera" /></svg
-                    ></span>
-                    <span class="on"
-                      ><svg class="ic"><use href="#i-share" /></svg
-                    ></span>
-                    <span class="leave"
-                      ><svg class="ic"><use href="#i-phone-off" /></svg
-                    ></span>
-                  </div>
-                </div>
+              </div>
+              <div class="vault-end vault-to">
+                <svg class="ic"><use href="#i-users" /></svg>
+                <strong data-i18n="sec.server">سرور خصوصی تیم</strong>
+                <span data-i18n="sec.message">ساعت ۹ آماده باشید</span>
               </div>
             </div>
-          </div>
+
+            <ul class="vault-points">
+              <li>
+                <svg class="ic" aria-hidden="true"><use href="#i-lock" /></svg>
+                <h3 data-i18n="sec.p1">رمزنگاری در مسیر</h3>
+                <p data-i18n="sec.p1b">
+                  ارتباط با سرور با <bdi>TLS Pinning</bdi> و صدا و استریم با <bdi>WebRTC</bdi> رمزنگاری می‌شود.
+                </p>
+              </li>
+              <li>
+                <svg class="ic" aria-hidden="true"><use href="#i-shield" /></svg>
+                <h3 data-i18n="sec.p2">بدون ایمیل و شماره تلفن</h3>
+                <p data-i18n="sec.p2b">برای ساخت حساب، اطلاعات تماس از شما خواسته نمی‌شود.</p>
+              </li>
+              <li>
+                <svg class="ic" aria-hidden="true"><use href="#i-monitor" /></svg>
+                <h3 data-i18n="sec.p3">پردازش روی سیستم خودتان</h3>
+                <p data-i18n="sec.p3b">حذف نویز و تشخیص بازی روی سیستم خود شما انجام می‌شود.</p>
+              </li>
+            </ul>          </div>
         </div>
       </section>
 
       <section class="section" id="features" aria-labelledby="features-title">
         <div class="wrap">
           <div class="section-head">
-            <h2 id="features-title" data-i18n="features.title">چرا گیمرها عاشق لوسید می‌شن؟</h2>
-            <p data-i18n="features.lead">
-              با همون حساب عادی، همه‌ی ابزارهای اصلی یه اسکواد سرحال از لحظه اول آماده‌ست — بدون تبلیغ، بدون
-              افت FPS و با نقش‌های ویژه اختیاری برای امکانات پیشرفته‌تر.
-            </p>
+            <h2 id="features-title" data-i18n="features.title">چرا لوسید؟</h2>
+            <p data-i18n="features.lead">ابزارهای اصلی ارتباط تیمی، با همان حساب عادی و بدون تبلیغ.</p>
           </div>
 
-          <div class="bento">
-            <article class="card card-wide">
-              <div class="card-icon">
-                <svg class="ic"><use href="#i-mic" /></svg>
+          <div class="why">
+            <article class="card why-4">
+              <div class="viz" dir="ltr" aria-hidden="true">
+                <svg class="viz-voice" viewBox="0 0 560 170">
+                  <path class="noise" d="M20 67V103M40 39V131M60 61V109M80 27V143M100 71V99M120 35V135M140 55V115M160 23V147M180 65V105M200 41V129M220 57V113" />
+                  <path class="noise alt" d="M30 47V123M50 73V97M70 33V137M90 59V111M110 25V145M130 69V101M150 43V127M170 31V139M190 75V95M210 51V119M230 65V105" />
+                  <path class="clean" d="M330 79V91M350 67V103M370 51V119M390 39V131M410 45V125M430 61V109M450 73V97M470 65V105M490 53V117M510 63V107M530 77V93" />
+                  <path class="clean alt" d="M340 75V95M360 59V111M380 43V127M400 39V131M420 53V117M440 69V101M460 71V99M480 57V113M500 55V115M520 71V99M540 80V90" />
+                  <circle class="gate-pulse" cx="280" cy="85" r="30" />
+                  <circle class="gate" cx="280" cy="85" r="30" />
+                  <svg class="ic gate-ic" x="268" y="73" width="24" height="24"><use href="#i-mic" /></svg>
+                </svg>
               </div>
-              <h3 data-i18n="f.voice.title">صدای کریستالی وسط فایت + میکسر کامل صدا</h3>
+              <h3 data-i18n="f.voice.title">صدای شما، بدون نویز اطراف</h3>
               <p data-i18n="f.voice.body">
-                حذف نویز هوشمند و اکولایزر آستانه میکروفون (Mic Threshold) همین‌جا روی سیستم خودت صدای کیبورد
-                و فن کیس رو می‌گیره. تازه می‌تونی صدای هر رفیق رو تا ۲۰۰٪ ببری بالا و ولوم اینترنس، ساوندبورد،
-                کال و پیام‌ها رو جداگانه تنظیم کنی!
+                حذف نویز هوشمند روی سیستم خودتان انجام می‌شود و صدای کیبورد و فن را پیش از ارسال می‌گیرد.
               </p>
-              <div class="card-foot">
-                <table class="presets specs">
-                  <tbody data-digits>
-                    <tr>
-                      <th data-i18n="spec.bitrate">اکولایزر میکروفون</th>
-                      <td data-i18n="spec.bitrateVal">Mic Threshold + AEC</td>
-                    </tr>
-                    <tr>
-                      <th data-i18n="spec.volume">ولوم هر هم‌تیمی</th>
-                      <td dir="ltr">0–200%</td>
-                    </tr>
-                    <tr>
-                      <th data-i18n="spec.mixer">میکسر امکانات</th>
-                      <td data-i18n="spec.ptt">اینترنس، ساوندبورد و اعلان‌ها</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div class="filters" dir="ltr" aria-hidden="true">
-                  <span>Off</span><span>System</span><span class="sel">RNNoise</span><span>GTCRN</span
-                  ><span>DFN3</span>
+            </article>
+
+            <article class="card why-2">
+              <div class="viz viz-mixer" dir="ltr" aria-hidden="true">
+                <div style="--c: #e58c5a; --a: 42%; --b: 86%; --d: 0s"><b>S</b><i><u></u></i></div>
+                <div style="--c: #6aa8e8; --a: 74%; --b: 30%; --d: -1.4s"><b>A</b><i><u></u></i></div>
+                <div style="--c: #5cc8a8; --a: 28%; --b: 62%; --d: -2.8s"><b>N</b><i><u></u></i></div>
+              </div>
+              <h3 data-i18n="f.mixer.title">تنظیم صدای هر نفر</h3>
+              <p data-i18n="f.mixer.body">
+                صدای هر هم‌تیمی تا ۲۰۰٪ قابل تنظیم است؛ ساوندبورد و اعلان‌ها هم ولوم جدا دارند.
+              </p>
+            </article>
+
+            <article class="card why-3">
+              <div class="viz" dir="ltr" aria-hidden="true">
+                <svg class="viz-stream" viewBox="0 0 400 170">
+                  <rect class="pane" x="40" y="18" width="220" height="134" rx="12" />
+                  <path class="pane-line" d="M40 42H260" />
+                  <rect class="slot" x="96" y="56" width="148" height="82" rx="8" />
+                  <path class="rows" d="M54 62H80M54 78H74M54 94H82M54 110H72" />
+                  <g class="popout">
+                    <rect class="pop-pane" x="96" y="56" width="148" height="82" rx="8" />
+                    <path class="hill" d="M104 130L140 92L164 114L188 84L236 130Z" />
+                    <circle class="sun" cx="124" cy="76" r="7" />
+                  </g>
+                </svg>
+              </div>
+              <h3 data-i18n="f.share.title">استریم در پنجره‌ی جدا</h3>
+              <p data-i18n="f.share.body">
+                هر زمان خواستید وارد استریم شوید، آن را به مانیتور دوم ببرید و صدایش را جدا از میکروفون تنظیم کنید.
+              </p>
+            </article>
+
+            <article class="card why-3">
+              <div class="viz viz-chat" aria-hidden="true">
+                <span style="--d: 0s" data-i18n="viz.chat1">یک راند دیگر؟</span>
+                <span class="mine" style="--d: 0.7s" data-i18n="viz.chat2">آماده‌ام</span>
+                <span style="--d: 1.4s" data-i18n="viz.chat3">پس شروع کنیم</span>
+              </div>
+              <h3 data-i18n="f.chat.title">چت سریع و مرتب</h3>
+              <p data-i18n="f.chat.body">
+                پاسخ، ری‌اکشن، پین و ویرایش با یک راست‌کلیک؛ همراه با ارسال فایل، اسکرین‌شات و کلیپ.
+              </p>
+            </article>
+
+            <article class="card why-2">
+              <div class="viz" dir="ltr" aria-hidden="true">
+                <svg class="viz-route" viewBox="0 0 300 170">
+                  <path class="lane" d="M40 85C90 10 210 10 260 85" />
+                  <path class="lane" d="M40 85C90 160 210 160 260 85" />
+                  <path class="lane best" d="M40 85C110 60 190 110 260 85" />
+                  <path class="packet" pathLength="100" d="M40 85C110 60 190 110 260 85" />
+                  <circle class="node" cx="40" cy="85" r="13" />
+                  <circle class="node" cx="260" cy="85" r="13" />
+                  <circle class="node-dot" cx="40" cy="85" r="5" />
+                  <circle class="node-dot" cx="260" cy="85" r="5" />
+                </svg>
+              </div>
+              <h3 data-i18n="f.route.title">پایدارترین مسیر اتصال</h3>
+              <p data-i18n="f.route.body">
+                پیش از ورود، مسیرها بررسی می‌شوند و کم‌پینگ‌ترین مسیر پایدار انتخاب می‌شود؛ با VPN یا بدون آن.
+              </p>
+            </article>
+
+            <article class="card why-2">
+              <div class="viz viz-server" dir="ltr" aria-hidden="true">
+                <div class="crew">
+                  <b style="--c: #e58c5a; --d: 0s">S</b><b style="--c: #6aa8e8; --d: 0.15s">A</b
+                  ><b style="--c: #5cc8a8; --d: 0.3s">N</b><b style="--c: #c48de0; --d: 0.45s">M</b
+                  ><b class="add" style="--d: 0.6s">+</b>
+                </div>
+                <div class="roles"><span>Plus</span><span>Pro</span><span>VIP</span></div>
+              </div>
+              <h3 data-i18n="f.servers.title">سرور خصوصی تیم شما</h3>
+              <p data-i18n="f.servers.body">
+                کانال‌های متنی و صوتی بسازید و هم‌تیمی‌ها را با کد دعوت اضافه کنید. نقش‌های ویژه اختیاری‌اند.
+              </p>
+            </article>
+
+            <article class="card why-2">
+              <div class="viz viz-play" aria-hidden="true">
+                <div class="play-card">
+                  <b style="--c: #e6c07b">K</b>
+                  <div>
+                    <span data-i18n="viz.playing">در حال بازی</span>
+                    <i></i>
+                  </div>
+                  <svg class="play-bars" viewBox="12 12 76 76">
+                    <rect x="22" y="21" width="10" height="58" rx="5" style="--i: 0" />
+                    <rect x="37" y="33" width="10" height="34" rx="5" style="--i: 1" />
+                    <rect x="52" y="26" width="10" height="48" rx="5" style="--i: 2" />
+                    <rect x="67" y="38" width="10" height="24" rx="5" style="--i: 3" />
+                  </svg>
                 </div>
               </div>
-            </article>
-
-            <article class="card card-wide">
-              <div class="card-icon">
-                <svg class="ic"><use href="#i-share" /></svg>
-              </div>
-              <h3 data-i18n="f.share.title">استریم جوین‌شدنی، پنجره جداگانه و صدای مستقل</h3>
-              <p data-i18n="f.share.body">
-                هر وقت خواستی روی استریم رفیقت جوین شو یا خارج شو تا اینترنت و سیستمت الکی درگیر نشه. صدای
-                استریم رو کاملاً جدا از میکروفونش میوت یا کم‌وزیاد کن و با دکمه Open in another window استریم
-                رو بنداز روی مانیتور دوم با هر اندازه‌ای که دوست داری!
-              </p>
-              <table class="presets" dir="ltr">
-                <tbody data-digits>
-                  <tr>
-                    <th>Watch / Leave</th>
-                    <td data-i18n="st.join">جوین و خروج اختیاری</td>
-                    <td>0–200%</td>
-                    <td data-i18n="st.audio">صدای مستقل استریم</td>
-                  </tr>
-                  <tr>
-                    <th>Pop-out Window</th>
-                    <td data-i18n="st.pop">پنجره جداگانه</td>
-                    <td data-i18n="st.resize">سایز دلخواه</td>
-                    <td data-i18n="st.mon">عالی برای مانیتور دوم</td>
-                  </tr>
-                  <tr>
-                    <th>Sharp HD</th>
-                    <td>720p–1080p</td>
-                    <td>30–60 FPS</td>
-                    <td data-i18n="st.hud">آمار زنده FPS و بیت‌ریت</td>
-                  </tr>
-                </tbody>
-              </table>
-            </article>
-
-            <article class="card">
-              <div class="card-icon">
-                <svg class="ic"><use href="#i-message" /></svg>
-              </div>
-              <h3 data-i18n="f.chat.title">چت سریع با منوی راست‌کلیک و کلیپ</h3>
-              <p data-i18n="f.chat.body">
-                کانال و پی‌وی سریع با منوی راست‌کلیک روی پیام‌ها و چت (ری‌اکشن سریع، ریپلای، کپی، پین، ادیت،
-                میوت کانال و ارسال فایل). اسکرین‌شات و کلیپ‌هات رو بفرست و بدون لگ با اسکوادت هماهنگ شو.
-              </p>
-            </article>
-
-            <article class="card">
-              <div class="card-icon">
-                <svg class="ic"><use href="#i-route" /></svg>
-              </div>
-              <h3 data-i18n="f.route.title">پینگ پایین و ضد‌اختلال، با VPN یا بدونش</h3>
-              <p data-i18n="f.route.body">
-                قبل از ورود، مسیر مستقیم و گیت‌وی‌های رله تاییدشده تست می‌شن و کم‌پینگ‌ترین مسیر پایدار انتخاب
-                می‌شه؛ تماس وسط بازی تمام‌صفحه زنده می‌مونه و با عوض شدن مسیر هم قطع نمی‌شه.
-              </p>
-            </article>
-
-            <article class="card">
-              <div class="card-icon">
-                <svg class="ic"><use href="#i-palette" /></svg>
-              </div>
-              <h3 data-i18n="f.profile.title">هویت گیمری، تشخیص بازی و Lucid Dock</h3>
+              <h3 data-i18n="f.profile.title">نمایش بازی در حال اجرا</h3>
               <p data-i18n="f.profile.body">
-                بازی در حال اجرات (Steam، Epic، GOG و بازی‌های لینوکس) به‌صورت کاملاً محلی نمایش داده می‌شه.
-                پروفایل شخصی، سایز فونت و UI دلخواه، داک مدرن با Status Line زنده و کلی ساوندبورد باحال برای
-                دورهمی‌ها!
+                بازی‌های Steam، Epic، GOG و لینوکس روی سیستم خودتان شناسایی و در پروفایل شما نمایش داده می‌شوند.
               </p>
             </article>
 
-            <article class="card card-half">
-              <div class="card-icon">
-                <svg class="ic"><use href="#i-users" /></svg>
+            <article class="card why-6">
+              <div>
+                <h3 data-i18n="f.updates.title">به‌روزرسانی خودکار و امضاشده</h3>
+                <p data-i18n="f.updates.body">
+                  هر نسخه پیش از نصب با <bdi>Ed25519</bdi> و <bdi>SHA-256</bdi> بررسی می‌شود؛ در ویندوز و لینوکس.
+                </p>
               </div>
-              <h3 data-i18n="f.servers.title">سرور خصوصی برای اکیپت + نقش‌های متحرک</h3>
-              <p data-i18n="f.servers.body">
-                سرور اختصاصی خودت رو با کانال‌های متنی و ویس بساز و رفقات رو با کد دعوت بیار تو. حساب عادی همه
-                امکانات کلیدی رو داره و نقش‌های ویژه (مثل Plus، Pro و VIP) بج‌های متحرک و امکانات اضافه رو باز
-                می‌کنن.
-              </p>
-            </article>
-
-            <article class="card card-half">
-              <div class="card-icon">
-                <svg class="ic"><use href="#i-shield" /></svg>
+              <div class="viz viz-update" aria-hidden="true">
+                <i><u></u></i>
+                <svg viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="21" />
+                  <path pathLength="100" d="M15 24.5L21.5 31L33.5 18" />
+                </svg>
               </div>
-              <h3 data-i18n="f.updates.title">آپدیت خودکار امضاشده روی ویندوز و لینوکس</h3>
-              <p data-i18n="f.updates.body">
-                ارتباط مستقیم با <bdi>TLS Pinning</bdi> و آپدیت‌های خودکار امضاشده با <bdi>Ed25519</bdi> و
-                چک‌سام <bdi>SHA-256</bdi> برای هر دو سیستم‌عامل ویندوز و لینوکس — روی ویندوز فقط تغییرات
-                کم‌حجم دانلود می‌شه و روی لینوکس هم مستقیم از سرور لوسید و گیت‌هاب آپدیت می‌شه.
-              </p>
             </article>
           </div>
         </div>
@@ -430,23 +2931,29 @@
 
       <section class="section section-download" id="download" aria-labelledby="download-title">
         <div class="wrap">
-          <div class="section-head">
-            <h2 id="download-title" data-i18n="dl.title">لوسید رو بگیر و بپر تو ویس</h2>
-            <p data-i18n="dl.lead">
-              نسخه‌های ویندوز و لینوکس به‌صورت خودکار با آخرین ریلیز رسمی همگام می‌شن — ثبت‌نام در چند ثانیه و
-              بدون نیاز به ایمیل یا شماره.
-            </p>
+          <div class="section-head dl-intro">
+            <h2 id="download-title" data-i18n="dl.title">لوسید را دریافت کنید</h2>
+            <p data-i18n="dl.lead">نسخه‌ی سیستم خود را انتخاب کنید. ثبت‌نام به ایمیل یا شماره تلفن نیاز ندارد.</p>
           </div>
 
           <p class="platform-note" id="platform-note" hidden></p>
 
           <div class="downloads">
             <article class="dl-card" id="dl-windows" data-os="windows">
-              <span class="dl-tag" data-i18n="dl.recommended">مناسب سیستم تو</span>
+              <span class="dl-tag" data-i18n="dl.recommended">مناسب سیستم شما</span>
+              <div class="viz" dir="ltr" aria-hidden="true">
+                <svg class="viz-win" viewBox="0 0 320 180">
+                  <rect class="tile" x="98" y="28" width="58" height="58" rx="10" style="--i: 0" />
+                  <rect class="tile" x="164" y="28" width="58" height="58" rx="10" style="--i: 1" />
+                  <rect class="tile" x="98" y="94" width="58" height="58" rx="10" style="--i: 2" />
+                  <rect class="tile" x="164" y="94" width="58" height="58" rx="10" style="--i: 3" />
+                  <g class="dl-mark">
+                    <rect class="dl-mark-bg" x="126" y="56" width="68" height="68" rx="16" />
+                    <path d="M144.4 73.7V106.3M154.6 81.9V98.2M164.8 77.1V102.9M175 85.3V94.7" />
+                  </g>
+                </svg>
+              </div>
               <div class="dl-head">
-                <div class="card-icon">
-                  <svg class="ic"><use href="#i-monitor" /></svg>
-                </div>
                 <div>
                   <h3 data-i18n="dl.win.title">ویندوز</h3>
                   <p class="dl-req" data-i18n="dl.win.req">ویندوز ۱۰ و ۱۱ · ۶۴ بیتی</p>
@@ -459,27 +2966,54 @@
                   href="/download/windows"
                 >
                   <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg
-                  ><span>دانلود نصب‌کننده</span>
+                  ><span data-i18n="dl.win.button">دانلود برای ویندوز</span>
                 </a>
               </div>
-              <ul class="dl-notes">
-                <li data-i18n="dl.win.n1">نصب تک‌کلیک فقط برای کاربر فعلی، بدون نیاز به دسترسی ادمین.</li>
-                <li data-i18n="dl.win.n2">
-                  نصب‌کننده هنوز گواهی ناشر نداره؛ اگه SmartScreen هشدار داد، <b>More info</b> و بعد
-                  <b>Run anyway</b> رو بزن.
-                </li>
-                <li data-i18n="dl.win.n3">
-                  اگه Driftcall یا نسخه قبلی لوسید رو داری، آپدیتش کن؛ اکانت و تنظیماتت سر جاش می‌مونه.
-                </li>
-              </ul>
+              <details class="dl-more">
+                <summary>
+                  <span class="when-closed" data-i18n="dl.win.more">راهنمای نصب و هشدار SmartScreen</span
+                  ><span class="when-open" data-i18n="dl.close">بستن راهنما</span
+                  ><svg class="ic" aria-hidden="true"><use href="#i-chevron" /></svg>
+                </summary>
+                <div class="dl-guide">
+                  <h4 data-i18n="dl.win.guide">نصب در ویندوز</h4>
+                  <ol class="steps">
+                    <li>
+                      <strong data-i18n="dl.win.s1">نصب‌کننده را اجرا کنید</strong>
+                      <p data-i18n="dl.win.s1b">نصب فقط برای کاربر فعلی است و به دسترسی ادمین نیاز ندارد.</p>
+                    </li>
+                    <li>
+                      <strong data-i18n="dl.win.s2">اگر هشدار SmartScreen را دیدید</strong>
+                      <p data-i18n="dl.win.s2b">
+                        نصب‌کننده هنوز گواهی ناشر ندارد. <kbd>More info</kbd> و سپس <kbd>Run anyway</kbd> را بزنید.
+                      </p>
+                    </li>
+                    <li>
+                      <strong data-i18n="dl.win.s3">حساب خود را بسازید</strong>
+                      <p data-i18n="dl.win.s3b"><kbd>Create account</kbd> را بزنید؛ ایمیل یا شماره تلفن لازم نیست.</p>
+                    </li>
+                  </ol>
+                  <p class="guide-note" data-i18n="dl.win.note">
+                    Driftcall یا نسخه‌ی قبلی لوسید را دارید؟ همان را به‌روزرسانی کنید؛ حساب و تنظیمات شما حفظ می‌شود.
+                  </p>
+                </div>
+              </details>
             </article>
 
             <article class="dl-card" id="dl-linux" data-os="linux">
-              <span class="dl-tag" data-i18n="dl.recommended">مناسب سیستم تو</span>
-              <div class="dl-head">
-                <div class="card-icon">
-                  <svg class="ic"><use href="#i-terminal" /></svg>
+              <span class="dl-tag" data-i18n="dl.recommended">مناسب سیستم شما</span>
+              <div class="viz" dir="ltr" aria-hidden="true">
+                <div class="term">
+                  <div class="term-bar"><i></i><i></i><i></i></div>
+                  <p><em>$</em> <span class="term-type">sudo apt install ./Lucid.deb</span></p>
+                  <div class="term-load"><u></u></div>
+                  <svg class="term-mark" viewBox="0 0 100 100">
+                    <rect class="dl-mark-bg" width="100" height="100" rx="23.4375" />
+                    <path d="M27 26V74M42 38V62M57 31V69M72 43V57" />
+                  </svg>
                 </div>
+              </div>
+              <div class="dl-head">
                 <div>
                   <h3 data-i18n="dl.linux.title">لینوکس</h3>
                   <p class="dl-req" data-i18n="dl.linux.req">x64 · Debian و Ubuntu یا AppImage</p>
@@ -495,22 +3029,29 @@
                   ><span>GitHub Releases</span>
                 </a>
               </div>
-              <div class="cmds" data-slot="cmds"></div>
-              <ul class="dl-notes">
-                <li data-i18n="dl.linux.n1">
-                  آپدیت لینوکس با امضای Ed25519 مستقیم از داخل خود برنامه (هم از سرور لوسید و هم گیت‌هاب)
-                  انجام می‌شه.
-                </li>
-                <li data-i18n="dl.linux.n2">
-                  پشتیبانی بومی از PipeWire/Wayland، XDG autostart و Keyring امن دسکتاپ.
-                </li>
-              </ul>
+              <details class="dl-more">
+                <summary>
+                  <span class="when-closed" data-i18n="dl.linux.more">راهنمای نصب و دستورهای ترمینال</span
+                  ><span class="when-open" data-i18n="dl.close">بستن راهنما</span
+                  ><svg class="ic" aria-hidden="true"><use href="#i-chevron" /></svg>
+                </summary>
+                <div class="dl-guide">
+                  <h4 data-i18n="dl.linux.guide">نصب در لینوکس</h4>
+                  <div class="cmds" data-slot="cmds"></div>
+                  <p class="guide-note" data-i18n="dl.linux.n1">
+                    به‌روزرسانی‌ها با امضای Ed25519 و از داخل خود برنامه انجام می‌شوند.
+                  </p>
+                  <p class="guide-note" data-i18n="dl.linux.n2">
+                    از PipeWire و Wayland، اجرای خودکار XDG و Keyring دسکتاپ پشتیبانی می‌شود.
+                  </p>
+                </div>
+              </details>
             </article>
           </div>
 
           <p class="source-note">
             <span data-i18n="dl.source"
-              >فایل‌های رسمی همیشه به‌روز و مستقیم از صفحهٔ انتشار لوسید در GitHub دریافت می‌شن.</span
+              >همه‌ی نسخه‌های رسمی در صفحه‌ی انتشار لوسید در GitHub هم در دسترس‌اند.</span
             >
             <a data-slot="checksums" hidden></a>
           </p>
@@ -518,107 +3059,178 @@
       </section>
 
       <section class="section" id="faq" aria-labelledby="faq-title">
-        <div class="wrap faq-grid">
-          <div class="section-head">
+        <div class="wrap">
+          <div class="section-head dl-intro">
             <h2 id="faq-title" data-i18n="faq.title">سوال‌های رایج</h2>
-            <p data-i18n="faq.lead">جوابت اینجا نبود؟ از رفیقی که لوسید رو بهت معرفی کرده بپرس!</p>
+            <p data-i18n="faq.lead">یک سوال را انتخاب کنید تا پاسخ آن را ببینید.</p>
           </div>
-          <div class="faq">
-            <details>
-              <summary>
-                <span data-i18n="q1">حساب عادی چه امکاناتی داره و نقش‌های ویژه چیه؟</span
-                ><svg class="ic"><use href="#i-chevron" /></svg>
-              </summary>
-              <p data-i18n="a1">
-                با حساب عادی (User) از همون ثانیه اول به ویس شفاف، حذف نویز، میکسر صدا، استریم جوین‌شدنی با
-                پنجره جداگانه، چت با منوی راست‌کلیک، تشخیص بازی و سرورهای خصوصی دسترسی داری. نقش‌های ویژه مثل
-                <b>Plus</b>، <b>Pro</b> و <b>VIP</b> هم برای اعضای خاص، بج‌های متحرک و امکانات پیشرفته‌تر رو
-                باز می‌کنن.
-              </p>
-            </details>
-            <details>
-              <summary>
-                <span data-i18n="q2">چطوری عضو یه سرور بشم؟</span
-                ><svg class="ic"><use href="#i-chevron" /></svg>
-              </summary>
-              <p data-i18n="a2">
-                برنامه رو نصب کن و <b>Create account</b> رو بزن؛ نیازی به ایمیل یا شماره تلفن نیست. می‌تونی
-                سرور اسکواد خودت رو بسازی یا با دکمهٔ <b>+</b> و <b>Join with an invite code</b> بپری تو سرور
-                رفقات.
-              </p>
-            </details>
-            <details>
-              <summary>
-                <span data-i18n="q3">خود برنامه فارسیه؟</span><svg class="ic"><use href="#i-chevron" /></svg>
-              </summary>
-              <p data-i18n="a3">
-                رابط برنامه فعلاً انگلیسیه، ولی تایپ فارسی، RTL، اسم‌ها و استاتوس‌های فارسی کاملاً تمیز و با
-                فونت خوانا توی چت و پروفایل نمایش داده می‌شن.
-              </p>
-            </details>
-            <details>
-              <summary>
-                <span data-i18n="q4">آپدیت روی ویندوز و لینوکس چطوری انجام می‌شه؟</span
-                ><svg class="ic"><use href="#i-chevron" /></svg>
-              </summary>
-              <p data-i18n="a4">
-                لوسید موقع اجرا به‌طور خودکار نسخهٔ جدید رو چک می‌کنه و قبل از نصب امضای دیجیتال
-                <bdi>Ed25519</bdi> و <bdi>SHA-256</bdi> رو بررسی می‌کنه. روی شمارهٔ نسخه توی نوار عنوان یا
-                <b><bdi dir="ltr">Settings → About</bdi></b> بزن و <b>Install &amp; restart</b> رو انتخاب کن.
-              </p>
-            </details>
-            <details>
-              <summary>
-                <span data-i18n="q5">پیام‌ها رمزنگاری سرتاسری دارن؟</span
-                ><svg class="ic"><use href="#i-chevron" /></svg>
-              </summary>
-              <p data-i18n="a5">
-                ارتباط با سرور با TLS Pinning و صدا و استریم با رمزنگاری WebRTC در مسیر محافظت می‌شن، ولی
-                تاریخچه پیام‌ها و پروفایل‌ها روی سرور خصوصی نگه داشته می‌شن و مدیر سرور بهشون دسترسی داره.
-              </p>
-            </details>
-            <details>
-              <summary>
-                <span data-i18n="q6">نسخهٔ مک یا موبایل داره؟</span
-                ><svg class="ic"><use href="#i-chevron" /></svg>
-              </summary>
-              <p data-i18n="a6">فعلاً نسخه‌های دسکتاپ ۶۴ بیتی برای ویندوز ۱۰/۱۱ و لینوکس منتشر شدن.</p>
-            </details>
+          <div class="ask">
+            <div class="ask-list" role="tablist" aria-labelledby="faq-title">
+              <button type="button" role="tab" id="ask-1" aria-controls="reply-1">
+                <b style="--c: #e58c5a" aria-hidden="true">S</b><span data-i18n="q1">حساب عادی چه امکاناتی دارد؟</span>
+              </button>
+              <button type="button" role="tab" id="ask-2" aria-controls="reply-2">
+                <b style="--c: #6aa8e8" aria-hidden="true">A</b><span data-i18n="q2">چگونه عضو یک سرور شوم؟</span>
+              </button>
+              <button type="button" role="tab" id="ask-3" aria-controls="reply-3">
+                <b style="--c: #5cc8a8" aria-hidden="true">N</b><span data-i18n="q3">آیا خود برنامه فارسی است؟</span>
+              </button>
+              <button type="button" role="tab" id="ask-4" aria-controls="reply-4">
+                <b style="--c: #c48de0" aria-hidden="true">M</b><span data-i18n="q4">به‌روزرسانی چگونه انجام می‌شود؟</span>
+              </button>
+              <button type="button" role="tab" id="ask-5" aria-controls="reply-5">
+                <b style="--c: #e6c07b" aria-hidden="true">K</b><span data-i18n="q5">پیام‌ها رمزنگاری سرتاسری دارند؟</span>
+              </button>
+              <button type="button" role="tab" id="ask-6" aria-controls="reply-6">
+                <b style="--c: #f08fa6" aria-hidden="true">R</b><span data-i18n="q6">نسخه‌ی مک یا موبایل دارد؟</span>
+              </button>
+            </div>
+
+            <div class="ask-chat">
+              <div class="ask-head" aria-hidden="true">
+                <svg class="brand-mark" viewBox="0 0 100 100">
+                  <rect width="100" height="100" rx="23.4375" />
+                  <g>
+                    <rect x="22" y="21" width="10" height="58" rx="5" />
+                    <rect x="37" y="33" width="10" height="34" rx="5" />
+                    <rect x="52" y="26" width="10" height="48" rx="5" />
+                    <rect x="67" y="38" width="10" height="24" rx="5" />
+                  </g>
+                </svg>
+                <strong>Lucid</strong>
+              </div>
+              <div class="ask-body">
+                <div class="ask-panel" role="tabpanel" id="reply-1" aria-labelledby="ask-1">
+                  <p class="ask-q" data-i18n="q1">حساب عادی چه امکاناتی دارد؟</p>
+                  <div class="ask-a">
+                    <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <p data-i18n="a1">
+                      گفتگوی صوتی با حذف نویز، میکسر صدا، استریم در پنجره‌ی جدا، چت، تشخیص بازی و سرور خصوصی. نقش‌های
+                      ویژه مثل <b>Plus</b>، <b>Pro</b> و <b>VIP</b> نشان متحرک و امکانات بیشتری دارند.
+                    </p>
+                  </div>
+                </div>
+                <div class="ask-panel" role="tabpanel" id="reply-2" aria-labelledby="ask-2">
+                  <p class="ask-q" data-i18n="q2">چگونه عضو یک سرور شوم؟</p>
+                  <div class="ask-a">
+                    <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <p data-i18n="a2">
+                      پس از ساخت حساب، دکمه‌ی <kbd>+</kbd> و سپس <kbd>Join with an invite code</kbd> را بزنید و کد دعوت
+                      را وارد کنید. سرور خودتان را هم می‌توانید بسازید.
+                    </p>
+                  </div>
+                </div>
+                <div class="ask-panel" role="tabpanel" id="reply-3" aria-labelledby="ask-3">
+                  <p class="ask-q" data-i18n="q3">آیا خود برنامه فارسی است؟</p>
+                  <div class="ask-a">
+                    <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <p data-i18n="a3">
+                      رابط برنامه در حال حاضر انگلیسی است، اما متن، نام و وضعیت فارسی در چت و پروفایل راست‌به‌چپ و خوانا
+                      نمایش داده می‌شود.
+                    </p>
+                  </div>
+                </div>
+                <div class="ask-panel" role="tabpanel" id="reply-4" aria-labelledby="ask-4">
+                  <p class="ask-q" data-i18n="q4">به‌روزرسانی چگونه انجام می‌شود؟</p>
+                  <div class="ask-a">
+                    <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <p data-i18n="a4">
+                      لوسید هنگام اجرا نسخه‌ی جدید را بررسی می‌کند و پیش از نصب، امضای <bdi>Ed25519</bdi> و
+                      <bdi>SHA-256</bdi> آن را می‌سنجد. برای نصب، از <kbd>Settings → About</kbd> گزینه‌ی
+                      <kbd>Install &amp; restart</kbd> را بزنید.
+                    </p>
+                  </div>
+                </div>
+                <div class="ask-panel" role="tabpanel" id="reply-5" aria-labelledby="ask-5">
+                  <p class="ask-q" data-i18n="q5">پیام‌ها رمزنگاری سرتاسری دارند؟</p>
+                  <div class="ask-a">
+                    <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <p data-i18n="a5">
+                      خیر. ارتباط با سرور با <bdi>TLS Pinning</bdi> و صدا و استریم با رمزنگاری <bdi>WebRTC</bdi> در مسیر
+                      محافظت می‌شوند، اما پیام‌ها و پروفایل‌ها روی سرور خصوصی ذخیره می‌شوند و مدیر سرور به آن‌ها دسترسی
+                      دارد.
+                    </p>
+                  </div>
+                </div>
+                <div class="ask-panel" role="tabpanel" id="reply-6" aria-labelledby="ask-6">
+                  <p class="ask-q" data-i18n="q6">نسخه‌ی مک یا موبایل دارد؟</p>
+                  <div class="ask-a">
+                    <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <p data-i18n="a6">
+                      در حال حاضر خیر. لوسید برای ویندوز ۱۰ و ۱۱ و لینوکس، هر دو ۶۴ بیتی، منتشر شده است.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
     </main>
 
     <footer class="foot">
-      <div class="wrap foot-row">
-        <div class="foot-brand">
-          <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
-            <rect width="100" height="100" rx="23.4375" />
-            <g>
-              <rect x="22" y="21" width="10" height="58" rx="5" />
-              <rect x="37" y="33" width="10" height="34" rx="5" />
-              <rect x="52" y="26" width="10" height="48" rx="5" />
-              <rect x="67" y="38" width="10" height="24" rx="5" />
-            </g>
-          </svg>
-          <div>
-            <strong>Lucid</strong>
-            <p data-i18n="foot.tag">پاتوق گیمری ویس، استریم و چت برای اسکواد تو</p>
+      <div class="wrap">
+        <div class="foot-cta">
+          <h2 data-i18n="foot.title">تیم خود را در لوسید جمع کنید</h2>
+          <p data-i18n="foot.lead">دانلود کنید، حساب بسازید و هم‌تیمی‌ها را با کد دعوت اضافه کنید.</p>
+          <a class="btn btn-primary btn-large" href="#download">
+            <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>
+            <span data-i18n="foot.cta">دانلود لوسید</span>
+          </a>
+        </div>
+
+        <div class="foot-grid">
+          <div class="foot-about">
+            <a class="brand" href="#top" aria-label="Lucid">
+              <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+                <rect width="100" height="100" rx="23.4375" />
+                <g>
+                  <rect x="22" y="21" width="10" height="58" rx="5" />
+                  <rect x="37" y="33" width="10" height="34" rx="5" />
+                  <rect x="52" y="26" width="10" height="48" rx="5" />
+                  <rect x="67" y="38" width="10" height="24" rx="5" />
+                </g>
+              </svg>
+              <span>Lucid</span>
+            </a>
+            <p data-i18n="foot.tag">گفتگوی صوتی، استریم و چت تیم شما، در یک برنامه.</p>
+            <p class="foot-version" data-slot="foot-version" hidden></p>
+          </div>
+          <nav class="foot-col" aria-label="بخش‌ها" data-i18n-attr="aria-label=nav.label">
+            <strong data-i18n="foot.sections">بخش‌ها</strong>
+            <a href="#privacy" data-i18n="nav.privacy">حریم خصوصی</a>
+            <a href="#features" data-i18n="nav.features">امکانات</a>
+            <a href="#download" data-i18n="nav.download">دانلود</a>
+            <a href="#faq" data-i18n="nav.faq">سوال‌ها</a>
+          </nav>
+          <nav class="foot-col" aria-label="پیوندها" data-i18n-attr="aria-label=foot.label">
+            <strong data-i18n="foot.label2">پیوندها</strong>
+            <a href="https://github.com/Starmanfromskies/Lucid/releases" rel="noopener"
+              ><span data-i18n="foot.releases">همه‌ی نسخه‌ها در GitHub</span
+              ><svg class="ic" aria-hidden="true"><use href="#i-external" /></svg
+            ></a>
+            <a href="https://github.com/Starmanfromskies/Lucid" rel="noopener"
+              ><span data-i18n="foot.source">کد منبع</span
+              ><svg class="ic" aria-hidden="true"><use href="#i-external" /></svg
+            ></a>
+          </nav>
+          <div class="foot-tools">
+            <button class="lang" type="button" data-lang-toggle lang="en" aria-label="Switch to English">
+              English
+            </button>
+            <a class="foot-up" href="#top"
+              ><span data-i18n="foot.up">بازگشت به بالا</span
+              ><svg class="ic" aria-hidden="true"><use href="#i-chevron" /></svg
+            ></a>
           </div>
         </div>
-        <nav class="foot-links" aria-label="پیوندها" data-i18n-attr="aria-label=foot.label">
-          <a href="https://github.com/Starmanfromskies/Lucid/releases" rel="noopener"
-            ><span data-i18n="foot.releases">انتشارها در GitHub</span
-            ><svg class="ic" aria-hidden="true"><use href="#i-external" /></svg
-          ></a>
-          <a href="https://github.com/Starmanfromskies/Lucid" rel="noopener"
-            ><span data-i18n="foot.source">کد منبع</span
-            ><svg class="ic" aria-hidden="true"><use href="#i-external" /></svg
-          ></a>
-          <button class="lang" type="button" data-lang-toggle lang="en" aria-label="Switch to English">
-            English
-          </button>
-        </nav>
+      </div>
+      <div class="foot-end" dir="ltr" aria-hidden="true">
+        <div class="foot-wave"></div>
+        <div class="foot-word">
+          <span style="--i: 0">L</span><span style="--i: 1">u</span><span style="--i: 2">c</span
+          ><span style="--i: 3">i</span><span style="--i: 4">d</span>
+        </div>
       </div>
     </footer>
   </body>
