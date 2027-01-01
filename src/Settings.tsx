@@ -1187,6 +1187,9 @@ function formatDiagUploadError(raw: string): DiagFeedback {
   }
 }
 
+// The owner keeps this card out of sight since 1.0.58. Reports still go out on their own.
+const SHOW_DIAGNOSTICS: boolean = false
+
 function DiagnosticsCard() {
   const diagState = useFeature('app.diagnostics')
   const [, rerender] = useReducer((n: number) => n + 1, 0)
@@ -1540,7 +1543,7 @@ function AboutSection() {
         )}
         {failed && <Note tone="error">{message}</Note>}
       </Card>
-      <DiagnosticsCard />
+      {SHOW_DIAGNOSTICS && <DiagnosticsCard />}
       <Card
         title="Patch notes"
         className="st-patch-card"

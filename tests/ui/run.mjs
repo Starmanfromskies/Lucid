@@ -375,14 +375,9 @@ try {
     }
     if (label === 'About') {
       assert.match(await $('.st-about').innerText(), /Beta/)
-      const diagCard = $('.st-diag-card')
-      await diagCard.waitFor()
-      await button('Send report', diagCard).click()
-      await diagCard.getByText(/Diagnostic report #1 sent/).waitFor()
-      await button('Copy JSON', diagCard).click()
-      assert.ok(await page.evaluate(() => String(window.__harness.copied || '').includes('"metrics"')))
       const patchCard = $('.st-patch-card')
       await patchCard.waitFor()
+      assert.equal(await $('.st-diag-card').count(), 0, 'The Lucid Diagnostic card stays hidden')
       await shot('about-patch-notes')
       const initialPatchText = await patchCard.innerText()
       assert.match(initialPatchText, new RegExp('v' + pkgVersion.replace(/\./g, '\\.')))

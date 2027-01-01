@@ -105,6 +105,21 @@ test('the website server serves the page and retires the web version', { timeout
   ])
     assert.equal((await get('/download/' + path)).status, 404, path)
 
+  // Linux has its own version and both packages.
+  writeFileSync(join(updates, 'linux-latest.json'), '{"version":"1.2.0"}')
+  assert.equal((await (await get('/download/latest.json')).json()).linux, undefined)
+  for (const name of ['Lucid-1.2.0-linux-amd64.deb', 'Lucid-1.2.0-linux-x86_64.AppImage'])
+    writeFileSync(join(updates, name), name)
+  const both = await (await get('/download/latest.json')).json()
+  assert.equal(both.version, '1.2.3')
+  assert.equal(both.linux.version, '1.2.0')
+  for (const { name, size, url: address } of Object.values(both.linux.files)) {
+    const body = await (await get(address)).text()
+    assert.equal(body, name)
+    assert.equal(size, name.length)
+  }
+  assert.equal((await get('/download/linux-latest.json')).status, 404)
+
   // An installed copy updates its worker from here. It must be valid script that removes itself.
   const worker = await get('/app/sw.js')
   assert.equal(worker.status, 200)

@@ -14,6 +14,17 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.58',
+    date: '2027-01-01',
+    title: 'A Simpler About Page',
+    changes: [
+      {
+        kind: 'improved',
+        text: 'The Lucid Diagnostic card no longer takes up space in Settings. Lucid still reports problems with calls and startup on its own, so we can fix them.',
+      },
+    ],
+  },
+  {
     version: '1.0.57',
     date: '2026-12-29',
     title: 'Lighter Portal Frames',

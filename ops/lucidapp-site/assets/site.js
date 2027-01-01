@@ -317,6 +317,8 @@
   let releases = null
   // The Windows installer on this website. It works while GitHub is out of reach.
   let direct = null
+  // The same for the Linux packages.
+  let directLinux = null
   let source = null
   let fetchedAt = null
   let failed = false
@@ -420,12 +422,29 @@
     render()
   }
 
+  function linuxRelease() {
+    const listed = releases?.find((r) => !r.pre && (r.files.deb || r.files.appimage))
+    if (!directLinux) return listed
+    const known = releases?.find((r) => r.version === directLinux.version)
+    return {
+      ...known,
+      version: directLinux.version,
+      files: { ...known?.files, deb: directLinux.files.deb, appimage: directLinux.files.appimage },
+      github: known?.files.deb && known.url,
+    }
+  }
+
   async function loadDirect() {
     try {
       const file = await getJSON('download/latest.json', 5000)
-      if (!/^\d+(\.\d+)+$/.test(file?.version) || !/^\/download\/[\w.-]+\.exe$/.test(file.url)) return
-      direct = { name: file.name, size: file.size, url: file.url, version: file.version }
-      render()
+      const valid = (version, f) =>
+        /^\d+(\.\d+)+$/.test(version) && /^\/download\/[\w.-]+\.(exe|deb|AppImage)$/.test(f?.url)
+      if (valid(file?.version, file))
+        direct = { name: file.name, size: file.size, url: file.url, version: file.version }
+      const linux = file?.linux
+      if (valid(linux?.version, linux?.files?.deb) && valid(linux.version, linux.files.appimage))
+        directLinux = linux
+      if (direct || directLinux) render()
     } catch {}
   }
 
@@ -487,7 +506,7 @@
 
   function renderHero() {
     const win = windowsRelease()
-    const lin = newest('deb') || newest('appimage')
+    const lin = linuxRelease()
     const cta = $('#hero-cta')
     const label = $('#hero-cta-label')
     const meta = $('#hero-meta')
@@ -567,7 +586,7 @@
       note.textContent = os === 'mac' ? t('noteMac') : os === 'mobile' ? t('noteMobile') : ''
     }
 
-    if (!releases && !direct) {
+    if (!releases && !direct && !directLinux) {
       const winStaticBtn = $('#dl-windows [data-slot="buttons"] a')
       if (winStaticBtn) {
         const winPrimary = os === 'windows' || os === 'other'
@@ -634,13 +653,13 @@
       }
     }
 
-    const lin = releases?.find((r) => !r.pre && (r.files.deb || r.files.appimage))
+    const lin = linuxRelease()
     const linCard = $('#dl-linux')
     if (lin && linCard) {
       const verSlot = $('[data-slot="version"]', linCard)
       if (verSlot) {
         const line = versionLine(lin)
-        const top = releases.find((r) => !r.pre)
+        const top = windowsRelease()
         if (top && top.version !== lin.version)
           line.push(h('br'), h('span', { class: 'dl-req', text: t('linuxLag', num(top.version)) }))
         verSlot.replaceChildren(...line)
@@ -669,6 +688,15 @@
             icon('download'),
             h('span', { text: 'AppImage' }),
             h('span', { class: 'sub', text: size(lin.files.appimage.size) }),
+          ),
+        )
+      if (lin.github)
+        buttons.push(
+          h(
+            'a',
+            { class: 'btn btn-ghost btn-block', href: lin.github, style: 'grid-column: 1 / -1' },
+            icon('download'),
+            h('span', { text: t('winGithubButton') }),
           ),
         )
       const btnSlot = $('[data-slot="buttons"]', linCard)

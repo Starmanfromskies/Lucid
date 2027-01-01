@@ -97,6 +97,26 @@ async function latestDownload() {
   }
 }
 
+const linuxFormats = { deb: 'amd64.deb', appimage: 'x86_64.AppImage' }
+const linuxName = (version, format) => `Lucid-${version}-linux-${linuxFormats[format]}`
+
+/** The published Linux packages on this host. Linux can be at another version than Windows. */
+async function latestLinux() {
+  try {
+    const { version } = JSON.parse(await readFile(join(downloads, 'linux-latest.json'), 'utf8'))
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return null
+    const files = {}
+    for (const format of Object.keys(linuxFormats)) {
+      const name = linuxName(version, format)
+      const { size } = await stat(join(downloads, name))
+      files[format] = { name, size, url: '/download/' + name }
+    }
+    return { version, files }
+  } catch {
+    return null
+  }
+}
+
 /** The first and last byte to send, null for the whole file, or false when nothing matches. */
 function rangeOf(header, size) {
   const match = /^bytes=(\d*)-(\d*)$/i.exec(header || '')
@@ -114,17 +134,21 @@ async function serveDownload(req, res, name) {
       res.writeHead(302, { Location: latest?.url ?? github, 'Cache-Control': 'no-store', ...headers })
       return res.end()
     }
-    const body = JSON.stringify(latest ?? { error: 'Not available' })
-    res.writeHead(latest ? 200 : 404, {
+    const linux = await latestLinux()
+    const found = latest || linux
+    const body = JSON.stringify(found ? { ...latest, ...(linux && { linux }) } : { error: 'Not available' })
+    res.writeHead(found ? 200 : 404, {
       'Content-Type': types['.json'],
       'Cache-Control': 'no-cache',
       ...headers,
     })
     return res.end(head ? undefined : body)
   }
-  const version = /^Lucid-Setup-(\d+\.\d+\.\d+)\.exe$/.exec(name)?.[1]
+  const windows = /^Lucid-Setup-(\d+\.\d+\.\d+)\.exe$/.exec(name)?.[1]
+  const linux = /^Lucid-(\d+\.\d+\.\d+)-linux-(?:amd64\.deb|x86_64\.AppImage)$/.exec(name)?.[1]
+  const version = windows ?? linux
   if (!version) throw Object.assign(new Error(), { code: 'ENOENT' })
-  const file = fullInstaller(version)
+  const file = windows ? fullInstaller(version) : join(downloads, name)
   const info = await stat(file)
   const etag = `"${version}-${info.size}"`
   // A resumed download continues only the same file.
