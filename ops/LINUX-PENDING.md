@@ -15,6 +15,10 @@ The owner decided on December 28, 2026 not to publish Linux for now. Only Window
 - Linux 1.0.50 keeps working with the newer core. The Linux client skips a GitHub release without `Lucid-<version>-linux-update.json`, and the website keeps offering the newest release that has Linux packages.
 - **After every Windows release, add a section under "Missing on Linux".** Write what is new, what has to be checked on Linux, and every place where the code treats Linux differently.
 
+## Known problem on Ubuntu 26.04
+
+Found on January 1, 2027 with a build of 1.0.58 (gnome-keyring 50, gcr 3.41.2). After Escape in the system prompt for a locked keyring, Lucid stays on **Unlock your keyring** for at least 50 seconds instead of showing the sign-in page. The button **Sign in with password** is on that screen. The `dismiss` phase of `tests/keyring-smoke.sh` fails there every time and passes on Ubuntu 24.04 in the GitHub workflow. The cause is not known. Look at it before the next Linux release.
+
 ## Missing on Linux
 
 ### 1.0.58 (January 1, 2027)
