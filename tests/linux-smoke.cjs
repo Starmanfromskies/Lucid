@@ -19,6 +19,13 @@ global.fetch = async (url) => {
     },
   ])
 }
+// Lucid asks its own host first. Make that fail, so the answer above decides and nothing real is offered.
+const https = require('node:https')
+const get = https.get
+https.get = (options, ...rest) =>
+  options?.path === '/updates/linux-latest.json'
+    ? get.call(https, { ...options, hostname: '127.0.0.1', port: 9, agent: false }, ...rest)
+    : get.call(https, options, ...rest)
 function fail(error) {
   console.error(error)
   app.exit(1)
@@ -48,10 +55,9 @@ async function check() {
     console.log('Renderer reached Lucid health endpoint')
   }
   assert.equal(await run('!!document.querySelector(".auth input[name=username]")'), true)
-  assert.match(
-    await run('document.querySelector(".titlebar .update")?.innerText'),
-    /^Install 99\.0\.0 & restart/,
-  )
+  // The check asks every host before GitHub. The time limit above ends a missing prompt.
+  const prompt = () => run('document.querySelector(".titlebar .update")?.innerText ?? ""')
+  while (!/^Install 99\.0\.0 & restart/.test(await prompt())) await sleep(200)
   assert.equal(await run('window.drift.appSettings().then(s=>s.closeToTray)'), false)
   const file = join(temp, 'autostart/lucid-desktop.desktop')
   await run('window.drift.setAppSettings({openAtLogin:true,startHidden:true})')

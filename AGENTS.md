@@ -9,6 +9,16 @@ This directory is the complete, independent Driftcall Git checkout. Opening the 
 - [ops/LINUX-PENDING.md](ops/LINUX-PENDING.md) lists what Linux members do not have yet, what to check, and the steps for catching up. Add a section there after every Windows release.
 - When the owner asks to commit, build or publish the Linux version, start with that file. Compare the code with `v1.0.50`, build what Linux lacks, test it on Linux, and only then publish.
 
+## Linux builds: always on the owner's Linux PC, never downloaded again (owner's decision, January 1, 2027)
+
+Build every Linux version with `bash ops/build-linux.sh [tag or commit]` from Git Bash in this checkout. This covers building only. Publishing stays on hold, see above.
+
+- The PC keeps the source, `node_modules`, Node.js and Electron in `~/lucid-build`. **Reuse them for every build. Never clone, fetch or pull from GitHub there**, and do not delete that folder. The script sends only the new commits from this PC over SSH.
+- npm runs again only when `package-lock.json` has changed. A new Electron or Node.js version is then downloaded once.
+- Somebody works on that PC. Keep the low priority and the memory limit of the script, use no root, and change nothing outside `~/lucid-build`.
+- The SSH name is private. It is in the local Git setting `lucid.linuxHost` and never in this public repository.
+- The script runs the tests, starts the built app on a virtual display, and copies both packages and their checksums into `release/`.
+
 ## Portal Update: how every Windows version is published (owner's decision, December 28, 2026)
 
 The owner calls this method **Portal Update** (Persian: «آپدیت پورتال»). Use it for every Windows release of Lucid, without asking first. Only the small update leaves this PC, and the core and GitHub build the full installer themselves.
