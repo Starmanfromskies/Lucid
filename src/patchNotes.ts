@@ -14,6 +14,25 @@ export type PatchNote = {
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '1.0.64',
+    date: '2027-01-02',
+    title: 'Forgot Your Password?',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Forgot password? on the sign-in page opens lucidapp.ir, where you set a new one with a code from your email.',
+      },
+      {
+        kind: 'improved',
+        text: 'Share your screen has a new look with larger pictures, and the quality details are under Fine tune.',
+      },
+      {
+        kind: 'fixed',
+        text: 'The texts of the sign-in page can no longer be selected by accident.',
+      },
+    ],
+  },
+  {
     version: '1.0.63',
     date: '2027-01-02',
     title: 'Sign Up on the Website',

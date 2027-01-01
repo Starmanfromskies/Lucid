@@ -20,7 +20,6 @@ import {
   Ban,
   Camera,
   CameraOff,
-  Check,
   CircleAlert,
   ExternalLink,
   ListMusic,
@@ -33,9 +32,7 @@ import {
   Maximize,
   HeadphoneOff,
   MicOff,
-  Monitor,
   MonitorUp,
-  PanelTop,
   PenTool,
   PhoneOff,
   PictureInPicture2,
@@ -66,6 +63,7 @@ import {
   type StatsReportLike,
 } from './smartAudio'
 import { VoiceSettingsForm } from './VoiceSettings'
+import { SharePicker, type ShareSource } from './SharePicker'
 import Soundboard from './Soundboard'
 import RoomMusic, { useMusicButton } from './RoomMusic'
 import { StreamPopout } from './StreamPopout'
@@ -91,17 +89,15 @@ import { setCameraBackground } from './cameraBackground'
 import { Avatar, DisplayName, personColor } from './Avatar'
 import { ProfileBanner } from './ProfileArt'
 import type { RoomPlayer, Server, User, StreamQuality } from './model'
-import { StreamQualityFields, clampStreamQuality, streamPresetState } from './StreamQualityFields'
-import { FeatureBadge, useFeature, useFeatures } from './FeatureGate'
+import { clampStreamQuality } from './StreamQualityFields'
+import { useFeature, useFeatures } from './FeatureGate'
 import { featureMessage } from '../server/features.mjs'
 import {
   chooseScreenCodec,
   extractStreamMetrics,
   initialScreenBitrate,
   motionController,
-  sameStream,
   screenEncoding,
-  streamPresets,
   streamValues,
   type CodecProbeResult,
   type ScreenVideoCodec,
@@ -168,7 +164,6 @@ type Props = {
   onRouteFailure?: () => void
   onReconnect?: () => void
 }
-type Source = Awaited<ReturnType<typeof window.drift.sources>>[number]
 type VideoTrack = LocalVideoTrack | RemoteVideoTrack
 
 const unsecured: CallSecurity = { phase: 'starting', waiting: [], slow: [], failed: [] }
@@ -953,210 +948,6 @@ const Tile = memo(function Tile({
     </div>
   )
 })
-
-function Picker({
-  values,
-  serverStream: initialStream,
-  close,
-  share,
-}: {
-  values: Preferences
-  serverStream?: StreamQuality | null
-  close: () => void
-  share: (source: Source, prefs: Preferences, temporary: boolean) => Promise<void>
-}) {
-  // Snapshot the initial defaults so a server edit never replaces an open selection.
-  const features = useFeatures()
-  const systemAudioState = useFeature('stream.systemAudio')
-  const [serverStream] = useState(initialStream)
-  const [prefs, setPrefs] = useState(() => ({
-    ...values,
-    ...clampStreamQuality({ ...values, ...serverStream }, features),
-    systemAudio: systemAudioState === 'enabled' ? values.systemAudio : false,
-  }))
-  const matchesServer = !!serverStream && sameStream(clampStreamQuality(serverStream, features), prefs)
-  const [sources, setSources] = useState<Source[] | null>(null)
-  const [selection, select] = useState<Source>()
-  const [windows, showWindows] = useState(true)
-  const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
-  const [seq, reload] = useState(0)
-  useEffect(() => {
-    let disposed = false
-    setSources(null)
-    setError('')
-    select(undefined)
-    window.drift
-      .sources()
-      .then((result) => {
-        if (!disposed) {
-          setSources(result)
-          if (!result.find((s) => s.id.startsWith('window:'))) showWindows(false)
-          // The Linux portal shows its own picker after this one.
-          if (window.drift.platform === 'linux' && result.length === 1) {
-            select(result[0])
-            showWindows(result[0].id.startsWith('window:'))
-          }
-        }
-      })
-      .catch((e) => {
-        if (!disposed) setError(message(e))
-      })
-    return () => {
-      disposed = true
-    }
-  }, [seq])
-  async function start() {
-    if (!selection || pending) return
-    setPending(true)
-    setError('')
-    try {
-      await share(selection, prefs, !!serverStream)
-    } catch (e) {
-      setError(message(e))
-      setPending(false)
-    }
-  }
-  const visible = sources?.filter((s) => s.id.startsWith(windows ? 'window:' : 'screen:'))
-  return (
-    <div
-      className="vc-shade"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !pending) close()
-      }}
-    >
-      <div role="dialog" aria-modal="true" aria-label="Share your screen" className="vc-panel">
-        <div className="vc-line">
-          <h2>Share your screen</h2>
-          <button disabled={pending} title="Close" onClick={close}>
-            <X />
-          </button>
-        </div>
-        <div className="vc-line">
-          <div className="vc-segment">
-            <button
-              disabled={pending}
-              className={windows ? 'active' : ''}
-              onClick={() => {
-                showWindows(true)
-                select(undefined)
-              }}
-            >
-              <PanelTop /> Windows
-            </button>
-            <button
-              disabled={pending}
-              className={!windows ? 'active' : ''}
-              onClick={() => {
-                showWindows(false)
-                select(undefined)
-              }}
-            >
-              <Monitor /> Displays
-            </button>
-          </div>
-          <button disabled={pending} onClick={() => reload(seq + 1)}>
-            Refresh
-          </button>
-        </div>
-        <div className="vc-sources">
-          {!visible?.length && (
-            <span className="vc-help">
-              {sources
-                ? 'No matching sources. Restore minimized windows and refresh.'
-                : error || 'Finding screens…'}
-            </span>
-          )}
-          {visible?.map((s) => (
-            <button
-              key={s.id}
-              disabled={pending}
-              title={s.name}
-              className={selection?.id === s.id ? 'chosen' : ''}
-              onClick={() => select(s)}
-            >
-              <div className="vc-thumb">{s.thumbnail && <img alt="" src={s.thumbnail} />}</div>
-              <span>{s.name}</span>
-              {selection?.id === s.id && <Check size={18} />}
-            </button>
-          ))}
-        </div>
-        {serverStream && (
-          <div className="vc-stream-default">
-            <span>
-              {matchesServer ? 'Server defaults' : 'Custom quality'} · Changes apply to this share only.
-            </span>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => setPrefs({ ...prefs, ...streamValues(matchesServer ? values : serverStream) })}
-            >
-              {matchesServer ? 'Use my settings' : 'Use server defaults'}
-            </button>
-          </div>
-        )}
-        <div className="vc-segment vc-presets" role="group" aria-label="Stream presets">
-          {Object.entries(streamPresets).map(([name, value]) => {
-            const pst = streamPresetState(features, value)
-            if (pst === 'hidden') return null
-            const blocked = pst !== 'enabled'
-            return (
-              <button
-                key={name}
-                type="button"
-                disabled={pending || blocked}
-                title={blocked ? featureMessage(pst, name) : undefined}
-                aria-pressed={sameStream(value, prefs)}
-                className={sameStream(value, prefs) ? 'active' : ''}
-                onClick={() => setPrefs({ ...prefs, ...value })}
-              >
-                {pst === 'locked' && <LockKeyhole size={12} />}
-                {pst === 'disabled' && <Ban size={12} />}
-                {name}
-                <small>
-                  {value.height}p · {value.fps} FPS
-                </small>
-              </button>
-            )
-          })}
-        </div>
-        <StreamQualityFields
-          disabled={pending}
-          value={prefs}
-          change={(next) => setPrefs({ ...prefs, ...next })}
-        />
-        {window.drift.platform === 'linux' ? (
-          <p className="vc-help">Screen sharing on Linux sends video only.</p>
-        ) : (
-          systemAudioState !== 'hidden' && (
-            <label className="vc-check">
-              <input
-                type="checkbox"
-                disabled={pending || systemAudioState !== 'enabled'}
-                checked={systemAudioState === 'enabled' && prefs.systemAudio}
-                onChange={(e) => setPrefs({ ...prefs, systemAudio: e.target.checked })}
-              />{' '}
-              Share system audio from all apps
-              <FeatureBadge state={systemAudioState} compact />
-            </label>
-          )
-        )}
-        <p className="vc-help">
-          {prefs.systemAudio
-            ? 'System audio can include this call. Turn it off if listeners hear an echo.'
-            : prefs.priority === 'motion'
-              ? 'Motion scales resolution automatically so fast movement stays smooth.'
-              : 'Detail keeps text sharp and automatically prevents 1 FPS drops when bandwidth is tight.'}
-        </p>
-        {error && sources && <p className="vc-error">{error}</p>}
-        <button className="vc-primary" disabled={pending || !selection} onClick={start}>
-          <MonitorUp />
-          {pending ? 'Starting…' : 'Start streaming'}
-        </button>
-      </div>
-    </div>
-  )
-}
 
 // The fields the settings form edits. Stream quality and the push-to-talk key are kept as saved.
 export default memo(function Voice({
@@ -2290,7 +2081,7 @@ export default memo(function Voice({
       setCameraBusy(false)
     }
   }
-  async function share(source: Source, rawOptions: Preferences, temporary: boolean) {
+  async function share(source: ShareSource, rawOptions: Preferences, temporary: boolean) {
     if (!room || !local || !connected) throw new Error('Connect to voice before streaming.')
     if (screenShareState !== 'enabled') throw new Error(featureMessage(screenShareState, 'Screen sharing'))
     const options = { ...rawOptions, ...clampStreamQuality(rawOptions, features) }
@@ -3194,7 +2985,12 @@ export default memo(function Voice({
           </div>
         )}
         {panel === 'picker' && (
-          <Picker values={prefs} serverStream={serverStream} close={() => setPanel(null)} share={share} />
+          <SharePicker
+            values={prefs}
+            serverStream={serverStream}
+            close={() => setPanel(null)}
+            share={share}
+          />
         )}
         {panel === 'settings' && (
           <VoiceSettingsForm values={prefs} close={() => setPanel(null)} apply={configure} />

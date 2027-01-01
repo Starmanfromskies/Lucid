@@ -486,6 +486,29 @@ test('passwords and accounts', async (t) => {
     assert.equal((await late.status()).step, 'ready', 'the old PC linked the new password')
   })
 
+  await t.test('a reset on the website: the same PC only needs the new password', async () => {
+    const key = await kai.recovery()
+    await kai.forget()
+    // The website stores a proof and ends every session.
+    const { proof } = await passwordKey('kai', 'new from the site')
+    const db = new DatabaseSync(config.DB)
+    db.exec('PRAGMA busy_timeout=5000')
+    const { id } = db.prepare("SELECT id FROM users WHERE username='kai'").get()
+    const salt = randomBytes(16).toString('hex')
+    db.prepare('UPDATE users SET salt=?,hash=?,proof=1 WHERE id=?').run(salt, scryptSync(proof, salt, 64), id)
+    db.prepare('DELETE FROM sessions WHERE userId=?').run(id)
+    db.close()
+    await assert.rejects(kai.refresh())
+    await assert.rejects(kai.signIn({ username: 'kai', password: 'temporary two' }), /Incorrect/)
+
+    await kai.signIn({ username: 'kai', password: 'new from the site' })
+    assert.deepEqual(await kai.unlock(), { step: 'ready', unsaved: true, unlinked: false })
+    assert.equal(await kai.recovery(), key)
+    assert.equal((await kai.read({ channelId: general })).at(-1).text, 'kai was here')
+    const other = await member('kai', false, { password: 'new from the site' })
+    assert.equal((await other.unlock()).step, 'ready', 'another PC opens with the new password alone')
+  })
+
   await t.test('the copy on the server opens with the password only', async () => {
     const db = new DatabaseSync(config.DB, { readOnly: true })
     const { vault, userId } = db.prepare('SELECT * FROM password_vaults LIMIT 1').get()

@@ -320,7 +320,7 @@ try {
     }, format)
     await ada.getByRole('button', { name: 'Share screen' }).first().click()
     await ada.getByText('Screen 1').first().click()
-    await ada.locator('.vc-sources + * ~ .vc-primary, button.vc-primary').last().click()
+    await ada.getByRole('button', { name: 'Start streaming' }).click()
     await until(format + ' is published', async () =>
       (await rooms.listParticipants(room.name)).some((p) => p.tracks.some((t) => t.source === 3)),
     )

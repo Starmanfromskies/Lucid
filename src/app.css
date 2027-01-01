@@ -177,6 +177,7 @@ button svg {
   flex: 1;
 }
 .titlebar {
+  user-select: none;
   display: flex;
   align-items: center;
   gap: 7px;

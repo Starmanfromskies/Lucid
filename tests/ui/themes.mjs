@@ -308,6 +308,12 @@ try {
     await $('.vc-actions button.share').click()
     await page.getByRole('dialog', { name: 'Share your screen' }).waitFor()
     await audit(page, 'share')
+    await button('Counter-Strike 2').click()
+    assert.ok(await button('Start streaming').isEnabled())
+    await page.getByRole('button', { name: /Displays/ }).click()
+    assert.ok(await button('Start streaming').isDisabled(), 'the other tab starts without a choice')
+    await button('Screen 2').click()
+    await audit(page, 'share-chosen')
     await page.keyboard.press('Escape')
     await page.context().close()
   }

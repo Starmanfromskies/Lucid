@@ -6,6 +6,11 @@
   min-height: 0;
   padding: 8px 12px 12px;
   background: var(--sf-0, #101114);
+  user-select: none;
+}
+/* Only what the member types can be selected. */
+.auth input {
+  user-select: text;
 }
 .auth > section {
   border: 1px solid #ffffff14;
@@ -174,6 +179,27 @@
 }
 .access .refuse:hover {
   background: var(--sf-5, #303136);
+}
+/* One line under the password. What happened in the browser stands on its left. */
+.forgot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px 2px 18px;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.forgot button {
+  flex-shrink: 0;
+  border-radius: 6px;
+  color: #c9cbd4;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.forgot button:hover {
+  color: var(--green);
 }
 .sign-up {
   display: flex;

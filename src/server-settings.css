@@ -583,18 +583,3 @@
   padding: 11px 16px;
   border-top: 1px solid #ffffff0d;
 }
-.vc-stream-default {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  gap: 8px;
-  color: var(--vc-muted);
-}
-.vc-panel .vc-stream-default button {
-  color: var(--vc-lime);
-  font-size: 12px;
-  min-height: 0;
-  flex-shrink: 0;
-  padding: 5px 8px;
-}

@@ -1,0 +1,238 @@
+/* Share your screen: the frame of the small pop-ups, wider, with the sources as large pictures. */
+.pu.sp {
+  width: min(680px, 94vw);
+  overflow: hidden;
+  outline: none;
+}
+.sp > * {
+  flex-shrink: 0;
+}
+.sp > .sp-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
+}
+.sp .pu-body {
+  gap: 12px;
+}
+.sp button {
+  font-weight: 600;
+}
+.sp-kinds {
+  display: flex;
+  gap: 6px;
+}
+.sp-kinds button {
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.sp-kinds button:enabled:hover {
+  background: #ffffff0d;
+}
+.sp-kinds button[aria-pressed='true'] {
+  background: #ffffff17;
+  color: #fff;
+}
+.sp-kinds svg {
+  width: 16px;
+  height: 16px;
+}
+.sp-kinds small {
+  color: var(--quiet);
+  font-size: 11.5px;
+}
+.sp-kinds .sp-refresh {
+  width: 36px;
+  margin-left: auto;
+  padding: 0;
+}
+.sp-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 6px;
+  height: clamp(160px, 100vh - 556px, 308px);
+  margin: 0 -6px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff24 transparent;
+}
+.sp-sources[data-few] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sp-sources > p {
+  grid-column: 1 / -1;
+  margin: 64px auto 0;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.sp-sources > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 7px;
+  min-width: 0;
+  height: auto;
+  padding: 6px 6px 8px;
+  border-radius: 16px;
+  color: #d3d5dd;
+  font-size: 12.5px;
+}
+.sp-sources > button:enabled:hover {
+  background: #ffffff0d;
+}
+.sp-sources > button > span:last-child {
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--pu-base), black 38%);
+  color: var(--quiet);
+}
+.sp-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sp-sources > button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--green) 13%, transparent);
+  color: #fff;
+}
+.sp-sources > button[aria-pressed='true'] .sp-thumb {
+  box-shadow: 0 0 0 2px var(--green);
+}
+.sp-tick {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #141519;
+  stroke-width: 3;
+}
+.sp-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+}
+.sp-title h3 {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 640;
+}
+.sp-title button {
+  height: 26px;
+  padding: 0 4px;
+  color: var(--green);
+  font-size: 12px;
+}
+.sp-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.sp-presets button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 1px 10px;
+  height: auto;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: #ffffff09;
+  color: #f2f3f5;
+  text-align: left;
+}
+.sp-presets button:enabled:hover {
+  background: #ffffff12;
+}
+.sp-presets svg {
+  width: 18px;
+  height: 18px;
+  grid-row: 1 / 3;
+  color: #b9bcc8;
+}
+.sp-presets strong {
+  font-size: 13px;
+  font-weight: 640;
+}
+.sp-presets small {
+  color: var(--quiet);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.sp-presets button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--green) 60%, transparent);
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+}
+.sp-presets button[aria-pressed='true'] svg {
+  color: var(--green);
+}
+.sp-fine {
+  border-radius: 14px;
+  background: #ffffff09;
+}
+.sp .sp-fine .pu-row {
+  background: none;
+}
+.sp-fine small,
+.sp-sound small {
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sp-fine .pu-row > svg:last-child {
+  transition: rotate 160ms;
+}
+.sp-fine .pu-row[aria-expanded='true'] > svg:last-child {
+  rotate: 180deg;
+}
+.sp-fine > div {
+  padding: 2px 14px 14px;
+}
+.sp-fine p {
+  margin: 10px 0 0;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.sp-sound small {
+  display: block;
+  margin-top: 2px;
+}
+.pu.sp footer > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-fine .pu-row > svg:last-child {
+    transition: none;
+  }
+}

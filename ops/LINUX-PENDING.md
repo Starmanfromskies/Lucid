@@ -4,9 +4,9 @@ The owner ended the hold on Linux releases on January 1, 2027. Every release now
 
 | | Version |
 | --- | --- |
-| Last published Linux version | 1.0.62 |
-| Newest Windows version when this was written | 1.0.62 |
-| Core | 1.0.58 |
+| Last published Linux version | 1.0.64 |
+| Newest Windows version when this was written | 1.0.64 |
+| Core | 1.0.59 |
 
 The first Linux release after 1.0.50 was 1.0.61. Publishing needs the packages from `bash ops/build-linux.sh` of the released commit.
 

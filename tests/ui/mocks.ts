@@ -404,7 +404,27 @@ let settings = { closeToTray: true, openAtLogin: false, startHidden: false }
     ;(window as any).__harness.copied = text
   },
   paste: async () => (window as any).__harness.copied || '',
-  sources: async () => [],
+  sources: async () =>
+    [
+      ['window:1', 'Lucid', '#2d4321'],
+      ['window:2', 'متن جدید سایت', '#3a2d5c'],
+      ['window:3', 'lucid - File Explorer', '#5c4a2d'],
+      ['window:4', 'Counter-Strike 2', '#2d4a5c'],
+      ['window:5', 'Sticky Notes', '#5c572d'],
+      ['window:6', 'An app without a picture', ''],
+      ['window:7', 'Terminal', '#26282f'],
+      ['screen:0', 'Screen 1', '#2d5c55'],
+      ['screen:1', 'Screen 2', '#5c2d45'],
+    ].map(([id, name, color]) => ({
+      id,
+      name,
+      thumbnail:
+        color &&
+        'data:image/svg+xml,' +
+          encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><path fill="${color}" d="M0 0h320v180H0z"/><path fill="#fff3" d="M0 0h320v14H0zM16 34h90v130H16zM122 34h182v60H122zM122 108h120v8H122zM122 126h150v8H122z"/></svg>`,
+          ),
+    })),
   select: async () => {},
   open: async (u: string) => {
     ;(window as any).__harness.opened = u

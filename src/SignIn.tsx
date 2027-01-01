@@ -5,8 +5,9 @@ import { openSignInLink, refuseSession, signIn } from './secure/password'
 import { SignInWave } from './SignInWave'
 import './sign-in.css'
 
-// Accounts are made on the website. The app only signs in.
+// Accounts are made and passwords are reset on the website. The app only signs in.
 export const signUpPage = 'https://lucidapp.ir/signup'
+export const forgotPage = 'https://lucidapp.ir/forgot'
 
 function Frame({ children }: { children: ReactNode }) {
   return (
@@ -59,6 +60,8 @@ export function SignIn({ invite, login }: { invite: string; login: (token: strin
     [show, toggle] = useState(false),
     // The browser has the sign-up page, or it did not open.
     [away, setAway] = useState<'' | 'opened' | 'failed'>(''),
+    // The same for the page that resets a password.
+    [reset, setReset] = useState<'' | 'opened' | 'failed'>(''),
     // The account behind a link from the website. Any page can open such a link, so its name is asked first.
     [offer, setOffer] = useState<{ token: string; username: string }>()
   const username = useRef<HTMLInputElement>(null)
@@ -103,6 +106,15 @@ export function SignIn({ invite, login }: { invite: string; login: (token: strin
       username.current?.focus()
     } catch {
       setAway('failed')
+    }
+  }
+  async function forgot() {
+    setError('')
+    try {
+      await window.drift.open(forgotPage)
+      setReset('opened')
+    } catch {
+      setReset('failed')
     }
   }
   if (offer)
@@ -188,6 +200,20 @@ export function SignIn({ invite, login }: { invite: string; login: (token: strin
             </button>
           </div>
         </label>
+        {!setup && (
+          <div className="forgot">
+            <span role="status">
+              {reset === 'opened'
+                ? 'Set it in your browser, then sign in.'
+                : reset === 'failed'
+                  ? 'Your browser did not open. Go to lucidapp.ir/forgot.'
+                  : ''}
+            </span>
+            <button type="button" onClick={forgot}>
+              {reset ? 'Open again' : 'Forgot password?'}
+            </button>
+          </div>
+        )}
         {setup && <input type="hidden" name="invite" value={invite} />}
         {error && <p role="alert">{error}</p>}
         <button disabled={busy} className="primary">
