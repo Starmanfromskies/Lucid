@@ -237,31 +237,36 @@ try {
     assert.ok(settled > 500 && settled < 900, `${state} settles after ${Math.round(settled)} ms`)
 
   // Neighbours glide when a call starts or ends and when a message opens above the conversation.
-  const glide = (selector, axis, action, ms) =>
+  // With `line` it watches until the dock shows that state, at most ten seconds, and then for `ms` more.
+  // The first call loads the encryption worker, which takes longer on a slow PC.
+  const glide = (selector, axis, action, ms, line) =>
     page.evaluate(
-      async ([selector, axis, action, ms]) => {
+      async ([selector, axis, action, ms, line]) => {
+        const reached = () => !line || document.querySelector('.ld-dock').dataset.line === line
         const place = () => document.querySelector(selector).getBoundingClientRect()[axis]
         const from = place()
         if (action.click) document.querySelector(action.click).click()
         if (action.emit) window.__harness.emit(action.emit)
         const start = performance.now()
+        let since = reached() ? start : 0
         let last = from
         let at = start
         let step = 0
-        while (performance.now() - start < ms) {
+        while (since ? performance.now() - since < ms : performance.now() - start < 10000) {
           await new Promise(requestAnimationFrame)
           const now = performance.now()
           const next = place()
           step = Math.max(step, Math.abs(next - last) / Math.max(1, (now - at) / 16.7))
           last = next
           at = now
+          if (!since && reached()) since = now
         }
         return { moved: Math.abs(last - from), step }
       },
-      [selector, axis, action, ms],
+      [selector, axis, action, ms, line],
     )
   const mic = '.ld-dock [aria-label="Toggle microphone"]'
-  const joined = await glide(mic, 'x', { click: '[data-channel-id="11"]' }, 1100)
+  const joined = await glide(mic, 'x', { click: '[data-channel-id="11"]' }, 1100, 'connected')
   assert.equal(await page.locator('.ld-dock').getAttribute('data-line'), 'connected')
   await page.locator('.ld-dock').getByRole('button', { name: 'Leave call', exact: true }).waitFor()
   const left = await glide(mic, 'x', { click: '.ld-dock [aria-label="Leave call"]' }, 1100)
