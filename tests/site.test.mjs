@@ -341,3 +341,13 @@ test('built-in sounds load relative to the page, also from the installed app', (
     else delete globalThis.document
   }
 })
+
+test('the sync on the website host recognizes every file it fetches', () => {
+  const sync = readFileSync(new URL('../ops/deploy-lucidapp-site.sh', import.meta.url), 'utf8')
+  const files = [...sync.matchAll(/^sync_static_file "([^"]+)" "([^"]+)"/gm)]
+  assert.ok(files.length >= 9)
+  for (const [, file, marker] of files) {
+    const content = readFileSync(new URL('../ops/lucidapp-site/' + file, import.meta.url), 'latin1')
+    assert.ok(content.includes(marker), file)
+  }
+})
